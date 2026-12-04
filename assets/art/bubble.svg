@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <!-- La bolla che salva il dinoshark dalla buca: trasparente al centro, con il riflesso. -->
+  <defs>
+    <radialGradient id="soap" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.6" stop-color="#bfe6f5" stop-opacity="0.15"/>
+      <stop offset="0.92" stop-color="#d9c6f5" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#e8f8ff" stop-opacity="0.9"/>
+    </radialGradient>
+  </defs>
+  <circle cx="96" cy="96" r="88" fill="url(#soap)" stroke="#e8f8ff" stroke-width="6"/>
+  <path d="M44 70 Q54 44 80 32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="134" cy="134" r="8" fill="#ffffff"/>
+</svg>
