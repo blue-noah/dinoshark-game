@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Bevy changes API at every minor release: its upgrades get their own PR (ADR 0001).
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: bevy
+        update-types: [version-update:semver-minor, version-update:semver-major]
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
