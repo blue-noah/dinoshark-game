@@ -1,0 +1,36 @@
+//! I colori dell'arcobaleno come colori Bevy, in OKLCH: stessa luminosità, tinte ben separate.
+
+use bevy::prelude::*;
+use dinoshark_core::Rainbow;
+
+/// Una placca della cresta ancora spenta.
+pub const PLATE_OFF: Color = Color::oklch(0.8, 0.0, 0.0);
+
+/// Il colore Bevy di un colore dell'arcobaleno.
+#[must_use]
+pub fn rainbow(color: Rainbow) -> Color {
+    let hue = match color {
+        Rainbow::Red => 25.0,
+        Rainbow::Orange => 60.0,
+        Rainbow::Yellow => 95.0,
+        Rainbow::Green => 145.0,
+        Rainbow::Blue => 250.0,
+        Rainbow::Violet => 310.0,
+    };
+    Color::oklch(0.72, 0.17, hue)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_the_rainbow_when_painting_it_then_every_color_is_different_and_none_is_grey() {
+        let colors: Vec<Color> = Rainbow::ALL.into_iter().map(rainbow).collect();
+
+        for (index, color) in colors.iter().enumerate() {
+            assert_ne!(*color, PLATE_OFF);
+            assert!(!colors[index + 1..].contains(color), "{color:?} ripetuto");
+        }
+    }
+}

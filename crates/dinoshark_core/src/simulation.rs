@@ -1,6 +1,9 @@
 //! La simulazione di una giornata: lo stesso oggetto usato dal gioco e dagli agenti (ADR 0003, ADR 0008).
 
+use glam::{IVec2, Vec2};
+
 use crate::controller::{Dinoshark, Event, step, tile_of};
+use crate::food::Food;
 use crate::intent::Intent;
 use crate::level::{Level, Tile};
 use crate::tuning::Tuning;
@@ -13,6 +16,8 @@ pub struct Simulation {
     dinoshark: Dinoshark,
     tick: u64,
     day_over: bool,
+    eaten: Vec<bool>,
+    meal: Vec<Food>,
 }
 
 impl Simulation {
@@ -20,12 +25,15 @@ impl Simulation {
     #[must_use]
     pub fn new(level: Level, tuning: Tuning) -> Self {
         let dinoshark = Dinoshark::new(level.start());
+        let eaten = vec![false; level.foods().len()];
         Self {
             level,
             tuning,
             dinoshark,
             tick: 0,
             day_over: false,
+            eaten,
+            meal: Vec::new(),
         }
     }
 
@@ -39,7 +47,46 @@ impl Simulation {
         } else if events.contains(&Event::ReachedBed) {
             self.day_over = true;
         }
+        self.eat(&mut events);
         events
+    }
+
+    /// Mangia i cibi che il dinoshark tocca.
+    fn eat(&mut self, events: &mut Vec<Event>) {
+        let reach = Vec2::splat(self.tuning.food_reach);
+        let half_width = self.tuning.body_size.x / 2.0;
+        let body_min = self.dinoshark.position - Vec2::new(half_width, 0.0);
+        let body_max = self.dinoshark.position + Vec2::new(half_width, self.tuning.body_size.y);
+        for (index, (tile, food)) in self.level.foods().iter().enumerate() {
+            let food_min = tile.as_vec2() - reach;
+            let food_max = tile.as_vec2() + Vec2::ONE + reach;
+            let touching = body_min.cmplt(food_max).all() && body_max.cmpgt(food_min).all();
+            if touching && !self.eaten[index] {
+                self.eaten[index] = true;
+                self.meal.push(*food);
+                events.push(Event::Ate(*food));
+            }
+        }
+    }
+
+    /// Il cibo ancora da mangiare in questa casella, se c'è.
+    fn food_at(&self, tile: IVec2) -> Option<Food> {
+        let mut foods = self.level.foods().iter().enumerate();
+        foods
+            .find(|(index, (at, _))| *at == tile && !self.eaten[*index])
+            .map(|(_, (_, food))| *food)
+    }
+
+    /// I cibi mangiati oggi, nell'ordine: il riepilogo della sera.
+    #[must_use]
+    pub fn meal(&self) -> &[Food] {
+        &self.meal
+    }
+
+    /// Il cibo `index` di [`Level::foods`] è già stato mangiato.
+    #[must_use]
+    pub fn is_eaten(&self, index: usize) -> bool {
+        self.eaten.get(index).copied().unwrap_or(false)
     }
 
     #[must_use]
@@ -66,7 +113,8 @@ impl Simulation {
 
     /// Il livello disegnato a caratteri, `columns` colonne centrate sul dinoshark.
     ///
-    /// `#` solido, `.` vuoto, `B` letto, `D` il dinoshark.
+    /// `#` solido, `.` vuoto, `B` letto, `D` il dinoshark, una lettera minuscola un cibo ancora da
+    /// mangiare (vedi [`Food::symbol`]).
     #[must_use]
     pub fn render_view(&self, columns: i32) -> String {
         let width = self.level.width();
@@ -83,6 +131,8 @@ impl Simulation {
                     .map(|x| {
                         if (x, y) == marker {
                             'D'
+                        } else if let Some(food) = self.food_at(IVec2::new(x, y)) {
+                            food.symbol()
                         } else {
                             match self.level.tile(x, y) {
                                 Tile::Solid => '#',
@@ -196,5 +246,114 @@ mod tests {
         assert!(center.y > 1.75 && center.y < 2.0, "centro a {center}");
 
         assert_eq!(simulation.render_view(3), "...\n...\nD..\n###");
+    }
+
+    fn ate(events: &[Event]) -> Vec<Food> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Ate(food) => Some(*food),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn run(simulation: &mut Simulation, intent: Intent, ticks: usize) -> Vec<Event> {
+        (0..ticks).flat_map(|_| simulation.step(intent)).collect()
+    }
+
+    #[test]
+    fn given_a_food_on_the_way_when_the_dinoshark_walks_over_it_then_it_eats_it_once() {
+        let mut simulation = simulation("S...f.\n######");
+
+        let events = run(&mut simulation, right(), 90);
+
+        assert_eq!(ate(&events), vec![Food::Strawberry]);
+        assert_eq!(simulation.meal(), &[Food::Strawberry]);
+        assert!(simulation.is_eaten(0));
+    }
+
+    #[test]
+    fn given_a_food_right_next_to_the_dinoshark_when_it_stands_still_then_it_reaches_it_anyway() {
+        let mut simulation = simulation("Sc\n##");
+
+        let events = simulation.step(Intent::default());
+
+        assert_eq!(ate(&events), vec![Food::Cherry]);
+    }
+
+    #[test]
+    fn given_a_food_two_tiles_away_when_the_dinoshark_stands_still_then_it_is_not_eaten() {
+        let mut simulation = simulation("S.c\n###");
+
+        let events = run(&mut simulation, Intent::default(), 30);
+
+        assert!(ate(&events).is_empty());
+        assert!(simulation.meal().is_empty());
+        assert!(!simulation.is_eaten(0));
+    }
+
+    #[test]
+    fn given_a_food_just_above_the_head_when_the_dinoshark_stands_still_then_it_is_not_eaten() {
+        let mut simulation = simulation("c\nS\n#");
+
+        let events = run(&mut simulation, Intent::default(), 30);
+
+        assert!(ate(&events).is_empty());
+    }
+
+    #[test]
+    fn given_a_food_high_up_when_the_dinoshark_jumps_then_it_eats_it_in_the_air() {
+        let mut simulation = simulation("o\n.\nS\n#");
+        simulation.step(Intent::default());
+
+        let events = run(&mut simulation, Intent::new(Horizontal::Still, true), 30);
+
+        assert_eq!(ate(&events), vec![Food::Orange]);
+    }
+
+    #[test]
+    fn given_several_foods_when_the_dinoshark_eats_them_then_the_meal_keeps_the_order() {
+        let mut simulation = simulation("S..t..f.\n########");
+
+        run(&mut simulation, right(), 120);
+
+        assert_eq!(simulation.meal(), &[Food::Carrot, Food::Strawberry]);
+        assert!(simulation.is_eaten(0) && simulation.is_eaten(1));
+        assert!(!simulation.is_eaten(2));
+    }
+
+    #[test]
+    fn given_a_food_when_rendering_then_it_is_drawn_until_it_is_eaten() {
+        let mut simulation = simulation("S..f\n####");
+        simulation.step(Intent::default());
+        assert_eq!(simulation.render_view(4), "D..f\n####");
+
+        run(&mut simulation, right(), 60);
+
+        assert_eq!(simulation.render_view(4), "...D\n####");
+    }
+
+    #[test]
+    fn given_a_food_right_behind_the_dinoshark_when_it_stands_still_then_it_reaches_it_too() {
+        let mut simulation = simulation("cS\n##");
+
+        let events = simulation.step(Intent::default());
+
+        assert_eq!(ate(&events), vec![Food::Cherry]);
+    }
+
+    #[test]
+    fn given_no_extra_reach_when_a_food_is_in_the_next_tile_then_the_body_alone_does_not_touch_it()
+    {
+        let tuning = Tuning {
+            food_reach: 0.0,
+            ..Tuning::default()
+        };
+        let mut simulation = Simulation::new(Level::from_ascii("Sc\n##").unwrap(), tuning);
+
+        let events = simulation.step(Intent::default());
+
+        assert!(ate(&events).is_empty());
     }
 }

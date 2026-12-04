@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use glam::Vec2;
 
 use crate::TICK_SECONDS;
+use crate::food::Food;
 use crate::intent::Intent;
 use crate::level::{Level, Tile};
 use crate::tuning::Tuning;
@@ -20,6 +21,8 @@ pub enum Event {
     /// Il dinoshark è caduto in una buca e la bolla lo ha riportato sull'ultimo punto sicuro.
     FellInPit,
     ReachedBed,
+    /// Il dinoshark ha mangiato un cibo.
+    Ate(Food),
 }
 
 /// Lo stato fisico del dinoshark.

@@ -10,6 +10,7 @@ pub mod day;
 pub mod feedback;
 pub mod input;
 pub mod level_asset;
+pub mod palette;
 pub mod view;
 pub mod window;
 

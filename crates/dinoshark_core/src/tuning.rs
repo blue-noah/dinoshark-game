@@ -33,6 +33,9 @@ pub struct Tuning {
     pub pit_depth: i32,
     /// Larghezza e altezza del corpo.
     pub body_size: Vec2,
+    /// Di quanto il dinoshark arriva oltre il proprio corpo per mangiare: generoso, perché basti
+    /// passare vicino a un cibo.
+    pub food_reach: f32,
 }
 
 impl Default for Tuning {
@@ -51,6 +54,7 @@ impl Default for Tuning {
             jump_buffer_ticks: 8,
             pit_depth: 3,
             body_size: Vec2::new(0.75, 0.75),
+            food_reach: 0.25,
         }
     }
 }

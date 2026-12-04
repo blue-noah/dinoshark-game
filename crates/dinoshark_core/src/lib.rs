@@ -3,14 +3,18 @@
 //! Niente I/O, niente orologio, niente caso non controllato, niente Bevy.
 
 pub mod controller;
+pub mod food;
 pub mod intent;
 pub mod level;
+pub mod progress;
 pub mod simulation;
 pub mod tuning;
 
 pub use controller::{Dinoshark, Event};
+pub use food::{Food, Rainbow};
 pub use intent::{Horizontal, Intent};
 pub use level::{Level, LevelError, Tile};
+pub use progress::{DAYS_PER_WORLD, Progress};
 pub use simulation::Simulation;
 pub use tuning::Tuning;
 
