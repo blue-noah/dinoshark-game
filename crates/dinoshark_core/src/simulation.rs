@@ -344,7 +344,8 @@ mod tests {
     }
 
     #[test]
-    fn given_no_extra_reach_when_a_food_is_in_the_next_tile_then_the_body_alone_does_not_touch_it() {
+    fn given_no_extra_reach_when_a_food_is_in_the_next_tile_then_the_body_alone_does_not_touch_it()
+    {
         let tuning = Tuning {
             food_reach: 0.0,
             ..Tuning::default()
