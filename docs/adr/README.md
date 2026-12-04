@@ -1,0 +1,11 @@
+# Architecture Decision Records
+
+| # | Decisione |
+| --- | --- |
+| [0001](0001-rust-bevy-webassembly.md) | Rust, Bevy e WebAssembly |
+| [0002](0002-functional-core-imperative-shell.md) | Functional core, imperative shell |
+| [0003](0003-simulazione-deterministica.md) | Simulazione deterministica a passo fisso |
+| [0004](0004-controller-cinematico.md) | Controller cinematico su griglia |
+| [0005](0005-contenuti-guidati-dai-dati.md) | Contenuti guidati dai dati |
+| [0006](0006-test-e-quality-gate.md) | Strategia di test e quality gate |
+| [0007](0007-licenza-e-distribuzione.md) | Licenza e distribuzione |
