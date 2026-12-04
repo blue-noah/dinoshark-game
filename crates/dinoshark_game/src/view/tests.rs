@@ -71,7 +71,7 @@ fn given_the_night_when_painting_the_sky_then_it_darkens_in_the_first_half_and_t
     assert_ne!(sky_color(NIGHT_TICKS / 4), DAY_SKY);
 }
 
-fn app() -> App {
+fn app_without_day() -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, DayPlugin, ViewPlugin));
     app.world_mut().spawn((
@@ -81,6 +81,11 @@ fn app() -> App {
         },
         PrimaryWindow,
     ));
+    app
+}
+
+fn app() -> App {
+    let mut app = app_without_day();
     app.insert_resource(Day::new(level(LEVEL)));
     app.world_mut().write_message(DayStarted);
     app.update();
@@ -158,4 +163,18 @@ fn given_a_dinoshark_asleep_when_a_frame_is_drawn_then_the_sky_gets_darker() {
     app.update();
 
     assert_eq!(app.world().resource::<ClearColor>().0, NIGHT_SKY);
+}
+
+#[test]
+fn given_a_day_announced_before_it_exists_when_frames_go_by_then_the_scenery_is_built_once_it_does()
+{
+    let mut app = app_without_day();
+    app.world_mut().write_message(DayStarted);
+
+    app.update();
+    assert_eq!(scenery(&mut app), 0);
+    app.insert_resource(Day::new(level(LEVEL)));
+    app.update();
+
+    assert_eq!(scenery(&mut app), 7 + 1);
 }
