@@ -20,8 +20,8 @@ fn given_any_camera_position_when_placing_the_copies_then_the_widest_view_is_alw
             #[allow(clippy::cast_precision_loss)]
             let camera_x = step as f32 * 0.37;
             let count = copies(width);
-            let left = copy_x(camera_x, layer.factor, width, 0, 0.0) - width / 2.0;
-            let right = copy_x(camera_x, layer.factor, width, count - 1, 0.0) + width / 2.0;
+            let left = copy_x(camera_x, layer.factor.x, width, 0, 0.0) - width / 2.0;
+            let right = copy_x(camera_x, layer.factor.x, width, count - 1, 0.0) + width / 2.0;
             assert!(
                 left <= camera_x - MAX_VIEW_WIDTH / 2.0 + 1e-3,
                 "{layer:?} {camera_x}"
@@ -31,8 +31,8 @@ fn given_any_camera_position_when_placing_the_copies_then_the_widest_view_is_alw
                 "{layer:?} {camera_x}"
             );
             for copy in 1..count {
-                let gap = copy_x(camera_x, layer.factor, width, copy, 0.0)
-                    - copy_x(camera_x, layer.factor, width, copy - 1, 0.0);
+                let gap = copy_x(camera_x, layer.factor.x, width, copy, 0.0)
+                    - copy_x(camera_x, layer.factor.x, width, copy - 1, 0.0);
                 assert!((gap - width).abs() < 1e-3);
             }
         }
@@ -81,13 +81,14 @@ fn given_the_haze_of_a_layer_when_tinting_it_then_far_layers_take_the_color_of_t
 #[test]
 fn given_the_beach_when_stacking_its_layers_then_far_ones_are_slower_and_behind() {
     for pair in BEACH.windows(2) {
-        assert!(pair[0].factor <= pair[1].factor, "{pair:?}");
+        assert!(pair[0].factor.x <= pair[1].factor.x, "{pair:?}");
+        assert!(pair[0].factor.y <= pair[1].factor.y, "{pair:?}");
         assert!(pair[0].z < pair[1].z, "{pair:?}");
     }
     assert!(
         BEACH
             .iter()
-            .all(|layer| layer.z < 0.0 || layer.factor > 1.0)
+            .all(|layer| layer.z < 0.0 || layer.factor.x > 1.0)
     );
 }
 
@@ -114,7 +115,7 @@ fn app() -> App {
             darkness: 0.25,
         });
     app.world_mut()
-        .spawn((Camera2d, Transform::from_xyz(17.0, 4.5, 0.0)));
+        .spawn((Camera2d, Transform::from_xyz(17.0, 7.0, 0.0)));
     app.update();
     app
 }
@@ -155,9 +156,10 @@ fn given_a_frame_when_the_backdrop_is_drawn_then_each_copy_scrolls_and_takes_the
     for (backdrop, transform, color) in copies {
         let layer = BEACH[backdrop.layer];
         let drifted = layer.drift * elapsed;
-        let x = copy_x(17.0, layer.factor, layer.size.x, backdrop.copy, drifted);
+        let x = copy_x(17.0, layer.factor.x, layer.size.x, backdrop.copy, drifted);
         assert!((transform.translation.x - x).abs() < 1e-4);
-        assert!((transform.translation.y - layer.bottom).abs() < f32::EPSILON);
+        let y = layer_y(layer.bottom, 7.0, layer.factor.y);
+        assert!((transform.translation.y - y).abs() < 1e-5);
         assert!((transform.translation.z - layer.z).abs() < f32::EPSILON);
         assert_eq!(color, layer_tint(&layer, 0.9, 0.25));
     }
@@ -165,11 +167,19 @@ fn given_a_frame_when_the_backdrop_is_drawn_then_each_copy_scrolls_and_takes_the
 
 #[test]
 fn given_a_drawing_height_when_making_a_layer_then_its_size_is_in_tiles_and_as_wide_as_the_beach() {
-    let made = layer("art/beach/x.svg", 0.5, 128.0, 1.0, -3.0, 0.2, 0.1);
+    let made = layer(
+        "art/beach/x.svg",
+        Vec2::new(0.5, 0.4),
+        128.0,
+        1.0,
+        -3.0,
+        0.2,
+        0.1,
+    );
 
     assert_eq!(made.size, Vec2::new(BEACH_WIDTH, 2.0));
     assert_eq!(made.path, "art/beach/x.svg");
-    assert!((made.factor - 0.5).abs() < f32::EPSILON);
+    assert_eq!(made.factor, Vec2::new(0.5, 0.4));
     assert!((made.bottom - 1.0).abs() < f32::EPSILON);
     assert!((made.z + 3.0).abs() < f32::EPSILON);
     assert!((made.haze - 0.2).abs() < f32::EPSILON);
@@ -182,4 +192,44 @@ fn given_the_wind_when_a_layer_drifts_then_it_moves_on_its_own_to_the_right() {
     let drifted = copy_x(10.0, 0.25, 32.0, 1, 1.0);
 
     assert!((drifted - still - 1.0).abs() < 1e-4);
+}
+
+#[test]
+fn given_the_camera_at_rest_when_placing_a_layer_in_height_then_it_is_where_it_was_drawn() {
+    assert!((layer_y(2.0, REST_CAMERA_Y, 0.3) - 2.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn given_the_camera_rising_when_placing_a_layer_in_height_then_on_screen_it_moves_by_its_factor() {
+    let factor = 0.3;
+    let before = layer_y(2.0, 5.0, factor) - 5.0;
+    let after = layer_y(2.0, 8.0, factor) - 8.0;
+
+    assert!((after - before + factor * 3.0).abs() < 1e-5);
+    assert!((layer_y(2.0, 8.0, 1.0) - 2.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn given_the_horizon_when_the_camera_rises_then_islands_clouds_and_sea_move_together() {
+    for layer in &BEACH[1..5] {
+        assert!(
+            (layer.factor.y - HORIZON_RISE).abs() < f32::EPSILON,
+            "{layer:?}"
+        );
+    }
+}
+
+#[test]
+fn given_the_camera_high_up_when_drawing_the_beach_then_the_sea_still_ends_behind_the_dunes() {
+    let sea = BEACH[3];
+    let dunes = BEACH[5];
+    // Il punto più basso del profilo delle dune, sopra il loro bordo inferiore.
+    let lowest_dune = (576.0 - 128.0 - 200.0) / UNITS_PER_TILE;
+    for step in 0..=40 {
+        #[allow(clippy::cast_precision_loss)]
+        let camera_y = REST_CAMERA_Y + step as f32 * 0.25;
+        let sea_bottom = layer_y(sea.bottom, camera_y, sea.factor.y);
+        let dune_top = layer_y(dunes.bottom + lowest_dune, camera_y, dunes.factor.y);
+        assert!(sea_bottom < dune_top, "{camera_y}: {sea_bottom} {dune_top}");
+    }
 }
