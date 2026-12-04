@@ -1,0 +1,190 @@
+use bevy::asset::AssetPlugin;
+use dinoshark_core::Horizontal;
+
+use super::*;
+use crate::level_asset::LevelAssetPlugin;
+
+const BED_NEXT_DOOR: &str = "SB\n##";
+const FLAT: &str = "S....\n#####";
+
+fn level(text: &str) -> Level {
+    Level::from_ascii(text).unwrap()
+}
+
+/// Un'App con la giornata già iniziata su `text`.
+fn app_with_day(text: &str) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, DayPlugin));
+    app.insert_resource(Day::new(level(text)));
+    app
+}
+
+fn advance(app: &mut App, intent: Intent, ticks: usize) {
+    app.insert_resource(PlayerIntent(intent));
+    for _ in 0..ticks {
+        app.world_mut().run_schedule(FixedUpdate);
+    }
+}
+
+fn written<M: Message + Clone>(app: &App) -> Vec<M> {
+    let messages = app.world().resource::<Messages<M>>();
+    messages.iter_current_update_messages().cloned().collect()
+}
+
+fn day(app: &App) -> &Day {
+    app.world().resource::<Day>()
+}
+
+#[test]
+fn given_a_level_when_a_day_begins_then_the_dinoshark_is_at_the_start_and_awake() {
+    let day = Day::new(level(FLAT));
+
+    assert_eq!(day.previous_position, Vec2::new(0.5, 1.0));
+    assert_eq!(day.simulation.dinoshark().position, Vec2::new(0.5, 1.0));
+    assert_eq!(day.night_ticks, 0);
+}
+
+#[test]
+fn given_a_player_going_right_when_a_fixed_step_runs_then_the_dinoshark_moves_right() {
+    let mut app = app_with_day(FLAT);
+    advance(&mut app, Intent::default(), 1);
+    let before = day(&app).simulation.dinoshark().position;
+
+    advance(&mut app, Intent::new(Horizontal::Right, false), 1);
+
+    assert_eq!(day(&app).previous_position, before);
+    assert!(day(&app).simulation.dinoshark().position.x > before.x);
+}
+
+#[test]
+fn given_a_player_pressing_jump_when_a_fixed_step_runs_then_the_jump_is_announced() {
+    let mut app = app_with_day(FLAT);
+    advance(&mut app, Intent::default(), 1);
+
+    advance(&mut app, Intent::new(Horizontal::Still, true), 1);
+
+    assert!(written::<DayEvent>(&app).contains(&DayEvent(Event::Jumped)));
+}
+
+/// Porta il dinoshark nel letto accanto alla partenza.
+fn go_to_bed(app: &mut App) {
+    for _ in 0..60 {
+        advance(app, Intent::new(Horizontal::Right, false), 1);
+        if day(app).simulation.day_over() {
+            return;
+        }
+    }
+    panic!("il dinoshark non è arrivato a letto");
+}
+
+#[test]
+fn given_a_dinoshark_in_bed_when_the_night_is_not_over_then_it_keeps_sleeping() {
+    let mut app = app_with_day(BED_NEXT_DOOR);
+    go_to_bed(&mut app);
+    let tick = day(&app).simulation.tick();
+
+    advance(&mut app, Intent::new(Horizontal::Left, true), 1);
+
+    assert!(day(&app).simulation.day_over());
+    assert_eq!(day(&app).simulation.tick(), tick);
+    assert_eq!(day(&app).night_ticks, 1);
+}
+
+#[test]
+fn given_a_dinoshark_in_bed_when_the_night_is_over_then_a_new_day_starts_at_the_beginning() {
+    let mut app = app_with_day(BED_NEXT_DOOR);
+    go_to_bed(&mut app);
+    let night = usize::try_from(NIGHT_TICKS).unwrap();
+
+    advance(&mut app, Intent::default(), night - 1);
+    assert!(day(&app).simulation.day_over());
+    advance(&mut app, Intent::default(), 1);
+
+    assert!(!day(&app).simulation.day_over());
+    assert_eq!(day(&app).night_ticks, 0);
+    assert_eq!(
+        day(&app).simulation.dinoshark().position,
+        Vec2::new(0.5, 1.0)
+    );
+    assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
+}
+
+/// Un'App che carica i livelli come asset, con il livello corrente scelto dal test.
+fn app_with_level_asset(text: &str) -> (App, Handle<LevelSource>) {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), DayPlugin))
+        .init_asset::<LevelSource>();
+    let handle = app
+        .world_mut()
+        .resource_mut::<Assets<LevelSource>>()
+        .add(LevelSource(text.to_owned()));
+    app.insert_resource(CurrentLevel(handle.clone()));
+    (app, handle)
+}
+
+/// Gli eventi degli asset escono a fine frame: la giornata li vede al frame dopo.
+fn settle(app: &mut App) {
+    app.update();
+    app.update();
+}
+
+#[test]
+fn given_a_level_asset_when_it_is_added_then_a_day_starts_on_it() {
+    let (mut app, _) = app_with_level_asset(FLAT);
+
+    app.update();
+    app.update();
+
+    assert_eq!(day(&app).simulation.level(), &level(FLAT));
+    assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
+}
+
+#[test]
+fn given_a_day_under_way_when_the_level_file_changes_then_a_new_day_starts_on_the_new_level() {
+    let (mut app, handle) = app_with_level_asset(FLAT);
+    settle(&mut app);
+
+    app.world_mut()
+        .resource_mut::<Assets<LevelSource>>()
+        .get_mut(&handle)
+        .unwrap()
+        .0 = BED_NEXT_DOOR.to_owned();
+    settle(&mut app);
+
+    assert_eq!(day(&app).simulation.level(), &level(BED_NEXT_DOOR));
+}
+
+#[test]
+fn given_an_invalid_level_asset_when_it_is_added_then_no_day_starts() {
+    let (mut app, _) = app_with_level_asset("#####");
+
+    settle(&mut app);
+
+    assert!(app.world().get_resource::<Day>().is_none());
+}
+
+#[test]
+fn given_another_level_asset_when_it_is_added_then_the_current_day_is_not_touched() {
+    let (mut app, _) = app_with_level_asset(FLAT);
+    settle(&mut app);
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+
+    app.world_mut()
+        .resource_mut::<Assets<LevelSource>>()
+        .add(LevelSource(BED_NEXT_DOOR.to_owned()));
+    settle(&mut app);
+
+    assert_eq!(day(&app).simulation.tick(), 5);
+}
+
+#[test]
+fn given_the_level_asset_plugin_when_the_game_starts_then_the_prototype_level_is_requested() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), LevelAssetPlugin));
+
+    app.update();
+
+    let current = app.world().resource::<CurrentLevel>();
+    let path = current.0.path().unwrap().to_string();
+    assert_eq!(path, crate::level_asset::PROTOTYPE_LEVEL_PATH);
+}
