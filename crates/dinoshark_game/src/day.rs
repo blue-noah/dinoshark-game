@@ -5,8 +5,9 @@ use dinoshark_core::{Event, Intent, Level, Progress, Rainbow, Simulation, Tuning
 
 use crate::level_asset::{CurrentLevel, LevelSource};
 
-/// Passi di notte prima che il dinoshark si svegli per una nuova giornata: 3 secondi.
-pub const NIGHT_TICKS: u32 = 180;
+/// Passi di notte prima che il dinoshark si svegli per una nuova giornata: 7 secondi, il tempo
+/// del riepilogo della sera.
+pub const NIGHT_TICKS: u32 = 420;
 
 /// La giornata in corso.
 #[derive(Resource)]

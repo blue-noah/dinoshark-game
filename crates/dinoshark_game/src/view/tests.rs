@@ -83,11 +83,20 @@ fn given_a_level_smaller_than_the_view_when_aiming_the_camera_then_it_stays_on_t
 }
 
 #[test]
-fn given_the_night_when_painting_the_sky_then_it_darkens_in_the_first_half_and_then_stays_dark() {
-    assert_eq!(sky_color(0), DAY_SKY);
-    assert_eq!(sky_color(NIGHT_TICKS / 2), NIGHT_SKY);
-    assert_eq!(sky_color(NIGHT_TICKS), NIGHT_SKY);
-    assert_ne!(sky_color(NIGHT_TICKS / 4), DAY_SKY);
+fn given_the_hours_of_the_day_when_lighting_the_scene_then_it_warms_at_sunset_and_dims_at_night() {
+    let noon = lit_tint(0.3, 0.0).to_srgba();
+    let sunset = lit_tint(1.0, 0.0).to_srgba();
+    let night = lit_tint(1.0, 1.0).to_srgba();
+
+    assert!(
+        noon.red > 0.97 && noon.green > 0.97 && noon.blue > 0.97,
+        "{noon:?}"
+    );
+    assert!(sunset.red > sunset.blue, "{sunset:?}");
+    assert!(
+        night.red < sunset.red && night.blue > night.red,
+        "{night:?}"
+    );
 }
 
 fn app_without_day() -> App {
@@ -176,13 +185,31 @@ fn given_a_dinoshark_that_moved_when_a_frame_is_drawn_then_the_sprite_and_the_ca
 }
 
 #[test]
-fn given_a_dinoshark_asleep_when_a_frame_is_drawn_then_the_sky_gets_darker() {
-    let mut app = app();
-    app.world_mut().resource_mut::<Day>().night_ticks = NIGHT_TICKS / 2;
+fn given_the_evening_light_when_a_frame_is_drawn_then_ground_food_and_dinoshark_take_it_but_plates_do_not()
+ {
+    let mut app = app_on("S.f..B\n######");
+    *app.world_mut().resource_mut::<Daylight>() = Daylight {
+        progress: 0.9,
+        darkness: 0.5,
+    };
 
     app.update();
 
-    assert_eq!(app.world().resource::<ClearColor>().0, NIGHT_SKY);
+    let tint = lit_tint(0.9, 0.5);
+    let lit: Vec<Color> = app
+        .world_mut()
+        .query_filtered::<&Sprite, With<Lit>>()
+        .iter(app.world())
+        .map(|sprite| sprite.color)
+        .collect();
+    assert_eq!(lit.len(), 6 + 1 + 1 + 1);
+    assert!(lit.iter().all(|color| *color == tint));
+    let plates = app
+        .world_mut()
+        .query_filtered::<&Sprite, (With<Plate>, With<Lit>)>()
+        .iter(app.world())
+        .count();
+    assert_eq!(plates, 0);
 }
 
 #[test]

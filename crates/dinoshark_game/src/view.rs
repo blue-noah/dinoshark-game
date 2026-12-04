@@ -1,5 +1,5 @@
 //! Quello che si vede: il livello, i cibi, il dinoshark con la sua cresta, la telecamera che lo
-//! segue e la notte.
+//! segue, con la luce del momento.
 //!
 //! Un'unità del mondo è una casella; i disegni SVG usano 128 unità per casella.
 
@@ -10,16 +10,25 @@ use bevy::window::PrimaryWindow;
 use dinoshark_core::{Level, Rainbow, Tile};
 
 use crate::art::Art;
-use crate::day::{Day, DayStarted, Journey, NIGHT_TICKS};
+use crate::day::{Day, DayStarted, Journey};
+use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
 
 /// Caselle visibili in altezza: il livello prototipo è alto 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
 
-/// Il cielo di giorno.
-pub const DAY_SKY: Color = Color::oklch(0.85, 0.08, 230.0);
-/// Il cielo di notte.
-pub const NIGHT_SKY: Color = Color::oklch(0.25, 0.08, 270.0);
+/// Quanto la luce del momento colora la scena di gioco.
+const LIGHT_STRENGTH: f32 = 0.75;
+
+/// Il colore degli sprite della scena di gioco: la luce del momento, attenuata.
+#[must_use]
+pub fn lit_tint(progress: f32, darkness: f32) -> Color {
+    blend(Color::WHITE, light(progress, darkness), LIGHT_STRENGTH)
+}
+
+/// Uno sprite della scena di gioco che prende la luce del momento.
+#[derive(Component)]
+pub struct Lit;
 
 /// Caselle per unità dei disegni SVG.
 const TILES_PER_UNIT: f32 = 1.0 / 128.0;
@@ -73,7 +82,7 @@ pub struct ViewPlugin;
 
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ClearColor(DAY_SKY))
+        app.init_resource::<Daylight>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
                 Update,
@@ -85,7 +94,7 @@ impl Plugin for ViewPlugin {
                         place_dinoshark,
                         face_where_going,
                         follow_dinoshark,
-                        paint_sky,
+                        light_the_scene,
                         hide_eaten_food,
                         paint_crest,
                     )
@@ -96,7 +105,7 @@ impl Plugin for ViewPlugin {
     }
 }
 
-fn spawn_camera(mut commands: Commands) {
+pub(crate) fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera2d,
         Projection::from(OrthographicProjection {
@@ -126,6 +135,7 @@ fn build_scenery(
         };
         commands.spawn((
             DayScenery,
+            Lit,
             sprite(image, Vec2::ONE),
             Transform::from_translation(position.extend(0.0)),
         ));
@@ -134,6 +144,7 @@ fn build_scenery(
         commands.spawn((
             DayScenery,
             FoodSprite(index),
+            Lit,
             sprite(art.food(*food), Vec2::splat(FOOD_SIZE)),
             Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
         ));
@@ -149,6 +160,7 @@ fn build_scenery(
             dinoshark
                 .spawn((
                     DinosharkBody,
+                    Lit,
                     sprite(art.dinoshark.clone(), DINOSHARK_SIZE),
                     Anchor::BOTTOM_CENTER,
                     Transform::default(),
@@ -304,16 +316,12 @@ fn clamp_or_center(value: f32, low: f32, high: f32, center: f32) -> f32 {
     }
 }
 
-fn paint_sky(day: Res<Day>, mut sky: ResMut<ClearColor>) {
-    sky.0 = sky_color(day.night_ticks);
-}
-
-/// Il colore del cielo: si scurisce nella prima metà della notte.
-#[must_use]
-pub fn sky_color(night_ticks: u32) -> Color {
-    #[allow(clippy::cast_precision_loss)]
-    let darkness = (night_ticks as f32 / (NIGHT_TICKS / 2) as f32).min(1.0);
-    DAY_SKY.mix(&NIGHT_SKY, darkness)
+/// Terreno, cibi e dinoshark prendono la luce del momento, un po' attenuata: restano leggibili.
+fn light_the_scene(daylight: Res<Daylight>, mut lit: Query<&mut Sprite, With<Lit>>) {
+    let tint = lit_tint(daylight.progress, daylight.darkness);
+    for mut sprite in &mut lit {
+        sprite.color = tint;
+    }
 }
 
 #[cfg(test)]

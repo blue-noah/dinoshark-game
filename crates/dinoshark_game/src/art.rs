@@ -3,6 +3,8 @@
 use bevy::prelude::*;
 use dinoshark_core::Food;
 
+use crate::parallax::BEACH;
+
 /// Il disegno di ogni cosa che si vede.
 #[derive(Resource, Default, Debug, Clone)]
 pub struct Art {
@@ -11,6 +13,12 @@ pub struct Art {
     pub grass: Handle<Image>,
     pub dirt: Handle<Image>,
     pub bed: Handle<Image>,
+    pub sun: Handle<Image>,
+    pub moon: Handle<Image>,
+    pub star: Handle<Image>,
+    pub glitter: Handle<Image>,
+    /// I piani dello sfondo, nello stesso ordine di [`BEACH`].
+    pub layers: Vec<Handle<Image>>,
     /// Nello stesso ordine di [`Food::ALL`].
     pub foods: Vec<Handle<Image>>,
 }
@@ -49,6 +57,11 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         grass: assets.load("art/grass.svg"),
         dirt: assets.load("art/dirt.svg"),
         bed: assets.load("art/bed.svg"),
+        sun: assets.load("art/sun.svg"),
+        moon: assets.load("art/moon.svg"),
+        star: assets.load("art/star.svg"),
+        glitter: assets.load("art/glitter.svg"),
+        layers: BEACH.iter().map(|layer| assets.load(layer.path)).collect(),
         foods: Food::ALL
             .into_iter()
             .map(|food| assets.load(food_path(food)))

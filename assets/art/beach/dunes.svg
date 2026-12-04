@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 448">
+  <!-- Dune e palme dietro la spiaggia. I profili delle dune combaciano ai bordi. -->
+  <defs>
+    <linearGradient id="dune-back" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#f7e2b6"/>
+      <stop offset="1" stop-color="#e9c98f"/>
+    </linearGradient>
+    <linearGradient id="dune-front" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#f0cf92"/>
+      <stop offset="1" stop-color="#d9a965"/>
+    </linearGradient>
+    <linearGradient id="trunk" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#7a5a3c"/>
+      <stop offset="0.5" stop-color="#a88058"/>
+      <stop offset="1" stop-color="#7a5a3c"/>
+    </linearGradient>
+    <linearGradient id="frond" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#5cbf6e"/>
+      <stop offset="1" stop-color="#2f8a4e"/>
+    </linearGradient>
+    <g id="palm">
+      <path d="M0 0 C6 -60 -4 -130 22 -200" fill="none" stroke="url(#trunk)" stroke-width="18" stroke-linecap="round"/>
+      <g stroke="#6a4c30" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
+        <path d="M-7 -30 L8 -32"/><path d="M-6 -62 L9 -64"/><path d="M-4 -94 L11 -96"/><path d="M0 -126 L15 -128"/><path d="M6 -158 L20 -160"/>
+      </g>
+      <g transform="translate(22 -204)" fill="url(#frond)" stroke="#256b3c" stroke-width="3" stroke-linejoin="round">
+        <path d="M0 0 C-30 -34 -80 -36 -112 -6 C-80 -18 -40 -10 0 0 Z"/>
+        <path d="M0 0 C-20 -50 -60 -74 -96 -70 C-64 -52 -30 -30 0 0 Z"/>
+        <path d="M0 0 C6 -50 34 -80 70 -84 C44 -60 20 -34 0 0 Z"/>
+        <path d="M0 0 C36 -30 86 -32 118 0 C84 -10 44 -8 0 0 Z"/>
+        <path d="M0 0 C30 6 70 34 82 72 C56 42 30 22 0 0 Z"/>
+        <path d="M0 0 C-30 6 -68 30 -78 66 C-52 40 -28 20 0 0 Z"/>
+        <path d="M0 0 C-4 -40 4 -86 30 -110 C18 -76 12 -40 0 0 Z"/>
+      </g>
+      <g transform="translate(22 -200)" fill="#7a5233">
+        <circle cx="-8" cy="8" r="8"/><circle cx="8" cy="10" r="8"/><circle cx="0" cy="18" r="7"/>
+      </g>
+    </g>
+    <g id="grass">
+      <path d="M0 0 C-4 -20 -14 -34 -24 -40 M0 0 C0 -24 4 -40 10 -50 M0 0 C6 -18 18 -28 28 -32" fill="none" stroke="#6fa850" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M0 200 C140 196 220 170 340 168 C470 166 540 196 680 198 C820 200 900 160 1040 158 C1180 156 1260 194 1400 196 C1540 198 1620 172 1760 170 C1880 168 1960 198 2048 200 L2048 448 L0 448 Z" fill="url(#dune-back)"/>
+  <use href="#palm" transform="translate(300 214)"/>
+  <use href="#palm" transform="translate(372 226) scale(0.78)"/>
+  <use href="#palm" transform="translate(1180 216) scale(-0.92 0.92)"/>
+  <use href="#palm" transform="translate(1720 222) scale(0.85)"/>
+  <path d="M0 236 C160 232 260 214 400 216 C560 218 640 244 800 242 C960 240 1040 218 1200 220 C1360 222 1440 246 1600 244 C1760 242 1880 230 2048 236 L2048 448 L0 448 Z" fill="url(#dune-front)"/>
+  <g>
+    <use href="#grass" transform="translate(160 236)"/><use href="#grass" transform="translate(520 222) scale(0.8)"/>
+    <use href="#grass" transform="translate(940 236)"/><use href="#grass" transform="translate(1330 226) scale(0.9)"/>
+    <use href="#grass" transform="translate(1860 236) scale(0.8)"/>
+  </g>
+  <g fill="#f7e6c4" opacity="0.8">
+    <ellipse cx="640" cy="300" rx="10" ry="5"/><ellipse cx="1500" cy="320" rx="8" ry="4"/><ellipse cx="1080" cy="360" rx="9" ry="4"/>
+  </g>
+</svg>
