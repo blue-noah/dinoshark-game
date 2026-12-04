@@ -1,0 +1,15 @@
+[package]
+name = "dinoshark_game"
+description = "Shell Bevy: input, rendering, audio ed effetti, senza regole di gioco (ADR 0002)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bevy.workspace = true
+dinoshark_core.workspace = true
+
+[lints]
+workspace = true

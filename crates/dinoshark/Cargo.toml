@@ -1,0 +1,15 @@
+[package]
+name = "dinoshark"
+description = "Binario desktop e web: solo l'avvio dell'App (ADR 0002)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bevy.workspace = true
+dinoshark_game.workspace = true
+
+[lints]
+workspace = true
