@@ -163,6 +163,7 @@ impl Simulation {
                             match self.level.tile(x, y) {
                                 Tile::Solid => '#',
                                 Tile::Bed => 'B',
+                                Tile::Bridge => '=',
                                 Tile::Empty => '.',
                             }
                         }
@@ -227,10 +228,10 @@ mod tests {
 
     #[test]
     fn given_a_narrow_level_when_rendering_a_wide_view_then_the_whole_level_is_drawn() {
-        let mut simulation = simulation("....\nS..B\n####");
+        let mut simulation = simulation("....\nS..B\n#==#");
         simulation.step(Intent::default());
 
-        assert_eq!(simulation.render_view(80), "....\nD..B\n####");
+        assert_eq!(simulation.render_view(80), "....\nD..B\n#==#");
     }
 
     #[test]

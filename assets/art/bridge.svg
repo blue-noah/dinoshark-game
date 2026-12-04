@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Un pezzo di ponte arcobaleno: si ripete in orizzontale, il dinoshark cammina sul bordo alto. -->
+  <defs>
+    <linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#fff6d6" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#fff6d6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="puff" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e4def2"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="73" width="128" height="34" fill="url(#glow)"/>
+  <rect x="0" y="0" width="128" height="7" fill="#fffbe6"/>
+  <rect x="0" y="7" width="128" height="11" fill="#ff8e86"/>
+  <rect x="0" y="18" width="128" height="11" fill="#fc9e47"/>
+  <rect x="0" y="29" width="128" height="11" fill="#ffd84a"/>
+  <rect x="0" y="40" width="128" height="11" fill="#75d079"/>
+  <rect x="0" y="51" width="128" height="11" fill="#65bdff"/>
+  <rect x="0" y="62" width="128" height="11" fill="#d59bff"/>
+  <rect x="0" y="8" width="128" height="4" fill="#ffffff" opacity="0.45"/>
+  <rect x="0" y="70" width="128" height="3" fill="#ffffff" opacity="0.35"/>
+  <g fill="#ffffff" opacity="0.85">
+    <path d="M30 20 Q31.2 26.8 38 28 Q31.2 29.2 30 36 Q28.8 29.2 22 28 Q28.8 26.8 30 20 Z"/>
+    <path d="M96 46 Q96.9 51.1 102 52 Q96.9 52.9 96 58 Q95.1 52.9 90 52 Q95.1 51.1 96 46 Z"/>
+  </g>
+</svg>

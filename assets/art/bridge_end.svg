@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il capo sinistro di un ponte arcobaleno, che nasce da una nuvoletta; il destro è lo stesso
+       disegno girato. Le strisce combaciano con quelle del ponte. -->
+  <defs>
+    <linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#fff6d6" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#fff6d6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="puff" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e4def2"/>
+    </linearGradient>
+  </defs>
+  <rect x="40" y="73" width="88" height="34" fill="url(#glow)"/>
+  <rect x="24" y="0" width="104" height="7" fill="#fffbe6"/>
+  <rect x="24" y="7" width="104" height="11" fill="#ff8e86"/>
+  <rect x="24" y="18" width="104" height="11" fill="#fc9e47"/>
+  <rect x="24" y="29" width="104" height="11" fill="#ffd84a"/>
+  <rect x="24" y="40" width="104" height="11" fill="#75d079"/>
+  <rect x="24" y="51" width="104" height="11" fill="#65bdff"/>
+  <rect x="24" y="62" width="104" height="11" fill="#d59bff"/>
+  <rect x="24" y="8" width="104" height="4" fill="#ffffff" opacity="0.45"/>
+  <rect x="24" y="70" width="104" height="3" fill="#ffffff" opacity="0.35"/>
+  <g fill="url(#puff)" stroke="#d3cbe6" stroke-width="4">
+    <circle cx="24" cy="56" r="26"/>
+    <circle cx="54" cy="70" r="24"/>
+    <circle cx="20" cy="84" r="18"/>
+    <circle cx="82" cy="82" r="16"/>
+  </g>
+  <g fill="url(#puff)">
+    <circle cx="24" cy="56" r="24"/>
+    <circle cx="54" cy="70" r="22"/>
+    <circle cx="20" cy="84" r="16"/>
+    <circle cx="82" cy="82" r="14"/>
+    <rect x="22" y="64" width="62" height="24"/>
+  </g>
+  <path d="M106 27 Q107.05 32.95 113 34 Q107.05 35.05 106 41 Q104.95 35.05 99 34 Q104.95 32.95 106 27 Z" fill="#ffffff" opacity="0.85"/>
+</svg>

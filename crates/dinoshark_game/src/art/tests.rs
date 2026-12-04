@@ -36,6 +36,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.plate,
         art.grass,
         art.dirt,
+        art.bridge,
+        art.bridge_end,
         art.bed,
         art.sun,
         art.moon,
@@ -72,7 +74,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        12 + Food::ALL.len() + BEACH.len() + Frame::ALL.len()
+        14 + Food::ALL.len() + BEACH.len() + Frame::ALL.len()
     );
 }
 

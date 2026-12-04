@@ -211,7 +211,9 @@ fn move_horizontally(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) {
 }
 
 /// Sposta il dinoshark in verticale: sotto lo appoggia a terra, sopra lo ferma contro il soffitto.
+/// Sui ponti si appoggia solo scendendo da sopra: da sotto ci salta attraverso.
 fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) {
+    let before = dinoshark.position.y;
     let dy = dinoshark.velocity.y * TICK_SECONDS;
     dinoshark.position.y += dy;
     // +1 verso l'alto, -1 verso il basso.
@@ -223,11 +225,12 @@ fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) {
         dinoshark.position.x - half_width,
         dinoshark.position.x + half_width,
     );
+    let from_above = ahead.is_sign_negative() && before >= edge_of(row + 1) - EPSILON;
+    let stops = |column| {
+        level.is_solid(column, row) || from_above && level.tile(column, row) == Tile::Bridge
+    };
     dinoshark.grounded = false;
-    if columns
-        .into_iter()
-        .any(|column| level.is_solid(column, row))
-    {
+    if columns.into_iter().any(stops) {
         // Il bordo della casella dal lato da cui arriva il dinoshark.
         let tile_edge = edge_of(row) + 0.5 - ahead * 0.5;
         dinoshark.position.y = tile_edge - reach;

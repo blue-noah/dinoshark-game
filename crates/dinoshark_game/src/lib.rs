@@ -8,6 +8,7 @@ use bevy::prelude::*;
 
 pub mod anim;
 pub mod art;
+pub mod bridge;
 pub mod day;
 pub mod daylight;
 pub mod feedback;
@@ -38,6 +39,7 @@ impl Plugin for GamePlugin {
             parallax::ParallaxPlugin,
             recap::RecapPlugin,
             anim::AnimPlugin,
+            bridge::BridgePlugin,
             feedback::FeedbackPlugin,
             window::WindowModePlugin,
         ));
