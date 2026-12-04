@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata
+Accettata. L'esempio `postcard` è sostituito da `screenshot` ([0011](0011-animazioni.md)).
 
 ## Contesto
 

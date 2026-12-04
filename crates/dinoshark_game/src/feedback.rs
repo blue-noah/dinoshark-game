@@ -5,12 +5,13 @@
 use bevy::prelude::*;
 use dinoshark_core::{Event, TICK_SECONDS};
 
+use crate::art::Art;
 use crate::day::{Day, DayEvent, PlateLit};
 use crate::palette::rainbow;
 use crate::view::DinosharkSprite;
 
-/// Quanto dura una deformazione, in passi.
-pub const WOBBLE_TICKS: u32 = 12;
+/// Quanto dura una deformazione, in passi: abbastanza per un rimbalzo elastico.
+pub const WOBBLE_TICKS: u32 = 18;
 /// Quanto resta visibile la bolla, in passi.
 pub const BUBBLE_TICKS: u32 = 45;
 
@@ -31,8 +32,15 @@ const SPARKLE_SPEED: f32 = 4.0;
 const SPARKLE_GRAVITY: f32 = 6.0;
 const SPARKLE_SIZE: Vec2 = Vec2::new(0.12, 0.12);
 
-const BUBBLE: Color = Color::oklcha(0.9, 0.06, 220.0, 0.55);
-const BUBBLE_SIZE: Vec2 = Vec2::new(1.4, 1.4);
+const BUBBLE_SIZE: Vec2 = Vec2::new(1.5, 1.5);
+
+/// Sbuffi di sabbia quando il dinoshark atterra, per lato.
+pub const DUST_PUFFS: usize = 3;
+/// Quanto dura uno sbuffo, in passi.
+pub const DUST_TICKS: u32 = 20;
+const DUST_COLOR: Color = Color::oklch(0.93, 0.04, 85.0);
+/// Lato iniziale di uno sbuffo: quattro pixel.
+const DUST_SIZE: f32 = 0.16;
 
 /// Una deformazione che torna pian piano alla forma normale.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -44,6 +52,13 @@ pub struct Wobble {
 /// La bolla che avvolge il dinoshark salvato dalla buca.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Bubble {
+    pub ticks_left: u32,
+}
+
+/// Uno sbuffo di sabbia che scivola via e si rimpicciolisce.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct Dust {
+    pub velocity: Vec2,
     pub ticks_left: u32,
 }
 
@@ -67,6 +82,7 @@ impl Plugin for FeedbackPlugin {
                 wobble,
                 pop_bubbles,
                 fly_sparkles,
+                blow_dust,
             )
                 .chain(),
         );
@@ -75,6 +91,7 @@ impl Plugin for FeedbackPlugin {
 
 fn start_feedback(
     mut commands: Commands,
+    art: Res<Art>,
     mut events: MessageReader<DayEvent>,
     dinosharks: Query<(Entity, &Transform), With<DinosharkSprite>>,
 ) {
@@ -86,13 +103,19 @@ fn start_feedback(
                 }
                 Event::Landed => {
                     commands.entity(dinoshark).insert(Wobble::new(SQUASH));
+                    let feet = transform.translation.truncate() + Vec2::new(0.0, DUST_SIZE / 2.0);
+                    spawn_dust(&mut commands, feet);
                 }
                 Event::FellInPit => {
                     commands.entity(dinoshark).with_child((
                         Bubble {
                             ticks_left: BUBBLE_TICKS,
                         },
-                        Sprite::from_color(BUBBLE, BUBBLE_SIZE),
+                        Sprite {
+                            image: art.bubble.clone(),
+                            custom_size: Some(BUBBLE_SIZE),
+                            ..default()
+                        },
                         Transform::from_xyz(0.0, 0.35, 0.5),
                     ));
                 }
@@ -125,6 +148,47 @@ fn spawn_sparkles(commands: &mut Commands, at: Vec2, color: Color, count: usize)
             Sprite::from_color(color, SPARKLE_SIZE),
             Transform::from_translation(at.extend(2.0)),
         ));
+    }
+}
+
+/// Sbuffi di sabbia ai due lati dei piedi, più veloci quelli vicini.
+fn spawn_dust(commands: &mut Commands, feet: Vec2) {
+    for velocity in dust_velocities() {
+        commands.spawn((
+            Dust {
+                velocity,
+                ticks_left: DUST_TICKS,
+            },
+            Sprite::from_color(DUST_COLOR, Vec2::splat(DUST_SIZE)),
+            Transform::from_translation(feet.extend(1.5)),
+        ));
+    }
+}
+
+/// Le velocità degli sbuffi: metà a sinistra e metà a destra, un po' verso l'alto.
+#[must_use]
+pub fn dust_velocities() -> Vec<Vec2> {
+    (1..=DUST_PUFFS)
+        .flat_map(|puff| {
+            #[allow(clippy::cast_precision_loss)]
+            let speed = 1.2 * puff as f32;
+            [Vec2::new(-speed, 0.4), Vec2::new(speed, 0.4)]
+        })
+        .collect()
+}
+
+/// Gli sbuffi rallentano e si rimpiccioliscono fino a sparire.
+fn blow_dust(mut commands: Commands, mut puffs: Query<(Entity, &mut Dust, &mut Transform)>) {
+    for (entity, mut dust, mut transform) in &mut puffs {
+        transform.translation += (dust.velocity * TICK_SECONDS).extend(0.0);
+        dust.velocity *= 0.9;
+        dust.ticks_left -= 1;
+        #[allow(clippy::cast_precision_loss)]
+        let left = dust.ticks_left as f32 / DUST_TICKS as f32;
+        transform.scale = Vec3::new(left, left, 1.0);
+        if dust.ticks_left == 0 {
+            commands.entity(entity).despawn();
+        }
     }
 }
 
@@ -169,12 +233,14 @@ impl Wobble {
         }
     }
 
-    /// La scala da dare allo sprite adesso.
+    /// La scala da dare allo sprite adesso: dalla forma iniziale torna a quella normale
+    /// rimbalzando, come una molla che oscilla e si calma.
     #[must_use]
     pub fn scale(&self) -> Vec2 {
         #[allow(clippy::cast_precision_loss)]
-        let left = self.ticks_left as f32 / WOBBLE_TICKS as f32;
-        Vec2::ONE.lerp(self.shape, left)
+        let done = 1.0 - self.ticks_left as f32 / WOBBLE_TICKS as f32;
+        let spring = (1.0 - done).powi(2) * (std::f32::consts::TAU * 1.25 * done).cos();
+        Vec2::ONE + (self.shape - Vec2::ONE) * spring
     }
 }
 

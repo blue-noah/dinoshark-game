@@ -3,12 +3,18 @@
 use bevy::prelude::*;
 use dinoshark_core::Food;
 
+use crate::anim::{Frame, frame_path};
 use crate::parallax::BEACH;
 
 /// Il disegno di ogni cosa che si vede.
 #[derive(Resource, Default, Debug, Clone)]
 pub struct Art {
-    pub dinoshark: Handle<Image>,
+    /// I fotogrammi del dinoshark, nello stesso ordine di [`Frame::ALL`].
+    pub frames: Vec<Handle<Image>>,
+    pub blink: Handle<Image>,
+    pub gnam: Handle<Image>,
+    pub z: Handle<Image>,
+    pub bubble: Handle<Image>,
     pub plate: Handle<Image>,
     pub grass: Handle<Image>,
     pub dirt: Handle<Image>,
@@ -33,6 +39,12 @@ impl Art {
             .cloned()
             .unwrap_or_default()
     }
+
+    /// Il disegno di un fotogramma del dinoshark; quello vuoto se non è ancora caricato.
+    #[must_use]
+    pub fn frame(&self, frame: Frame) -> Handle<Image> {
+        self.frames.get(frame.index()).cloned().unwrap_or_default()
+    }
 }
 
 /// Il percorso del disegno di un cibo, dentro `assets`.
@@ -52,7 +64,14 @@ impl Plugin for ArtPlugin {
 
 fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
     *art = Art {
-        dinoshark: assets.load("art/dinoshark.svg"),
+        frames: Frame::ALL
+            .iter()
+            .map(|frame| assets.load(frame_path(*frame)))
+            .collect(),
+        blink: assets.load("art/dinoshark/blink.svg"),
+        gnam: assets.load("art/dinoshark/gnam.svg"),
+        z: assets.load("art/z.svg"),
+        bubble: assets.load("art/bubble.svg"),
         plate: assets.load("art/plate.svg"),
         grass: assets.load("art/grass.svg"),
         dirt: assets.load("art/dirt.svg"),

@@ -2,6 +2,7 @@
 //! e si tinge della luce del momento, con un velo di foschia sui piani lontani.
 
 use bevy::prelude::*;
+
 use bevy::sprite::Anchor;
 
 use crate::art::Art;
@@ -22,6 +23,8 @@ pub struct Layer {
     pub z: f32,
     /// Quanto il piano prende il colore dell'orizzonte: la foschia della distanza.
     pub haze: f32,
+    /// Quanto scorre da solo, in caselle al secondo: il vento sulle nuvole, le onde sul mare.
+    pub drift: f32,
 }
 
 const fn layer(
@@ -31,6 +34,7 @@ const fn layer(
     bottom: f32,
     z: f32,
     haze: f32,
+    drift: f32,
 ) -> Layer {
     Layer {
         path,
@@ -39,6 +43,7 @@ const fn layer(
         bottom,
         z,
         haze,
+        drift,
     }
 }
 
@@ -48,8 +53,16 @@ pub const UNITS_PER_TILE: f32 = 64.0;
 pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 
 /// La spiaggia del mondo rosso, dal piano più lontano al primo piano.
-pub const BEACH: [Layer; 6] = [
-    layer("art/beach/clouds_far.svg", 0.04, 288.0, 6.0, -80.0, 0.3),
+pub const BEACH: [Layer; 7] = [
+    layer(
+        "art/beach/clouds_far.svg",
+        0.04,
+        288.0,
+        6.0,
+        -80.0,
+        0.3,
+        0.12,
+    ),
     layer(
         "art/beach/islands.svg",
         0.1,
@@ -57,6 +70,7 @@ pub const BEACH: [Layer; 6] = [
         HORIZON_Y - 0.3,
         -70.0,
         0.45,
+        0.0,
     ),
     layer(
         "art/beach/clouds_near.svg",
@@ -65,18 +79,32 @@ pub const BEACH: [Layer; 6] = [
         HORIZON_Y + 0.4,
         -60.0,
         0.2,
+        0.25,
     ),
     layer(
         "art/beach/sea.svg",
         0.22,
         208.0,
-        HORIZON_Y - 208.0 / UNITS_PER_TILE,
+        SEA_BOTTOM,
         -50.0,
         0.15,
+        0.0,
     ),
-    layer("art/beach/dunes.svg", 0.5, 448.0, -1.5, -40.0, 0.05),
-    layer("art/beach/front.svg", 1.3, 96.0, -0.8, 5.0, 0.0),
+    layer(
+        "art/beach/sea_glints.svg",
+        0.22,
+        208.0,
+        SEA_BOTTOM,
+        -49.0,
+        0.15,
+        -0.35,
+    ),
+    layer("art/beach/dunes.svg", 0.5, 448.0, -1.5, -40.0, 0.05, 0.0),
+    layer("art/beach/front.svg", 1.3, 96.0, -0.8, 5.0, 0.0, 0.0),
 ];
+
+/// Dove finisce il mare in basso: sotto l'orizzonte di tutta la sua altezza.
+const SEA_BOTTOM: f32 = HORIZON_Y - 208.0 / UNITS_PER_TILE;
 
 /// La vista più larga che lo sfondo copre, in caselle: uno schermo ultra-largo.
 pub const MAX_VIEW_WIDTH: f32 = 40.0;
@@ -89,13 +117,14 @@ pub fn copies(width: f32) -> usize {
     needed + 1
 }
 
-/// Il centro della copia `copy` di un piano, nel mondo, con la telecamera in `camera_x`.
+/// Il centro della copia `copy` di un piano, nel mondo, con la telecamera in `camera_x` e il
+/// piano spostato da solo di `drifted` caselle verso destra.
 ///
 /// Rispetto allo schermo il piano scorre di `factor` caselle per ogni casella della telecamera;
 /// le copie si danno il cambio così che la vista sia sempre coperta.
 #[must_use]
-pub fn copy_x(camera_x: f32, factor: f32, width: f32, copy: usize) -> f32 {
-    let scroll = (camera_x * factor).rem_euclid(width);
+pub fn copy_x(camera_x: f32, factor: f32, width: f32, copy: usize, drifted: f32) -> f32 {
+    let scroll = (camera_x * factor - drifted).rem_euclid(width);
     #[allow(clippy::cast_precision_loss)]
     let copy = copy as f32;
     camera_x - MAX_VIEW_WIDTH / 2.0 - scroll + width * (copy + 0.5)
@@ -146,6 +175,7 @@ fn spawn_backdrop(mut commands: Commands, art: Res<Art>) {
 }
 
 fn scroll_backdrop(
+    time: Res<Time>,
     camera: Single<&Transform, (With<Camera2d>, Without<Backdrop>)>,
     mut copies: Query<(&Backdrop, &mut Transform)>,
 ) {
@@ -156,6 +186,7 @@ fn scroll_backdrop(
             layer.factor,
             layer.size.x,
             backdrop.copy,
+            layer.drift * time.elapsed_secs(),
         );
     }
 }

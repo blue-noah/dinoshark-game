@@ -9,6 +9,7 @@ use bevy::sprite::Anchor;
 use bevy::window::PrimaryWindow;
 use dinoshark_core::{Level, Rainbow, Tile};
 
+use crate::anim::Frame;
 use crate::art::Art;
 use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
@@ -32,8 +33,10 @@ pub struct Lit;
 
 /// Caselle per unità dei disegni SVG.
 const TILES_PER_UNIT: f32 = 1.0 / 128.0;
-/// Il disegno del dinoshark è largo 160 unità e alto 128: un po' più grande del corpo che urta.
-pub const DINOSHARK_SIZE: Vec2 = Vec2::new(160.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
+/// Un fotogramma del dinoshark è largo 170,67 unità e alto 128: un po' più grande del corpo che
+/// urta, con i piedi al centro, a 80 unità dal bordo del primo disegno.
+pub const DINOSHARK_SIZE: Vec2 = Vec2::new(512.0 / 3.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
+const FEET_X: f32 = 80.0;
 /// La schiena del disegno del dinoshark: un'ellisse, in unità del disegno con y verso il basso.
 const BACK_CENTER: Vec2 = Vec2::new(88.0, 70.0);
 const BACK_RADII: Vec2 = Vec2::new(62.0, 38.0);
@@ -161,7 +164,7 @@ fn build_scenery(
                 .spawn((
                     DinosharkBody,
                     Lit,
-                    sprite(art.dinoshark.clone(), DINOSHARK_SIZE),
+                    sprite(art.frame(Frame::Stand), DINOSHARK_SIZE),
                     Anchor::BOTTOM_CENTER,
                     Transform::default(),
                 ))
@@ -202,7 +205,7 @@ pub fn plate_placement(color: Rainbow) -> (Vec2, f32) {
     // Altezza della schiena sopra i piedi, in unità del disegno.
     let height = DINOSHARK_SIZE.y / TILES_PER_UNIT - (BACK_CENTER.y - BACK_RADII.y * rise);
     let slope = -BACK_RADII.y * along / (BACK_RADII.x * rise);
-    let feet = DINOSHARK_SIZE.x / TILES_PER_UNIT / 2.0;
+    let feet = FEET_X;
     let position = Vec2::new(x - feet, height - PLATE_INSET) * TILES_PER_UNIT;
     (position, slope.atan())
 }

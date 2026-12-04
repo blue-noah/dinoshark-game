@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 208">
+  <!-- I luccichii e le onde sul mare: scorrono piano sopra l'acqua. Niente tocca i bordi. -->
+  <defs>
+    <linearGradient id="glint" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#glint)">
+    <ellipse cx="180" cy="14" rx="120" ry="2"/><ellipse cx="620" cy="10" rx="160" ry="2"/>
+    <ellipse cx="1120" cy="16" rx="140" ry="2"/><ellipse cx="1640" cy="12" rx="180" ry="2"/>
+    <ellipse cx="400" cy="34" rx="90" ry="3"/><ellipse cx="900" cy="40" rx="110" ry="3"/>
+    <ellipse cx="1400" cy="36" rx="100" ry="3"/><ellipse cx="1880" cy="44" rx="90" ry="3"/>
+    <ellipse cx="240" cy="70" rx="70" ry="4"/><ellipse cx="760" cy="80" rx="80" ry="4"/>
+    <ellipse cx="1260" cy="74" rx="70" ry="4"/><ellipse cx="1760" cy="86" rx="80" ry="4"/>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round">
+    <path d="M120 120 q14 -8 28 0"/><path d="M520 140 q16 -9 32 0"/><path d="M980 116 q14 -8 28 0"/>
+    <path d="M1360 150 q16 -9 32 0"/><path d="M1820 124 q14 -8 28 0"/><path d="M700 176 q18 -10 36 0"/>
+  </g>
+</svg>

@@ -29,7 +29,10 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     app.update();
     let art = app.world().resource::<Art>().clone();
     let mut handles = vec![
-        art.dinoshark,
+        art.blink,
+        art.gnam,
+        art.z,
+        art.bubble,
         art.plate,
         art.grass,
         art.dirt,
@@ -41,6 +44,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     ];
     handles.extend(art.foods.iter().cloned());
     handles.extend(art.layers.iter().cloned());
+    handles.extend(art.frames.iter().cloned());
 
     let deadline = Instant::now() + Duration::from_secs(20);
     let settled = |app: &App| {
@@ -66,7 +70,10 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
             handle.path()
         );
     }
-    assert_eq!(handles.len(), 9 + Food::ALL.len() + BEACH.len());
+    assert_eq!(
+        handles.len(),
+        12 + Food::ALL.len() + BEACH.len() + Frame::ALL.len()
+    );
 }
 
 #[test]
@@ -85,5 +92,31 @@ fn given_the_drawings_loaded_when_asking_for_a_food_then_its_own_drawing_comes_b
     for (index, food) in Food::ALL.into_iter().enumerate() {
         assert_eq!(art.food(food), art.foods[index]);
         assert_eq!(art.food(food).path().unwrap().to_string(), food_path(food));
+    }
+}
+
+#[test]
+fn given_no_drawing_loaded_when_asking_for_a_frame_then_the_empty_image_is_used() {
+    assert_eq!(Art::default().frame(Frame::Jump), Handle::default());
+}
+
+#[test]
+fn given_the_drawings_loaded_when_asking_for_a_frame_then_its_own_drawing_comes_back() {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin::default(),
+        SvgAssetPlugin,
+        ArtPlugin,
+    ))
+    .init_asset::<Image>();
+    app.update();
+    let art = app.world().resource::<Art>();
+
+    for frame in Frame::ALL {
+        assert_eq!(
+            art.frame(frame).path().unwrap().to_string(),
+            frame_path(frame)
+        );
     }
 }
