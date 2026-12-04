@@ -6,6 +6,7 @@
 
 use bevy::prelude::*;
 
+pub mod anim;
 pub mod art;
 pub mod day;
 pub mod daylight;
@@ -14,6 +15,7 @@ pub mod input;
 pub mod level_asset;
 pub mod palette;
 pub mod parallax;
+pub mod pixel;
 pub mod recap;
 pub mod sky;
 pub mod svg_asset;
@@ -36,6 +38,8 @@ impl Plugin for GamePlugin {
             sky::SkyPlugin,
             parallax::ParallaxPlugin,
             recap::RecapPlugin,
+            pixel::PixelPlugin,
+            anim::AnimPlugin,
             feedback::FeedbackPlugin,
             window::WindowModePlugin,
         ));

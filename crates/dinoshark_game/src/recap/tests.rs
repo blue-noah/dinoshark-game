@@ -1,6 +1,7 @@
 use dinoshark_core::{Horizontal, Intent, Level};
 
 use super::*;
+use crate::view::GameCamera;
 
 #[test]
 fn given_a_single_food_when_placing_the_row_then_it_sits_in_the_middle() {
@@ -9,7 +10,7 @@ fn given_a_single_food_when_placing_the_row_then_it_sits_in_the_middle() {
 
 #[test]
 fn given_a_few_foods_when_placing_the_row_then_they_are_side_by_side_around_the_middle() {
-    let spacing = RECAP_FOOD_SIZE * 1.15;
+    let spacing = RECAP_FOOD_SIZE * 1.25;
 
     assert!((recap_slot(0, 3).x + spacing).abs() < 1e-5);
     assert!(recap_slot(1, 3).x.abs() < 1e-5);
@@ -56,7 +57,7 @@ fn app(day: Day) -> App {
         .add_message::<DayStarted>()
         .init_resource::<Art>()
         .insert_resource(day);
-    app.world_mut().spawn(Camera2d);
+    app.world_mut().spawn((Camera2d, GameCamera));
     app
 }
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 128 128" preserveAspectRatio="none">
   <!-- Ravanello -->
   <path d="M54 44 Q40 20 30 14 Q48 14 60 38 Z M74 44 Q86 18 100 12 Q90 30 70 42 Z M62 42 Q62 18 66 8 Q72 24 68 42 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M64 42 Q102 42 100 76 Q98 100 70 110 Q66 122 64 126 Q62 122 58 110 Q30 100 28 76 Q26 42 64 42 Z" fill="#e8336e" stroke="#9c1d4a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>

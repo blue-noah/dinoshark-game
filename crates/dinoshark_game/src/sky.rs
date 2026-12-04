@@ -2,25 +2,32 @@
 //! tramonto, e di notte la luna e le stelle che brillano.
 
 use bevy::asset::RenderAssetUsages;
+use bevy::image::ImageSampler;
 use bevy::prelude::*;
+
+use crate::view::GameCamera;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use crate::art::Art;
+use crate::svg_asset::level;
 use bevy::sprite::Anchor;
 
 use crate::daylight::{Daylight, HORIZON_Y, sky, sky_at, sun_color, sun_glitter, sun_position};
+use crate::pixel::PIXELS_PER_TILE;
 use crate::view::VIEW_HEIGHT;
 
-/// Righe della sfumatura del cielo: il filtro lineare la rende continua.
-pub const SKY_ROWS: u32 = 64;
-/// Il cielo è più largo di qualsiasi schermo.
+/// Il cielo è più alto e più largo di qualsiasi vista, in caselle.
+const SKY_HEIGHT: f32 = 16.0;
 const SKY_WIDTH: f32 = 64.0;
+/// Righe della sfumatura del cielo: una per pixel della tela, a fasce come nelle console a 16 bit.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub const SKY_ROWS: u32 = (SKY_HEIGHT * PIXELS_PER_TILE) as u32;
 const SKY_Z: f32 = -900.0;
-const SUN_SIZE: f32 = 3.2;
-const MOON_SIZE: f32 = 1.6;
-const STAR_SIZE: f32 = 0.22;
+const SUN_SIZE: f32 = 72.0 / PIXELS_PER_TILE;
+const MOON_SIZE: f32 = 36.0 / PIXELS_PER_TILE;
+const STAR_SIZE: f32 = 6.0 / PIXELS_PER_TILE;
 /// Il riflesso sul mare: stretto e lungo fino alla spiaggia.
-const GLITTER_SIZE: Vec2 = Vec2::new(1.8, 3.2);
+const GLITTER_SIZE: Vec2 = Vec2::new(42.0 / PIXELS_PER_TILE, 78.0 / PIXELS_PER_TILE);
 /// Le stelle accese di notte.
 pub const STARS: usize = 48;
 
@@ -67,7 +74,7 @@ impl Plugin for SkyPlugin {
 /// Un'immagine alta `SKY_ROWS` pixel e larga uno, da stirare su tutta la vista.
 #[must_use]
 pub fn sky_image() -> Image {
-    Image::new_fill(
+    let mut image = Image::new_fill(
         Extent3d {
             width: 1,
             height: SKY_ROWS,
@@ -77,7 +84,9 @@ pub fn sky_image() -> Image {
         &[0, 0, 0, 255],
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
-    )
+    );
+    image.sampler = ImageSampler::nearest();
+    image
 }
 
 /// I pixel della sfumatura, dall'alto in basso.
@@ -88,7 +97,8 @@ pub fn sky_pixels(progress: f32, darkness: f32, horizon: f32) -> Vec<u8> {
         .flat_map(|row| {
             #[allow(clippy::cast_precision_loss)]
             let from_top = (row as f32 + 0.5) / SKY_ROWS as f32;
-            sky_at(colors, from_top, horizon).to_srgba().to_u8_array()
+            let [red, green, blue, _] = sky_at(colors, from_top, horizon).to_srgba().to_u8_array();
+            [level(red), level(green), level(blue), 255]
         })
         .collect()
 }
@@ -113,7 +123,7 @@ pub(crate) fn spawn_sky(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     art: Res<Art>,
-    camera: Single<Entity, With<Camera2d>>,
+    camera: Single<Entity, With<GameCamera>>,
 ) {
     let image = images.add(sky_image());
     commands.insert_resource(SkyImage(image.clone()));
@@ -122,7 +132,7 @@ pub(crate) fn spawn_sky(
             SkyBackground,
             Sprite {
                 image,
-                custom_size: Some(Vec2::new(SKY_WIDTH, VIEW_HEIGHT)),
+                custom_size: Some(Vec2::new(SKY_WIDTH, SKY_HEIGHT)),
                 ..default()
             },
             Transform::from_xyz(0.0, 0.0, SKY_Z),
@@ -177,11 +187,11 @@ pub(crate) fn spawn_sky(
 fn paint_sky(
     daylight: Res<Daylight>,
     sky_image: Res<SkyImage>,
-    camera: Single<&Transform, With<Camera2d>>,
+    camera: Single<&Transform, With<GameCamera>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let top = camera.translation.y + VIEW_HEIGHT / 2.0;
-    let horizon = (top - HORIZON_Y) / VIEW_HEIGHT;
+    let top = camera.translation.y + SKY_HEIGHT / 2.0;
+    let horizon = (top - HORIZON_Y) / SKY_HEIGHT;
     if let Some(mut image) = images.get_mut(&sky_image.0) {
         image.data = Some(sky_pixels(daylight.progress, daylight.darkness, horizon));
     }
@@ -189,7 +199,7 @@ fn paint_sky(
 
 fn place_sun(
     daylight: Res<Daylight>,
-    camera: Single<&Transform, (With<Camera2d>, Without<Sun>)>,
+    camera: Single<&Transform, (With<GameCamera>, Without<Sun>)>,
     mut sun: Single<(&mut Transform, &mut Sprite), With<Sun>>,
 ) {
     let (transform, sprite) = &mut *sun;
@@ -201,7 +211,7 @@ fn place_sun(
 
 fn place_glitter(
     daylight: Res<Daylight>,
-    camera: Single<&Transform, (With<Camera2d>, Without<Glitter>)>,
+    camera: Single<&Transform, (With<GameCamera>, Without<Glitter>)>,
     mut glitter: Single<(&mut Transform, &mut Sprite), With<Glitter>>,
 ) {
     let (transform, sprite) = &mut *glitter;
@@ -213,7 +223,7 @@ fn place_glitter(
 fn show_the_night(
     daylight: Res<Daylight>,
     time: Res<Time>,
-    camera: Single<&Transform, (With<Camera2d>, Without<Moon>)>,
+    camera: Single<&Transform, (With<GameCamera>, Without<Moon>)>,
     mut moon: Single<(&mut Transform, &mut Sprite), With<Moon>>,
     mut stars: Query<(&Star, &mut Sprite), Without<Moon>>,
 ) {

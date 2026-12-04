@@ -3,8 +3,11 @@
 
 use bevy::prelude::*;
 
+use crate::view::GameCamera;
+
 use crate::art::Art;
 use crate::day::{Day, DayStarted};
+use crate::view::FOOD_SIZE;
 
 /// Passi di notte prima che compaia il primo cibo: il tempo di far scendere il buio.
 pub const FIRST_FOOD_TICK: u32 = 40;
@@ -12,8 +15,8 @@ pub const FIRST_FOOD_TICK: u32 = 40;
 pub const FOOD_INTERVAL: u32 = 10;
 /// Quanto dura il saltello di un cibo che compare.
 pub const POP_TICKS: u32 = 12;
-/// Lato di un cibo del riepilogo, in caselle.
-pub const RECAP_FOOD_SIZE: f32 = 0.8;
+/// Lato di un cibo del riepilogo, in caselle: come i cibi del livello, a pixel pieni.
+pub const RECAP_FOOD_SIZE: f32 = FOOD_SIZE;
 /// L'altezza della fila, rispetto al centro della vista.
 const ROW_Y: f32 = 2.3;
 /// La fila non è mai più larga di così.
@@ -46,7 +49,7 @@ impl Plugin for RecapPlugin {
 pub fn recap_slot(position: usize, count: usize) -> Vec2 {
     #[allow(clippy::cast_precision_loss)]
     let (position, count) = (position as f32, count as f32);
-    let spacing = (ROW_MAX_WIDTH / count).min(RECAP_FOOD_SIZE * 1.15);
+    let spacing = (ROW_MAX_WIDTH / count).min(RECAP_FOOD_SIZE * 1.25);
     Vec2::new((position - (count - 1.0) / 2.0) * spacing, ROW_Y)
 }
 
@@ -74,7 +77,7 @@ fn show_recap(
     day: Res<Day>,
     art: Res<Art>,
     shown: Query<&RecapFood>,
-    camera: Single<Entity, With<Camera2d>>,
+    camera: Single<Entity, With<GameCamera>>,
 ) {
     let meal = day.simulation.meal();
     let already = shown.iter().count();

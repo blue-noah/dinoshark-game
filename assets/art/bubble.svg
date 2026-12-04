@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" preserveAspectRatio="none">
+  <!-- La bolla che salva il dinoshark dalla buca: trasparente al centro, con il riflesso. -->
+  <circle cx="18" cy="18" r="16.5" fill="#bfe6f5" fill-opacity="0.35" stroke="#e8f8ff" stroke-width="2"/>
+  <path d="M8 13 Q10 8 15 6" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="24" y="24" width="3" height="3" fill="#ffffff"/>
+</svg>

@@ -9,10 +9,12 @@ use bevy::sprite::Anchor;
 use bevy::window::PrimaryWindow;
 use dinoshark_core::{Level, Rainbow, Tile};
 
+use crate::anim::Frame;
 use crate::art::Art;
 use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
+use crate::pixel::{PIXELS_PER_TILE, game_projection};
 
 /// Caselle visibili in altezza: il livello prototipo è alto 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
@@ -32,8 +34,10 @@ pub struct Lit;
 
 /// Caselle per unità dei disegni SVG.
 const TILES_PER_UNIT: f32 = 1.0 / 128.0;
-/// Il disegno del dinoshark è largo 160 unità e alto 128: un po' più grande del corpo che urta.
-pub const DINOSHARK_SIZE: Vec2 = Vec2::new(160.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
+/// Un fotogramma del dinoshark è 32×24 pixel: un po' più grande del corpo che urta. Nel disegno
+/// misura 170,67×128 unità, con i piedi al centro, a 80 unità dal bordo del disegno originale.
+pub const DINOSHARK_SIZE: Vec2 = Vec2::new(32.0 / PIXELS_PER_TILE, 24.0 / PIXELS_PER_TILE);
+const FEET_X: f32 = 80.0;
 /// La schiena del disegno del dinoshark: un'ellisse, in unità del disegno con y verso il basso.
 const BACK_CENTER: Vec2 = Vec2::new(88.0, 70.0);
 const BACK_RADII: Vec2 = Vec2::new(62.0, 38.0);
@@ -73,9 +77,9 @@ pub struct FoodSprite(pub usize);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Plate(pub Rainbow);
 
-/// Lato dei cibi, in caselle.
-pub const FOOD_SIZE: f32 = 0.7;
-const PLATE_SIZE: Vec2 = Vec2::new(20.0 * TILES_PER_UNIT, 27.0 * TILES_PER_UNIT);
+/// Lato dei cibi, in caselle: 16 pixel.
+pub const FOOD_SIZE: f32 = 16.0 / PIXELS_PER_TILE;
+const PLATE_SIZE: Vec2 = Vec2::new(4.0 / PIXELS_PER_TILE, 6.0 / PIXELS_PER_TILE);
 
 /// Disegna la giornata in corso.
 pub struct ViewPlugin;
@@ -105,16 +109,24 @@ impl Plugin for ViewPlugin {
     }
 }
 
+/// La telecamera che riprende la scena di gioco.
+#[derive(Component)]
+pub struct GameCamera;
+
 pub(crate) fn spawn_camera(mut commands: Commands) {
-    commands.spawn((
-        Camera2d,
-        Projection::from(OrthographicProjection {
-            scaling_mode: ScalingMode::FixedVertical {
-                viewport_height: VIEW_HEIGHT,
-            },
-            ..OrthographicProjection::default_2d()
-        }),
-    ));
+    commands.spawn((Camera2d, GameCamera, game_projection(VIEW_HEIGHT)));
+}
+
+/// Quante caselle mostra in altezza la telecamera di gioco.
+#[must_use]
+pub fn view_height(projection: &Projection) -> f32 {
+    match projection {
+        Projection::Orthographic(OrthographicProjection {
+            scaling_mode: ScalingMode::FixedVertical { viewport_height },
+            ..
+        }) => *viewport_height,
+        _ => VIEW_HEIGHT,
+    }
 }
 
 fn build_scenery(
@@ -161,7 +173,7 @@ fn build_scenery(
                 .spawn((
                     DinosharkBody,
                     Lit,
-                    sprite(art.dinoshark.clone(), DINOSHARK_SIZE),
+                    sprite(art.frame(Frame::Stand), DINOSHARK_SIZE),
                     Anchor::BOTTOM_CENTER,
                     Transform::default(),
                 ))
@@ -202,7 +214,7 @@ pub fn plate_placement(color: Rainbow) -> (Vec2, f32) {
     // Altezza della schiena sopra i piedi, in unità del disegno.
     let height = DINOSHARK_SIZE.y / TILES_PER_UNIT - (BACK_CENTER.y - BACK_RADII.y * rise);
     let slope = -BACK_RADII.y * along / (BACK_RADII.x * rise);
-    let feet = DINOSHARK_SIZE.x / TILES_PER_UNIT / 2.0;
+    let feet = FEET_X;
     let position = Vec2::new(x - feet, height - PLATE_INSET) * TILES_PER_UNIT;
     (position, slope.atan())
 }
@@ -284,13 +296,15 @@ fn place_dinoshark(
 fn follow_dinoshark(
     day: Res<Day>,
     window: Single<&Window, With<PrimaryWindow>>,
-    dinoshark: Single<&Transform, (With<DinosharkSprite>, Without<Camera2d>)>,
-    mut camera: Single<&mut Transform, With<Camera2d>>,
+    dinoshark: Single<&Transform, (With<DinosharkSprite>, Without<GameCamera>)>,
+    camera: Single<(&mut Transform, &Projection), With<GameCamera>>,
 ) {
+    let (mut camera, projection) = camera.into_inner();
     let level = day.simulation.level();
     #[allow(clippy::cast_precision_loss)]
     let level_size = Vec2::new(level.width() as f32, level.height() as f32);
-    let view = Vec2::new(VIEW_HEIGHT * window.width() / window.height(), VIEW_HEIGHT);
+    let height = view_height(projection);
+    let view = Vec2::new(height * window.width() / window.height(), height);
     let target = camera_target(dinoshark.translation.truncate(), level_size, view);
     camera.translation = target.extend(camera.translation.z);
 }

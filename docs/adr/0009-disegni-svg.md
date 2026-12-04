@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata
+Accettata. La conversione a 2 pixel per unità è sostituita dalla [0011](0011-pixel-art.md).
 
 ## Contesto
 
@@ -11,7 +11,7 @@ I disegni del gioco sono SVG in stile cartone piatto, scritti a mano: personaggi
 ## Decisione
 
 - I disegni stanno in `assets/art` come SVG, con 128 unità per casella.
-- Lo shell li carica con un asset loader che li converte in immagine con resvg (solo tracciati: niente testo, font o immagini incorporate), a 2 pixel per unità.
+- Lo shell li carica con un asset loader che li converte in immagine con resvg (solo tracciati: niente testo, font o immagini incorporate).
 - I pezzi che il gioco anima o colora sono disegni separati: la cresta ha una placca bianca che il gioco tinge del colore acceso.
 - Un test carica tutti i disegni e fallisce se uno non è un SVG valido.
 

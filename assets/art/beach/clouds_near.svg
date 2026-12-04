@@ -1,17 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 224">
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="84" viewBox="0 0 2048 224" preserveAspectRatio="none">
   <!-- Cumuli gonfi sopra l'orizzonte: luce dall'alto, ombra lilla sotto. Niente tocca i bordi. -->
   <defs>
     <linearGradient id="puff" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.55" stop-color="#f6f3fb"/>
-      <stop offset="1" stop-color="#d9d3ec"/>
+      <stop offset="0.62" stop-color="#ffffff"/>
+      <stop offset="0.62" stop-color="#e4def2"/>
+      <stop offset="1" stop-color="#e4def2"/>
     </linearGradient>
     <linearGradient id="puff-back" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#f3f0fa"/>
-      <stop offset="1" stop-color="#cdc6e3"/>
+      <stop offset="0" stop-color="#ece8f6"/>
+      <stop offset="0.6" stop-color="#ece8f6"/>
+      <stop offset="0.6" stop-color="#d3cbe6"/>
+      <stop offset="1" stop-color="#d3cbe6"/>
     </linearGradient>
   </defs>
-  <g fill="url(#puff-back)" opacity="0.9">
+  <g fill="url(#puff-back)">
     <circle cx="300" cy="150" r="52"/><circle cx="372" cy="128" r="66"/><circle cx="452" cy="150" r="50"/>
     <circle cx="1260" cy="160" r="44"/><circle cx="1320" cy="140" r="58"/><circle cx="1388" cy="162" r="42"/>
   </g>

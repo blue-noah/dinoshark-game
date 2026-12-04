@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 128 128" preserveAspectRatio="none">
   <!-- Fetta di anguria -->
   <path d="M10 44 H118 Q118 112 64 112 Q10 112 10 44 Z" fill="#3e9b3a" stroke="#226622" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M20 44 H108 Q106 100 64 100 Q22 100 20 44 Z" fill="#eaf7d8"/>

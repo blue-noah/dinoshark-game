@@ -138,7 +138,7 @@ fn dinoshark_translation(app: &mut App) -> Vec3 {
 
 fn camera_translation(app: &mut App) -> Vec3 {
     app.world_mut()
-        .query_filtered::<&Transform, With<Camera2d>>()
+        .query_filtered::<&Transform, With<GameCamera>>()
         .single(app.world())
         .unwrap()
         .translation

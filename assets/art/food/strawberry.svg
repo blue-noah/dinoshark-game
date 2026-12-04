@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 128 128" preserveAspectRatio="none">
   <!-- Fragola -->
   <path d="M64 116 Q22 92 20 56 Q20 36 42 36 Q54 36 64 44 Q74 36 86 36 Q108 36 108 56 Q106 92 64 116 Z" fill="#e8384f" stroke="#9c1f33" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
   <g fill="#ffe27a">

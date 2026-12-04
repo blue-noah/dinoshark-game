@@ -4,6 +4,7 @@ use crate::daylight::sun_glitter;
 use crate::view::ViewPlugin;
 
 use super::*;
+use crate::view::GameCamera;
 
 #[test]
 fn given_a_new_sky_when_making_its_image_then_it_is_one_pixel_wide_and_tall_enough_to_blend() {
@@ -80,7 +81,7 @@ fn sprite_of<T: Component>(app: &mut App) -> (Transform, Color) {
 
 fn camera(app: &mut App) -> Vec3 {
     app.world_mut()
-        .query_filtered::<&Transform, With<Camera2d>>()
+        .query_filtered::<&Transform, With<GameCamera>>()
         .single(app.world())
         .unwrap()
         .translation
@@ -96,7 +97,7 @@ fn given_a_sunset_when_a_frame_is_drawn_then_the_sky_the_sun_and_its_glitter_fol
     let camera = camera(&mut app);
 
     let sky_image = app.world().resource::<SkyImage>().0.clone();
-    let horizon = (camera.y + VIEW_HEIGHT / 2.0 - HORIZON_Y) / VIEW_HEIGHT;
+    let horizon = (camera.y + SKY_HEIGHT / 2.0 - HORIZON_Y) / SKY_HEIGHT;
     let image = app
         .world()
         .resource::<Assets<Image>>()

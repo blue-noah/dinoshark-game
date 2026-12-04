@@ -5,7 +5,7 @@ use crate::day::DayPlugin;
 
 #[test]
 fn given_a_new_wobble_when_measuring_its_scale_then_it_has_the_full_shape() {
-    assert_eq!(Wobble::new(STRETCH).scale(), STRETCH);
+    assert!(Wobble::new(STRETCH).scale().abs_diff_eq(STRETCH, 1e-6));
 }
 
 #[test]
@@ -19,18 +19,31 @@ fn given_a_finished_wobble_when_measuring_its_scale_then_it_is_back_to_normal() 
 }
 
 #[test]
-fn given_a_wobble_half_way_when_measuring_its_scale_then_it_is_half_way_back() {
+fn given_a_wobble_half_way_when_measuring_its_scale_then_it_has_bounced_past_the_normal_shape() {
     let half = Wobble {
         shape: SQUASH,
         ticks_left: WOBBLE_TICKS / 2,
     };
 
-    assert_eq!(half.scale(), (Vec2::ONE + SQUASH) / 2.0);
+    let scale = half.scale();
+
+    assert!(scale.x < 1.0 && scale.y > 1.0, "{scale}");
+    assert!(scale.x > 0.9 && scale.y < 1.1, "{scale}");
+}
+
+#[test]
+fn given_the_dust_of_a_landing_when_listing_its_puffs_then_they_fly_to_both_sides() {
+    let puffs = dust_velocities();
+
+    assert_eq!(puffs.len(), DUST_PUFFS * 2);
+    assert_eq!(puffs.iter().filter(|puff| puff.x < 0.0).count(), DUST_PUFFS);
+    assert!(puffs.iter().all(|puff| puff.y > 0.0));
 }
 
 fn app_with_dinoshark() -> (App, Entity) {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, DayPlugin, FeedbackPlugin));
+    app.add_plugins((MinimalPlugins, DayPlugin, FeedbackPlugin))
+        .init_resource::<Art>();
     let dinoshark = app
         .world_mut()
         .spawn((DinosharkSprite, Transform::default()))
@@ -195,4 +208,36 @@ fn given_a_number_of_sparkles_when_choosing_their_directions_then_they_spread_in
             .iter()
             .all(|direction| (direction.length() - 1.0).abs() < 1e-6)
     );
+}
+
+fn dust(app: &mut App) -> Vec<(Dust, Transform)> {
+    app.world_mut()
+        .query::<(&Dust, &Transform)>()
+        .iter(app.world())
+        .map(|(dust, transform)| (*dust, *transform))
+        .collect()
+}
+
+#[test]
+fn given_a_landing_when_ticks_go_by_then_sand_puffs_slide_away_shrinking_and_vanish() {
+    let (mut app, _) = app_with_dinoshark();
+    happens(&mut app, Event::Landed);
+    tick(&mut app, 1);
+    let puffs = dust(&mut app);
+    assert_eq!(puffs.len(), DUST_PUFFS * 2);
+
+    tick(&mut app, DUST_TICKS / 2);
+    let half = dust(&mut app);
+    assert!(half.iter().all(|(_, transform)| transform.scale.x < 1.0));
+    assert!(
+        half.iter()
+            .any(|(_, transform)| transform.translation.x < -0.2)
+    );
+    assert!(
+        half.iter()
+            .any(|(_, transform)| transform.translation.x > 0.2)
+    );
+
+    tick(&mut app, DUST_TICKS);
+    assert!(dust(&mut app).is_empty());
 }

@@ -12,3 +12,4 @@
 | [0008](0008-interfaccia-per-agenti.md) | Interfaccia per agenti |
 | [0009](0009-disegni-svg.md) | Disegni SVG convertiti al caricamento |
 | [0010](0010-luce-e-parallasse.md) | La luce segue la strada, lo sfondo è a piani |
+| [0011](0011-pixel-art.md) | Pixel art a 16 bit da disegni vettoriali |
