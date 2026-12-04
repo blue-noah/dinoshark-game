@@ -2,6 +2,21 @@
 //!
 //! Niente I/O, niente orologio, niente caso non controllato, niente Bevy.
 
+pub mod controller;
+pub mod intent;
+pub mod level;
+pub mod simulation;
+pub mod tuning;
+
+pub use controller::{Dinoshark, Event};
+pub use intent::{Horizontal, Intent};
+pub use level::{Level, LevelError, Tile};
+pub use simulation::Simulation;
+pub use tuning::Tuning;
+
+/// Durata di un passo della simulazione: 1/60 di secondo (ADR 0003).
+pub const TICK_SECONDS: f32 = 1.0 / 60.0;
+
 #[cfg(test)]
 mod architecture_tests {
     /// Dipendenze ammesse nel core: solo librerie pure (ADR 0002, ADR 0006).

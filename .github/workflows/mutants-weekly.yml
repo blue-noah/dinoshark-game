@@ -1,6 +1,6 @@
 name: mutants-weekly
 
-# Mutation testing dello shell Bevy, una volta a settimana (ADR 0006).
+# Mutation testing degli adapter (shell Bevy e interfaccia per agenti), una volta a settimana (ADR 0006).
 on:
   schedule:
     - cron: "0 3 * * 1"
@@ -14,7 +14,7 @@ env:
   BEVY_LINUX_DEPS: pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
 
 jobs:
-  mutants-game:
+  mutants-adapters:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -29,4 +29,4 @@ jobs:
         with:
           tool: cargo-mutants
       - name: Mutation testing
-        run: cargo mutants --package dinoshark_game --no-shuffle
+        run: cargo mutants --package dinoshark_game --package dinoshark_agent --no-shuffle

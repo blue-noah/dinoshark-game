@@ -33,7 +33,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-  # Copertura al 100% su core e shell; escluso solo il binario (ADR 0006).
+  # Copertura al 100%; esclusi solo i main.rs, che collegano soltanto l'avvio (ADR 0006).
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -50,7 +50,7 @@ jobs:
           tool: cargo-llvm-cov
       - name: Tests with coverage gate
         run: >-
-          cargo llvm-cov --workspace --exclude dinoshark --locked
+          cargo llvm-cov --workspace --locked --ignore-filename-regex '(^|/)main\.rs$'
           --fail-under-lines 100 --fail-under-regions 100 --fail-under-functions 100
 
   # Nessun mutante sopravvissuto nel core, a ogni PR (ADR 0006).

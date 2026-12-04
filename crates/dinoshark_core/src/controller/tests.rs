@@ -1,0 +1,636 @@
+// La simulazione è deterministica: i confronti esatti tra float sono voluti (ADR 0003).
+#![allow(clippy::float_cmp)]
+
+use super::*;
+use crate::intent::Horizontal;
+
+const FLAT: &str = "\
+........................................
+S.......................................
+########################################
+";
+
+/// Un bordo alto con il vuoto a destra: per il coyote time.
+const LEDGE: &str = "\
+S.......
+####....
+#.......
+#.......
+#.......
+#.......
+";
+
+fn level(text: &str) -> Level {
+    Level::from_ascii(text).unwrap()
+}
+
+fn still() -> Intent {
+    Intent::default()
+}
+
+fn right() -> Intent {
+    Intent::new(Horizontal::Right, false)
+}
+
+fn jump() -> Intent {
+    Intent::new(Horizontal::Still, true)
+}
+
+/// Un dinoshark appoggiato sulla partenza.
+fn settled(level: &Level) -> Dinoshark {
+    let (dinoshark, _) = step(
+        &Dinoshark::new(level.start()),
+        still(),
+        level,
+        &Tuning::default(),
+    );
+    dinoshark
+}
+
+/// Un dinoshark sospeso in aria, già in movimento.
+fn airborne(position: Vec2, velocity: Vec2) -> Dinoshark {
+    Dinoshark {
+        velocity,
+        ..Dinoshark::new(position)
+    }
+}
+
+/// Applica gli intent in ordine; restituisce lo stato finale e gli eventi di ogni passo.
+fn run(
+    mut dinoshark: Dinoshark,
+    intents: impl IntoIterator<Item = Intent>,
+    level: &Level,
+) -> (Dinoshark, Vec<Vec<Event>>) {
+    let tuning = Tuning::default();
+    let mut all = Vec::new();
+    for intent in intents {
+        let (next, events) = step(&dinoshark, intent, level, &tuning);
+        dinoshark = next;
+        all.push(events);
+    }
+    (dinoshark, all)
+}
+
+/// Ripete l'intent finché `done` è vero; si arrende dopo un numero di passi limitato, perché
+/// un test non resti mai bloccato (ADR 0006).
+fn step_until(
+    mut dinoshark: Dinoshark,
+    intent: Intent,
+    level: &Level,
+    done: impl Fn(&Dinoshark, &[Event]) -> bool,
+) -> (Dinoshark, usize) {
+    for tick in 1..=600 {
+        let (next, events) = step(&dinoshark, intent, level, &Tuning::default());
+        dinoshark = next;
+        if done(&dinoshark, &events) {
+            return (dinoshark, tick);
+        }
+    }
+    panic!("la condizione attesa non si è verificata in 600 passi");
+}
+
+fn repeat(intent: Intent, ticks: usize) -> impl Iterator<Item = Intent> {
+    std::iter::repeat_n(intent, ticks)
+}
+
+fn count(events: &[Vec<Event>], wanted: Event) -> usize {
+    events
+        .iter()
+        .flatten()
+        .filter(|event| **event == wanted)
+        .count()
+}
+
+fn assert_close(actual: f32, expected: f32) {
+    assert!(
+        (actual - expected).abs() < 1e-4,
+        "atteso {expected}, ottenuto {actual}"
+    );
+}
+
+#[test]
+fn given_a_new_dinoshark_on_the_start_when_the_first_step_runs_then_it_lands_on_the_ground() {
+    let level = level(FLAT);
+
+    let (dinoshark, events) = step(
+        &Dinoshark::new(level.start()),
+        still(),
+        &level,
+        &Tuning::default(),
+    );
+
+    assert!(dinoshark.grounded);
+    assert_eq!(dinoshark.position, level.start());
+    assert_eq!(dinoshark.velocity, Vec2::ZERO);
+    assert_eq!(events, vec![Event::Landed]);
+}
+
+#[test]
+fn given_a_dinoshark_on_the_ground_when_no_button_is_pressed_then_it_does_not_move() {
+    let level = level(FLAT);
+
+    let (dinoshark, events) = run(settled(&level), repeat(still(), 60), &level);
+
+    assert_eq!(dinoshark.position, level.start());
+    assert!(dinoshark.grounded);
+    assert!(events.iter().all(Vec::is_empty));
+}
+
+#[test]
+fn given_a_dinoshark_on_the_ground_when_moving_right_then_it_accelerates_up_to_the_run_speed() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+
+    let (after_one, _) = run(settled(&level), repeat(right(), 1), &level);
+    let (after_many, _) = run(settled(&level), repeat(right(), 20), &level);
+
+    assert_close(after_one.velocity.x, tuning.ground_acceleration / 60.0);
+    assert_close(
+        after_one.position.x,
+        level.start().x + after_one.velocity.x / 60.0,
+    );
+    assert_close(after_many.velocity.x, tuning.run_speed);
+}
+
+#[test]
+fn given_a_dinoshark_on_the_ground_when_moving_left_then_it_accelerates_to_the_left() {
+    let level = level(FLAT);
+    let start = airborne(Vec2::new(20.5, 1.0), Vec2::ZERO);
+    let (standing, _) = run(start, repeat(still(), 1), &level);
+
+    let (dinoshark, _) = run(
+        standing,
+        repeat(Intent::new(Horizontal::Left, false), 1),
+        &level,
+    );
+
+    assert_close(
+        dinoshark.velocity.x,
+        -Tuning::default().ground_acceleration / 60.0,
+    );
+}
+
+#[test]
+fn given_a_running_dinoshark_when_the_direction_is_released_then_it_slows_down_to_a_stop() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+    let (running, _) = run(settled(&level), repeat(right(), 20), &level);
+
+    let (after_one, _) = run(running, repeat(still(), 1), &level);
+    let (after_many, _) = run(running, repeat(still(), 20), &level);
+
+    assert_close(
+        after_one.velocity.x,
+        tuning.run_speed - tuning.ground_acceleration / 60.0,
+    );
+    assert_eq!(after_many.velocity.x, 0.0);
+}
+
+#[test]
+fn given_a_dinoshark_in_the_air_when_moving_right_then_it_uses_the_air_acceleration() {
+    let level = level(FLAT);
+
+    let (dinoshark, _) = run(
+        airborne(Vec2::new(5.5, 10.0), Vec2::ZERO),
+        repeat(right(), 1),
+        &level,
+    );
+
+    assert_close(
+        dinoshark.velocity.x,
+        Tuning::default().air_acceleration / 60.0,
+    );
+}
+
+#[test]
+fn given_a_dinoshark_on_the_ground_when_jump_is_pressed_then_it_jumps_with_the_jump_speed() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+
+    let (dinoshark, events) = run(settled(&level), repeat(jump(), 1), &level);
+
+    assert_eq!(events, vec![vec![Event::Jumped]]);
+    assert!(!dinoshark.grounded);
+    let expected_speed = tuning.jump_speed - tuning.gravity / 60.0;
+    assert_close(dinoshark.velocity.y, expected_speed);
+    assert_close(
+        dinoshark.position.y,
+        level.start().y + expected_speed / 60.0,
+    );
+}
+
+#[test]
+fn given_jump_held_down_when_the_dinoshark_lands_then_it_does_not_jump_again() {
+    let level = level(FLAT);
+
+    let (dinoshark, events) = run(settled(&level), repeat(jump(), 180), &level);
+
+    assert_eq!(count(&events, Event::Jumped), 1);
+    assert_eq!(count(&events, Event::Landed), 1);
+    assert!(dinoshark.grounded);
+}
+
+#[test]
+fn given_jump_released_after_landing_when_pressed_again_then_it_jumps_again() {
+    let level = level(FLAT);
+    let intents = repeat(jump(), 1)
+        .chain(repeat(still(), 120))
+        .chain(repeat(jump(), 1));
+
+    let (_, events) = run(settled(&level), intents, &level);
+
+    assert_eq!(count(&events, Event::Jumped), 2);
+}
+
+#[test]
+fn given_a_jump_when_the_button_is_held_then_it_goes_higher_than_with_a_tap() {
+    let level = level(FLAT);
+    let peak = |intents: Vec<Intent>| {
+        let mut dinoshark = settled(&level);
+        let mut highest = dinoshark.position.y;
+        for intent in intents {
+            dinoshark = step(&dinoshark, intent, &level, &Tuning::default()).0;
+            highest = highest.max(dinoshark.position.y);
+        }
+        highest - level.start().y
+    };
+
+    let held = peak(repeat(jump(), 90).collect());
+    let tapped = peak(repeat(jump(), 1).chain(repeat(still(), 89)).collect());
+
+    assert!(held > 2.0, "salto tenuto alto {held}");
+    assert!(tapped < held / 2.0, "salto breve alto {tapped}");
+    assert!(tapped > 0.5, "salto breve alto {tapped}");
+}
+
+#[test]
+fn given_a_jump_released_while_rising_when_the_next_step_runs_then_the_rising_speed_is_cut() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+    let (jumping, _) = run(settled(&level), repeat(jump(), 1), &level);
+
+    let (dinoshark, _) = run(jumping, repeat(still(), 1), &level);
+
+    let expected = jumping.velocity.y * tuning.jump_cut_multiplier - tuning.gravity / 60.0;
+    assert_close(dinoshark.velocity.y, expected);
+}
+
+#[test]
+fn given_a_jump_released_after_the_peak_when_falling_then_the_falling_speed_is_not_cut() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+    let (falling, _) = run(settled(&level), repeat(jump(), 40), &level);
+    assert!(falling.velocity.y < -tuning.apex_speed_threshold);
+
+    let (dinoshark, _) = run(falling, repeat(still(), 1), &level);
+
+    assert_close(
+        dinoshark.velocity.y,
+        falling.velocity.y - tuning.gravity / 60.0,
+    );
+}
+
+/// Cammina oltre il bordo, aspetta `ticks_in_the_air` passi in aria contando quello in cui lo
+/// lascia, poi preme il salto.
+fn jumps_after_leaving_the_ledge(ticks_in_the_air: u32) -> bool {
+    let level = level(LEDGE);
+    let (dinoshark, _) = step_until(settled(&level), right(), &level, |dinoshark, _| {
+        !dinoshark.grounded
+    });
+    let waiting = usize::try_from(ticks_in_the_air - 1).unwrap();
+    let (in_the_air, _) = run(dinoshark, repeat(right(), waiting), &level);
+
+    let (_, events) = run(
+        in_the_air,
+        repeat(Intent::new(Horizontal::Right, true), 1),
+        &level,
+    );
+
+    events[0].contains(&Event::Jumped)
+}
+
+#[test]
+fn given_a_dinoshark_that_just_left_a_ledge_when_jumping_within_the_coyote_time_then_it_jumps() {
+    let coyote = Tuning::default().coyote_ticks;
+
+    assert!(jumps_after_leaving_the_ledge(1));
+    assert!(jumps_after_leaving_the_ledge(coyote));
+}
+
+#[test]
+fn given_a_dinoshark_that_left_a_ledge_when_jumping_after_the_coyote_time_then_it_does_not_jump() {
+    let coyote = Tuning::default().coyote_ticks;
+
+    assert!(!jumps_after_leaving_the_ledge(coyote + 1));
+}
+
+/// Un dinoshark che cade veloce verso il terreno: la gravità ridotta in cima al salto non entra
+/// in gioco, così il passo di atterraggio non dipende dal tasto di salto.
+fn falling_towards_the_ground() -> Dinoshark {
+    airborne(Vec2::new(5.5, 6.0), Vec2::new(0.0, -5.0))
+}
+
+/// Il passo, contato da 1, in cui il dinoshark che cade tocca terra.
+fn landing_tick(level: &Level) -> usize {
+    step_until(
+        falling_towards_the_ground(),
+        still(),
+        level,
+        |dinoshark, _| dinoshark.grounded,
+    )
+    .1
+}
+
+/// Preme il salto al passo `press_tick` (contato da 1) e lo tiene premuto fino a dopo l'atterraggio.
+fn jumps_after_landing(press_tick: usize) -> bool {
+    let level = level(FLAT);
+    let intents = repeat(still(), press_tick - 1).chain(repeat(jump(), 60));
+
+    let (_, events) = run(falling_towards_the_ground(), intents, &level);
+
+    count(&events, Event::Jumped) == 1
+}
+
+#[test]
+fn given_jump_pressed_just_before_landing_when_the_dinoshark_lands_then_it_jumps() {
+    let level = level(FLAT);
+    let landing = landing_tick(&level);
+    let buffer = usize::try_from(Tuning::default().jump_buffer_ticks).unwrap();
+
+    assert!(jumps_after_landing(landing));
+    assert!(jumps_after_landing(landing + 1 - buffer));
+}
+
+#[test]
+fn given_jump_pressed_too_early_before_landing_when_the_dinoshark_lands_then_it_does_not_jump() {
+    let level = level(FLAT);
+    let landing = landing_tick(&level);
+    let buffer = usize::try_from(Tuning::default().jump_buffer_ticks).unwrap();
+
+    assert!(!jumps_after_landing(landing - buffer));
+}
+
+#[test]
+fn given_a_dinoshark_in_the_air_after_a_jump_when_jump_is_pressed_again_then_it_does_not_jump_twice()
+ {
+    let level = level(FLAT);
+    let intents = repeat(jump(), 1)
+        .chain(repeat(still(), 5))
+        .chain(repeat(jump(), 1))
+        .chain(repeat(still(), 120));
+
+    let (_, events) = run(settled(&level), intents, &level);
+
+    assert_eq!(count(&events, Event::Jumped), 1);
+}
+
+#[test]
+fn given_a_dinoshark_near_the_top_of_a_jump_when_jump_is_held_then_gravity_is_reduced() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+    let near_the_top = airborne(Vec2::new(5.5, 10.0), Vec2::new(0.0, 1.0));
+
+    let (held, _) = run(near_the_top, repeat(jump(), 1), &level);
+    let (released, _) = run(near_the_top, repeat(still(), 1), &level);
+
+    assert_close(
+        held.velocity.y,
+        1.0 - tuning.gravity * tuning.apex_gravity_multiplier / 60.0,
+    );
+    assert_close(released.velocity.y, 1.0 - tuning.gravity / 60.0);
+}
+
+#[test]
+fn given_a_dinoshark_moving_fast_when_jump_is_held_then_gravity_is_not_reduced() {
+    let level = level(FLAT);
+    let tuning = Tuning::default();
+    let threshold = tuning.apex_speed_threshold;
+    let rising = airborne(Vec2::new(5.5, 10.0), Vec2::new(0.0, threshold));
+    let falling = airborne(Vec2::new(5.5, 10.0), Vec2::new(0.0, -threshold));
+
+    let (after_rising, _) = run(rising, repeat(jump(), 1), &level);
+    let (after_falling, _) = run(falling, repeat(jump(), 1), &level);
+
+    assert_close(after_rising.velocity.y, threshold - tuning.gravity / 60.0);
+    assert_close(after_falling.velocity.y, -threshold - tuning.gravity / 60.0);
+}
+
+#[test]
+fn given_a_dinoshark_falling_at_full_speed_when_a_step_runs_then_it_falls_no_faster() {
+    let level = level(FLAT);
+    let max = Tuning::default().max_fall_speed;
+
+    let (at_max, _) = run(
+        airborne(Vec2::new(5.5, 20.0), Vec2::new(0.0, -max)),
+        repeat(still(), 1),
+        &level,
+    );
+    let (almost, _) = run(
+        airborne(Vec2::new(5.5, 20.0), Vec2::new(0.0, -max + 0.1)),
+        repeat(still(), 1),
+        &level,
+    );
+
+    assert_eq!(at_max.velocity.y, -max);
+    assert_eq!(almost.velocity.y, -max);
+}
+
+#[test]
+fn given_a_wall_on_the_right_when_running_into_it_then_the_dinoshark_stops_against_it() {
+    let level = level("S...#\n#####");
+
+    let (dinoshark, _) = run(settled(&level), repeat(right(), 120), &level);
+
+    assert_close(dinoshark.position.x, 4.0 - 0.375);
+    assert_eq!(dinoshark.velocity.x, 0.0);
+}
+
+#[test]
+fn given_the_left_side_of_the_level_when_running_into_it_then_the_dinoshark_stops_against_it() {
+    let level = level(FLAT);
+
+    let (dinoshark, _) = run(
+        settled(&level),
+        repeat(Intent::new(Horizontal::Left, false), 120),
+        &level,
+    );
+
+    assert_close(dinoshark.position.x, 0.375);
+    assert_eq!(dinoshark.velocity.x, 0.0);
+}
+
+#[test]
+fn given_a_low_ceiling_when_jumping_then_the_dinoshark_bumps_its_head_and_falls_back() {
+    let level = level("####\n....\nS...\n####");
+    let mut dinoshark = settled(&level);
+    let mut highest = dinoshark.position.y;
+
+    for intent in repeat(jump(), 60) {
+        dinoshark = step(&dinoshark, intent, &level, &Tuning::default()).0;
+        highest = highest.max(dinoshark.position.y);
+    }
+
+    assert_close(highest, 3.0 - 0.75);
+    assert!(dinoshark.grounded);
+}
+
+#[test]
+fn given_a_dinoshark_that_bumped_its_head_when_releasing_jump_then_its_speed_is_not_cut() {
+    let level = level("####\n....\nS...\n####");
+    let tuning = Tuning::default();
+    let mut dinoshark = settled(&level);
+    for intent in repeat(jump(), 60) {
+        dinoshark = step(&dinoshark, intent, &level, &tuning).0;
+        if !dinoshark.grounded && dinoshark.velocity.y == 0.0 {
+            break;
+        }
+    }
+    assert!(
+        !dinoshark.grounded && dinoshark.velocity.y == 0.0,
+        "testa non battuta"
+    );
+
+    let (after, _) = run(dinoshark, repeat(still(), 1), &level);
+
+    assert_close(after.velocity.y, -tuning.gravity / 60.0);
+}
+
+#[test]
+fn given_a_dinoshark_dropping_from_high_when_it_lands_then_landing_is_reported_once() {
+    let level = level(FLAT);
+
+    let (dinoshark, events) = run(
+        airborne(Vec2::new(5.5, 1.5), Vec2::ZERO),
+        repeat(still(), 120),
+        &level,
+    );
+
+    assert!(dinoshark.grounded);
+    assert_eq!(count(&events, Event::Landed), 1);
+}
+
+#[test]
+fn given_a_pit_when_the_dinoshark_falls_in_then_the_bubble_brings_it_back_to_the_last_safe_spot() {
+    let level = level("S......\n###....");
+    let mut dinoshark = settled(&level);
+    let mut last_grounded = dinoshark.position;
+    let mut fell = false;
+
+    for _ in 0..600 {
+        let (next, events) = step(&dinoshark, right(), &level, &Tuning::default());
+        if events.contains(&Event::FellInPit) {
+            fell = true;
+            dinoshark = next;
+            break;
+        }
+        if next.grounded {
+            last_grounded = next.position;
+        }
+        dinoshark = next;
+    }
+
+    assert!(fell);
+    assert_eq!(dinoshark.position, last_grounded);
+    assert_eq!(dinoshark.velocity, Vec2::ZERO);
+    assert!(dinoshark.grounded);
+}
+
+#[test]
+fn given_a_rescued_dinoshark_when_jump_is_pressed_then_it_can_jump_right_away() {
+    let level = level("S......\n###....");
+    let (dinoshark, _) = step_until(settled(&level), right(), &level, |_, events| {
+        events.contains(&Event::FellInPit)
+    });
+
+    let (_, events) = run(dinoshark, repeat(jump(), 1), &level);
+
+    assert_eq!(events, vec![vec![Event::Jumped]]);
+}
+
+#[test]
+fn given_a_bed_ahead_when_the_dinoshark_reaches_it_then_the_bed_is_reported() {
+    let level = level("S..B\n####");
+
+    let (_, events) = run(settled(&level), repeat(right(), 60), &level);
+
+    assert!(count(&events, Event::ReachedBed) > 0);
+}
+
+#[test]
+fn given_a_bed_far_away_when_the_dinoshark_stands_still_then_no_bed_is_reported() {
+    let level = level("S..B\n####");
+
+    let (_, events) = run(settled(&level), repeat(still(), 60), &level);
+
+    assert_eq!(count(&events, Event::ReachedBed), 0);
+}
+
+#[test]
+fn given_a_bed_next_to_the_start_when_the_dinoshark_stands_still_then_it_is_not_in_bed_yet() {
+    let level = level("SB\n##");
+
+    let (_, events) = run(settled(&level), repeat(still(), 30), &level);
+
+    assert_eq!(count(&events, Event::ReachedBed), 0);
+}
+
+#[test]
+fn given_a_bed_next_to_the_start_when_the_center_of_the_dinoshark_is_over_it_then_it_is_in_bed() {
+    let level = level("SB\n##");
+
+    let (dinoshark, tick) = step_until(settled(&level), right(), &level, |_, events| {
+        events.contains(&Event::ReachedBed)
+    });
+
+    assert!(
+        dinoshark.position.x >= 1.0,
+        "a letto troppo presto: {}",
+        dinoshark.position.x
+    );
+    assert!(tick < 30);
+}
+
+#[test]
+fn given_a_one_tile_hole_against_a_wall_on_the_right_when_running_into_the_wall_then_the_dinoshark_falls_in()
+ {
+    let level = level("S..#\n##.#");
+
+    let (dinoshark, _) = step_until(settled(&level), right(), &level, |_, events| {
+        events.contains(&Event::FellInPit)
+    });
+
+    assert!(dinoshark.position.x < 2.5);
+}
+
+#[test]
+fn given_a_one_tile_hole_against_a_wall_on_the_left_when_running_into_the_wall_then_the_dinoshark_falls_in()
+ {
+    let level = level("#..S\n#.##");
+
+    let (dinoshark, _) = step_until(
+        settled(&level),
+        Intent::new(Horizontal::Left, false),
+        &level,
+        |_, events| events.contains(&Event::FellInPit),
+    );
+
+    assert!(dinoshark.position.x > 1.5);
+}
+
+#[test]
+fn given_a_dinoshark_just_below_the_bottom_of_the_level_when_it_is_still_within_the_pit_depth_then_it_keeps_falling()
+ {
+    let level = level(FLAT);
+    let depth = Tuning::default().pit_depth;
+    #[allow(clippy::cast_precision_loss)]
+    let just_above_the_limit = -(depth as f32) + 0.5;
+
+    let (dinoshark, events) = run(
+        airborne(Vec2::new(5.5, just_above_the_limit), Vec2::ZERO),
+        repeat(still(), 1),
+        &level,
+    );
+
+    assert!(events[0].is_empty());
+    assert!(dinoshark.position.y < just_above_the_limit);
+}

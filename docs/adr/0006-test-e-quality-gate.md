@@ -10,9 +10,9 @@ Vogliamo una copertura dei test il più vicina possibile al 100%. Una copertura 
 
 ## Decisione
 
-- **Copertura al 100%** di righe e regioni su `dinoshark_core` e `dinoshark_game`, misurata con `cargo-llvm-cov`: sotto soglia la build fallisce. Resta escluso solo il crate binario `dinoshark`.
-- **Mutation testing** con `cargo-mutants`: nessun mutante sopravvissuto nel core, a ogni PR; sullo shell, in un job settimanale.
-- **Lo shell si testa headless**: un'`App` Bevy con `MinimalPlugins`, intent o eventi in ingresso, `app.update()`, verifica di componenti ed eventi. Il codice che richiede finestra o GPU vive solo nel binario.
+- **Copertura al 100%** di righe, regioni e funzioni su tutto il workspace, misurata con `cargo-llvm-cov`: sotto soglia la build fallisce. Restano esclusi solo i file `main.rs`, che collegano soltanto l'avvio.
+- **Mutation testing** con `cargo-mutants`: nessun mutante sopravvissuto nel core, a ogni PR; sugli adapter (shell Bevy e interfaccia per agenti), in un job settimanale.
+- **Lo shell si testa headless**: un'`App` Bevy con `MinimalPlugins`, intent o eventi in ingresso, `app.update()`, verifica di componenti ed eventi. Il codice che richiede finestra o GPU vive solo nel `main.rs` del binario.
 - **Property test** con `proptest` per gli invarianti del movimento (ADR 0004).
 - **Test di architettura**: un test del core verifica che le sue dipendenze siano solo quelle ammesse (ADR 0002).
 - **Test dei dati**: tutti i file di dati del repo vengono caricati e validati (ADR 0005).

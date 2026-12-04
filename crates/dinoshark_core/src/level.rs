@@ -1,0 +1,288 @@
+//! Il livello: una griglia di caselle in unità di casella, con l'asse y verso l'alto.
+
+use std::fmt;
+
+use glam::Vec2;
+
+/// Una casella del livello.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tile {
+    Empty,
+    Solid,
+    /// Il letto: raggiungerlo chiude la giornata.
+    Bed,
+}
+
+/// Un livello pronto da giocare.
+///
+/// La casella `(x, y)` occupa il quadrato da `(x, y)` a `(x + 1, y + 1)`; la riga `y = 0` è in basso.
+/// Ai lati il mondo è chiuso da muri; sotto il livello ci sono le buche.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Level {
+    width: i32,
+    height: i32,
+    tiles: Vec<Tile>,
+    start: Vec2,
+}
+
+/// Perché un testo non descrive un livello valido.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LevelError {
+    Empty,
+    MissingStart,
+    MultipleStarts,
+    /// Riga e colonna contano da 1, dall'alto a sinistra, come in un editor.
+    UnknownSymbol {
+        row: usize,
+        column: usize,
+        symbol: char,
+    },
+}
+
+impl fmt::Display for LevelError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => write!(formatter, "il livello è vuoto"),
+            Self::MissingStart => write!(formatter, "il livello non ha una partenza 'S'"),
+            Self::MultipleStarts => write!(formatter, "il livello ha più di una partenza 'S'"),
+            Self::UnknownSymbol {
+                row,
+                column,
+                symbol,
+            } => write!(
+                formatter,
+                "simbolo sconosciuto '{symbol}' alla riga {row}, colonna {column}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for LevelError {}
+
+impl Level {
+    /// Legge un livello disegnato a caratteri, dall'alto in basso.
+    ///
+    /// `#` solido, `.` o spazio vuoto, `S` partenza, `B` letto. Le righe vuote in testa e in coda
+    /// sono ignorate; le righe più corte sono completate con caselle vuote.
+    ///
+    /// # Errors
+    ///
+    /// [`LevelError`] se il testo è vuoto, se la partenza manca o è ripetuta, o se contiene un
+    /// simbolo sconosciuto.
+    pub fn from_ascii(text: &str) -> Result<Self, LevelError> {
+        let rows: Vec<&str> = text.lines().collect();
+        let first = rows.iter().position(|row| !row.trim().is_empty());
+        let last = rows.iter().rposition(|row| !row.trim().is_empty());
+        let (Some(first), Some(last)) = (first, last) else {
+            return Err(LevelError::Empty);
+        };
+        let rows = &rows[first..=last];
+
+        let height = rows.len();
+        let width = rows
+            .iter()
+            .map(|row| row.chars().count())
+            .max()
+            .unwrap_or(0);
+        let mut tiles = vec![Tile::Empty; width * height];
+        let mut start = None;
+
+        for (row_index, row) in rows.iter().enumerate() {
+            let y = height - 1 - row_index;
+            for (x, symbol) in row.chars().enumerate() {
+                let tile = match symbol {
+                    '#' => Tile::Solid,
+                    '.' | ' ' => Tile::Empty,
+                    'B' => Tile::Bed,
+                    'S' => {
+                        if start.replace((x, y)).is_some() {
+                            return Err(LevelError::MultipleStarts);
+                        }
+                        Tile::Empty
+                    }
+                    _ => {
+                        return Err(LevelError::UnknownSymbol {
+                            row: row_index + 1,
+                            column: x + 1,
+                            symbol,
+                        });
+                    }
+                };
+                tiles[y * width + x] = tile;
+            }
+        }
+
+        let (start_x, start_y) = start.ok_or(LevelError::MissingStart)?;
+        Ok(Self {
+            width: to_i32(width),
+            height: to_i32(height),
+            tiles,
+            start: Vec2::new(to_f32(start_x) + 0.5, to_f32(start_y)),
+        })
+    }
+
+    #[must_use]
+    pub fn width(&self) -> i32 {
+        self.width
+    }
+
+    #[must_use]
+    pub fn height(&self) -> i32 {
+        self.height
+    }
+
+    /// Il punto di partenza: il centro della base della casella `S`.
+    #[must_use]
+    pub fn start(&self) -> Vec2 {
+        self.start
+    }
+
+    /// La casella in `(x, y)`. Fuori dai lati c'è un muro; sopra e sotto il livello, il vuoto.
+    #[must_use]
+    pub fn tile(&self, x: i32, y: i32) -> Tile {
+        if x < 0 || x >= self.width {
+            return Tile::Solid;
+        }
+        if y < 0 || y >= self.height {
+            return Tile::Empty;
+        }
+        // Gli indici sono già nei limiti della griglia, quindi non negativi.
+        self.tiles[usize::try_from(y * self.width + x).unwrap_or_default()]
+    }
+
+    #[must_use]
+    pub fn is_solid(&self, x: i32, y: i32) -> bool {
+        self.tile(x, y) == Tile::Solid
+    }
+}
+
+/// I livelli sono piccoli: le dimensioni stanno sempre in un `i32`.
+fn to_i32(value: usize) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}
+
+/// Le coordinate di un livello sono piccole: la conversione è esatta.
+#[allow(clippy::cast_precision_loss)]
+fn to_f32(value: usize) -> f32 {
+    value as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SMALL: &str = "\
+....B
+.S...
+##.##
+";
+
+    #[test]
+    fn given_a_drawn_level_when_parsing_then_size_start_and_tiles_match_the_drawing() {
+        let level = Level::from_ascii(SMALL).unwrap();
+
+        assert_eq!(level.width(), 5);
+        assert_eq!(level.height(), 3);
+        assert_eq!(level.start(), Vec2::new(1.5, 1.0));
+        assert_eq!(level.tile(0, 0), Tile::Solid);
+        assert_eq!(level.tile(2, 0), Tile::Empty);
+        assert_eq!(level.tile(1, 1), Tile::Empty);
+        assert_eq!(level.tile(4, 2), Tile::Bed);
+    }
+
+    #[test]
+    fn given_a_position_outside_the_sides_when_reading_the_tile_then_it_is_a_wall() {
+        let level = Level::from_ascii(SMALL).unwrap();
+
+        assert_eq!(level.tile(-1, 1), Tile::Solid);
+        assert_eq!(level.tile(5, 1), Tile::Solid);
+        assert_eq!(level.tile(-1, -5), Tile::Solid);
+        assert!(level.is_solid(5, 10));
+    }
+
+    #[test]
+    fn given_a_position_above_or_below_the_level_when_reading_the_tile_then_it_is_empty() {
+        let level = Level::from_ascii(SMALL).unwrap();
+
+        assert_eq!(level.tile(2, -1), Tile::Empty);
+        assert_eq!(level.tile(0, 3), Tile::Empty);
+        assert!(!level.is_solid(0, -1));
+    }
+
+    #[test]
+    fn given_blank_lines_around_the_drawing_when_parsing_then_they_are_ignored() {
+        let level = Level::from_ascii("\n\n  \nS\n#\n\n").unwrap();
+
+        assert_eq!(level.height(), 2);
+        assert_eq!(level.start(), Vec2::new(0.5, 1.0));
+    }
+
+    #[test]
+    fn given_rows_of_different_length_when_parsing_then_short_rows_are_completed_with_empty_tiles()
+    {
+        let level = Level::from_ascii("S\n###").unwrap();
+
+        assert_eq!(level.width(), 3);
+        assert_eq!(level.tile(2, 1), Tile::Empty);
+        assert_eq!(level.tile(2, 0), Tile::Solid);
+    }
+
+    #[test]
+    fn given_spaces_when_parsing_then_they_are_empty_tiles() {
+        let level = Level::from_ascii("S \n##").unwrap();
+
+        assert_eq!(level.tile(1, 1), Tile::Empty);
+    }
+
+    #[test]
+    fn given_only_blank_lines_when_parsing_then_the_level_is_empty() {
+        assert_eq!(Level::from_ascii(" \n\n"), Err(LevelError::Empty));
+    }
+
+    #[test]
+    fn given_no_start_when_parsing_then_the_start_is_missing() {
+        assert_eq!(Level::from_ascii("...\n###"), Err(LevelError::MissingStart));
+    }
+
+    #[test]
+    fn given_two_starts_when_parsing_then_the_start_is_repeated() {
+        assert_eq!(
+            Level::from_ascii("S.S\n###"),
+            Err(LevelError::MultipleStarts)
+        );
+    }
+
+    #[test]
+    fn given_an_unknown_symbol_when_parsing_then_its_row_and_column_are_reported() {
+        assert_eq!(
+            Level::from_ascii("S..\n#x#"),
+            Err(LevelError::UnknownSymbol {
+                row: 2,
+                column: 2,
+                symbol: 'x'
+            })
+        );
+    }
+
+    #[test]
+    fn given_each_error_when_displaying_it_then_the_message_explains_the_problem() {
+        assert_eq!(LevelError::Empty.to_string(), "il livello è vuoto");
+        assert_eq!(
+            LevelError::MissingStart.to_string(),
+            "il livello non ha una partenza 'S'"
+        );
+        assert_eq!(
+            LevelError::MultipleStarts.to_string(),
+            "il livello ha più di una partenza 'S'"
+        );
+        assert_eq!(
+            LevelError::UnknownSymbol {
+                row: 2,
+                column: 3,
+                symbol: 'x'
+            }
+            .to_string(),
+            "simbolo sconosciuto 'x' alla riga 2, colonna 3"
+        );
+    }
+}

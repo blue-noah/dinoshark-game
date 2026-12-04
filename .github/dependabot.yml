@@ -8,6 +8,9 @@ updates:
     ignore:
       - dependency-name: bevy
         update-types: [version-update:semver-minor, version-update:semver-major]
+      # glam follows the version Bevy uses: core and shell share Vec2 (ADR 0002).
+      - dependency-name: glam
+        update-types: [version-update:semver-minor, version-update:semver-major]
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]
