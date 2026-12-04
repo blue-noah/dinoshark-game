@@ -74,6 +74,8 @@ struct Observation {
     day_over: bool,
     dinoshark: DinosharkState,
     events: Vec<TimedEvent>,
+    /// I cibi mangiati oggi, nell'ordine.
+    meal: Vec<&'static str>,
     view: String,
 }
 
@@ -90,21 +92,32 @@ struct DinosharkState {
 struct TimedEvent {
     tick: u64,
     event: &'static str,
+    /// Solo per `ate`: il cibo mangiato.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    food: Option<&'static str>,
+}
+
+impl TimedEvent {
+    fn new(tick: u64, event: Event) -> Self {
+        let (name, food) = match event {
+            Event::Jumped => ("jumped", None),
+            Event::Landed => ("landed", None),
+            Event::FellInPit => ("fell_in_pit", None),
+            Event::ReachedBed => ("reached_bed", None),
+            Event::Ate(food) => ("ate", Some(food.name())),
+        };
+        Self {
+            tick,
+            event: name,
+            food,
+        }
+    }
 }
 
 #[derive(Serialize)]
 struct Failure {
     protocol: u32,
     error: String,
-}
-
-fn event_name(event: Event) -> &'static str {
-    match event {
-        Event::Jumped => "jumped",
-        Event::Landed => "landed",
-        Event::FellInPit => "fell_in_pit",
-        Event::ReachedBed => "reached_bed",
-    }
 }
 
 /// Una partita guidata da un agente.
@@ -156,10 +169,7 @@ impl Session {
         let mut events = Vec::new();
         for _ in 0..ticks {
             for event in self.simulation.step(intent) {
-                events.push(TimedEvent {
-                    tick: self.simulation.tick(),
-                    event: event_name(event),
-                });
+                events.push(TimedEvent::new(self.simulation.tick(), event));
             }
             if self.simulation.day_over() {
                 break;
@@ -182,6 +192,12 @@ impl Session {
                 grounded: dinoshark.grounded,
             },
             events,
+            meal: self
+                .simulation
+                .meal()
+                .iter()
+                .map(|food| food.name())
+                .collect(),
             view: self.simulation.render_view(VIEW_COLUMNS),
         })
     }

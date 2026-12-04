@@ -310,3 +310,39 @@ fn given_an_output_that_fails_when_running_then_the_error_is_returned() {
     assert_eq!(on_write.to_string(), "stdout chiuso");
     assert_eq!(on_flush.to_string(), "stdout chiuso");
 }
+
+#[test]
+fn given_a_food_ahead_when_the_dinoshark_eats_it_then_the_event_names_the_food_and_the_meal_lists_it()
+ {
+    let mut session = Session::default();
+    send(
+        &mut session,
+        &json!({"cmd": "reset", "level": "S..f.\n#####"}),
+    );
+
+    let response = send(
+        &mut session,
+        &json!({"cmd": "step", "horizontal": "right", "ticks": 60}),
+    );
+
+    let ate: Vec<&Value> = response["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event"] == "ate")
+        .collect();
+    assert_eq!(ate.len(), 1);
+    assert_eq!(ate[0]["food"], "strawberry");
+    assert_eq!(response["meal"], json!(["strawberry"]));
+}
+
+#[test]
+fn given_an_event_that_is_not_a_meal_when_reporting_it_then_it_has_no_food() {
+    let mut session = Session::default();
+
+    let response = send(&mut session, &json!({"cmd": "step"}));
+
+    assert_eq!(response["events"][0]["event"], "landed");
+    assert!(response["events"][0].get("food").is_none());
+    assert_eq!(response["meal"], json!([]));
+}

@@ -1,7 +1,7 @@
 //! La giornata in corso: lo shell fa avanzare la simulazione del core a passo fisso (ADR 0003).
 
 use bevy::prelude::*;
-use dinoshark_core::{Event, Intent, Level, Simulation, Tuning};
+use dinoshark_core::{Event, Intent, Level, Progress, Rainbow, Simulation, Tuning};
 
 use crate::level_asset::{CurrentLevel, LevelSource};
 
@@ -40,6 +40,14 @@ pub struct PlayerIntent(pub Intent);
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayEvent(pub Event);
 
+/// Il dinoshark si è svegliato alla fine di un mondo: si accende la placca di questo colore.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlateLit(pub Rainbow);
+
+/// Fin dove è arrivato il giocatore, tra una giornata e l'altra.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Journey(pub Progress);
+
 /// È iniziata una nuova giornata: la vista del livello va ricostruita.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayStarted;
@@ -50,7 +58,9 @@ pub struct DayPlugin;
 impl Plugin for DayPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerIntent>()
+            .init_resource::<Journey>()
             .add_message::<DayEvent>()
+            .add_message::<PlateLit>()
             .add_message::<DayStarted>()
             .add_systems(
                 Update,
@@ -83,16 +93,21 @@ fn start_day_from_level(
     }
 }
 
-/// Un passo della giornata; di notte conta il tempo fino al risveglio.
+/// Un passo della giornata; di notte conta il tempo fino al risveglio, che completa la giornata.
 fn advance_day(
     mut day: ResMut<Day>,
     intent: Res<PlayerIntent>,
+    mut journey: ResMut<Journey>,
     mut events: MessageWriter<DayEvent>,
     mut started: MessageWriter<DayStarted>,
+    mut plates: MessageWriter<PlateLit>,
 ) {
     if day.simulation.day_over() {
         day.night_ticks += 1;
         if day.night_ticks >= NIGHT_TICKS {
+            if let Some(color) = journey.0.complete_day() {
+                plates.write(PlateLit(color));
+            }
             *day = Day::new(day.simulation.level().clone());
             started.write(DayStarted);
         }

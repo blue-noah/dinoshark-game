@@ -1,3 +1,5 @@
+use dinoshark_core::{Food, Level, Rainbow};
+
 use super::*;
 use crate::day::DayPlugin;
 
@@ -113,4 +115,84 @@ fn given_the_bed_reached_when_the_next_step_is_drawn_then_the_dinoshark_keeps_it
 
     assert_eq!(scale(&app, dinoshark), Vec2::ONE);
     assert_eq!(bubbles(&mut app), 0);
+}
+
+fn sparkles(app: &mut App) -> Vec<(Sparkle, Vec3, Color)> {
+    app.world_mut()
+        .query::<(&Sparkle, &Transform, &Sprite)>()
+        .iter(app.world())
+        .map(|(sparkle, transform, sprite)| (*sparkle, transform.translation, sprite.color))
+        .collect()
+}
+
+#[test]
+fn given_a_meal_when_the_next_step_is_drawn_then_the_cheeks_puff_and_sparkles_of_its_color_fly() {
+    let (mut app, dinoshark) = app_with_dinoshark();
+
+    happens(&mut app, Event::Ate(Food::Carrot));
+
+    let puffed = scale(&app, dinoshark);
+    assert!(puffed.x > 1.0 && puffed.y < 1.0, "{puffed}");
+    let flying = sparkles(&mut app);
+    assert_eq!(flying.len(), MEAL_SPARKLES);
+    assert!(flying.iter().all(
+        |(_, _, color)| color.to_srgba().with_alpha(1.0) == rainbow(Rainbow::Orange).to_srgba()
+    ));
+}
+
+#[test]
+fn given_sparkles_when_steps_go_by_then_they_fly_fade_and_disappear() {
+    let (mut app, _) = app_with_dinoshark();
+    happens(&mut app, Event::Ate(Food::Strawberry));
+    let (_, first_position, _) = sparkles(&mut app)[0];
+
+    tick(&mut app, 5);
+    let (sparkle, position, color) = sparkles(&mut app)[0];
+    assert!(
+        position.y > first_position.y,
+        "la prima scintilla va verso l'alto"
+    );
+    assert!(color.alpha() < 1.0);
+    assert!(sparkle.velocity.y < SPARKLE_SPEED);
+
+    // Il passo del pasto e i 5 successivi contano già: ne manca uno alla fine.
+    tick(&mut app, SPARKLE_TICKS - 7);
+    assert_eq!(sparkles(&mut app).len(), MEAL_SPARKLES);
+    tick(&mut app, 1);
+    assert!(sparkles(&mut app).is_empty());
+}
+
+#[test]
+fn given_a_plate_lit_when_the_dinoshark_wakes_up_then_a_big_burst_of_its_color_shows_at_the_start()
+{
+    let (mut app, _) = app_with_dinoshark();
+    let level = Level::from_ascii("..S\n###").unwrap();
+    app.insert_resource(Day::new(level));
+
+    app.world_mut().write_message(PlateLit(Rainbow::Red));
+    tick(&mut app, 1);
+
+    let burst = sparkles(&mut app);
+    assert_eq!(burst.len(), PLATE_SPARKLES);
+    assert!(
+        burst
+            .iter()
+            .all(|(_, position, _)| (position.x - 2.5).abs() < 0.2)
+    );
+}
+
+#[test]
+fn given_a_number_of_sparkles_when_choosing_their_directions_then_they_spread_in_a_circle_from_the_top()
+ {
+    let directions = sparkle_directions(4);
+
+    assert_eq!(directions.len(), 4);
+    assert!((directions[0] - Vec2::Y).length() < 1e-6);
+    assert!((directions[1] + Vec2::X).length() < 1e-6);
+    assert!((directions[2] + Vec2::Y).length() < 1e-6);
+    assert!(
+        directions
+            .iter()
+            .all(|direction| (direction.length() - 1.0).abs() < 1e-6)
+    );
 }

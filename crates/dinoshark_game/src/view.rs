@@ -1,4 +1,5 @@
-//! Quello che si vede: il livello, il dinoshark, la telecamera che lo segue e la notte.
+//! Quello che si vede: il livello, i cibi, il dinoshark con la sua cresta, la telecamera che lo
+//! segue e la notte.
 //!
 //! Un'unità del mondo è una casella. Le forme colorate sono provvisorie, in attesa dei disegni.
 
@@ -6,9 +7,10 @@ use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use bevy::window::PrimaryWindow;
-use dinoshark_core::{Level, Tile, Tuning};
+use dinoshark_core::{Level, Rainbow, Tile, Tuning};
 
-use crate::day::{Day, DayStarted, NIGHT_TICKS};
+use crate::day::{Day, DayStarted, Journey, NIGHT_TICKS};
+use crate::palette::{PLATE_OFF, rainbow};
 
 /// Caselle visibili in altezza: il livello prototipo è alto 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
@@ -30,6 +32,18 @@ pub struct DayScenery;
 #[derive(Component)]
 pub struct DinosharkSprite;
 
+/// Lo sprite del cibo `index` di [`Level::foods`].
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FoodSprite(pub usize);
+
+/// Una placca della cresta, figlia dello sprite del dinoshark.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plate(pub Rainbow);
+
+/// Lato dei cibi, in caselle.
+pub const FOOD_SIZE: f32 = 0.5;
+const PLATE_SIZE: Vec2 = Vec2::new(0.1, 0.16);
+
 /// Disegna la giornata in corso.
 pub struct ViewPlugin;
 
@@ -43,7 +57,14 @@ impl Plugin for ViewPlugin {
                     // La giornata nasce da un comando: finché non è applicato il messaggio resta
                     // da leggere e lo scenario si costruisce al frame dopo.
                     build_scenery.run_if(resource_exists::<Day>.and_then(on_message::<DayStarted>)),
-                    (place_dinoshark, follow_dinoshark, paint_sky).run_if(resource_exists::<Day>),
+                    (
+                        place_dinoshark,
+                        follow_dinoshark,
+                        paint_sky,
+                        hide_eaten_food,
+                        paint_crest,
+                    )
+                        .run_if(resource_exists::<Day>),
                 )
                     .chain(),
             );
@@ -74,13 +95,64 @@ fn build_scenery(mut commands: Commands, day: Res<Day>, old: Query<Entity, With<
             Transform::from_translation(position.extend(0.0)),
         ));
     }
-    commands.spawn((
-        DayScenery,
-        DinosharkSprite,
-        Sprite::from_color(DINOSHARK, Tuning::default().body_size),
-        Anchor::BOTTOM_CENTER,
-        Transform::from_translation(day.simulation.dinoshark().position.extend(1.0)),
-    ));
+    for (index, (tile, food)) in level.foods().iter().enumerate() {
+        commands.spawn((
+            DayScenery,
+            FoodSprite(index),
+            Sprite::from_color(rainbow(food.color()), Vec2::splat(FOOD_SIZE)),
+            Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
+        ));
+    }
+    let body = Tuning::default().body_size;
+    commands
+        .spawn((
+            DayScenery,
+            DinosharkSprite,
+            Sprite::from_color(DINOSHARK, body),
+            Anchor::BOTTOM_CENTER,
+            Transform::from_translation(day.simulation.dinoshark().position.extend(1.0)),
+        ))
+        .with_children(|dinoshark| {
+            for color in Rainbow::ALL {
+                dinoshark.spawn((
+                    Plate(color),
+                    Sprite::from_color(PLATE_OFF, PLATE_SIZE),
+                    Anchor::BOTTOM_CENTER,
+                    Transform::from_translation(plate_position(color, body).extend(0.1)),
+                ));
+            }
+        });
+}
+
+/// Dove sta una placca, rispetto ai piedi del dinoshark: in fila sulla schiena, dalla coda (a
+/// sinistra, il rosso) alla testa.
+#[must_use]
+pub fn plate_position(color: Rainbow, body: Vec2) -> Vec2 {
+    #[allow(clippy::cast_precision_loss)]
+    let slot = color.index() as f32 - 2.5;
+    Vec2::new(slot * body.x / 7.0, body.y)
+}
+
+/// Un cibo mangiato sparisce.
+fn hide_eaten_food(day: Res<Day>, mut foods: Query<(&FoodSprite, &mut Visibility)>) {
+    for (food, mut visibility) in &mut foods {
+        if day.simulation.is_eaten(food.0) {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+    }
+}
+
+/// Le placche dei mondi completati sono accese.
+fn paint_crest(journey: Res<Journey>, mut plates: Query<(&Plate, &mut Sprite)>) {
+    for (plate, mut sprite) in &mut plates {
+        sprite.color = plate_color(plate.0, journey.0.is_lit(plate.0));
+    }
+}
+
+/// Il colore di una placca: il suo colore se è accesa, grigio se è spenta.
+#[must_use]
+pub fn plate_color(color: Rainbow, lit: bool) -> Color {
+    if lit { rainbow(color) } else { PLATE_OFF }
 }
 
 /// Il centro e il colore di ogni casella che si vede.

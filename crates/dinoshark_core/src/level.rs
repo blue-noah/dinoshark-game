@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use glam::Vec2;
+use glam::{IVec2, Vec2};
+
+use crate::food::Food;
 
 /// Una casella del livello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +25,7 @@ pub struct Level {
     height: i32,
     tiles: Vec<Tile>,
     start: Vec2,
+    foods: Vec<(IVec2, Food)>,
 }
 
 /// Perché un testo non descrive un livello valido.
@@ -62,7 +65,8 @@ impl std::error::Error for LevelError {}
 impl Level {
     /// Legge un livello disegnato a caratteri, dall'alto in basso.
     ///
-    /// `#` solido, `.` o spazio vuoto, `S` partenza, `B` letto. Le righe vuote in testa e in coda
+    /// `#` solido, `.` o spazio vuoto, `S` partenza, `B` letto, una lettera minuscola un cibo
+    /// (vedi [`Food::symbol`]). Le righe vuote in testa e in coda
     /// sono ignorate; le righe più corte sono completate con caselle vuote.
     ///
     /// # Errors
@@ -86,6 +90,7 @@ impl Level {
             .unwrap_or(0);
         let mut tiles = vec![Tile::Empty; width * height];
         let mut start = None;
+        let mut foods = Vec::new();
 
         for (row_index, row) in rows.iter().enumerate() {
             let y = height - 1 - row_index;
@@ -98,6 +103,10 @@ impl Level {
                         if start.replace((x, y)).is_some() {
                             return Err(LevelError::MultipleStarts);
                         }
+                        Tile::Empty
+                    }
+                    _ if let Some(food) = Food::from_symbol(symbol) => {
+                        foods.push((IVec2::new(to_i32(x), to_i32(y)), food));
                         Tile::Empty
                     }
                     _ => {
@@ -118,6 +127,7 @@ impl Level {
             height: to_i32(height),
             tiles,
             start: Vec2::new(to_f32(start_x) + 0.5, to_f32(start_y)),
+            foods,
         })
     }
 
@@ -135,6 +145,12 @@ impl Level {
     #[must_use]
     pub fn start(&self) -> Vec2 {
         self.start
+    }
+
+    /// I cibi da mangiare e la casella in cui si trovano, nell'ordine in cui sono disegnati.
+    #[must_use]
+    pub fn foods(&self) -> &[(IVec2, Food)] {
+        &self.foods
     }
 
     /// La casella in `(x, y)`. Fuori dai lati c'è un muro; sopra e sotto il livello, il vuoto.
@@ -188,6 +204,28 @@ mod tests {
         assert_eq!(level.tile(2, 0), Tile::Empty);
         assert_eq!(level.tile(1, 1), Tile::Empty);
         assert_eq!(level.tile(4, 2), Tile::Bed);
+    }
+
+    #[test]
+    fn given_foods_drawn_in_a_level_when_parsing_then_each_food_is_where_it_was_drawn() {
+        let level = Level::from_ascii("..c\nSf.\n###").unwrap();
+
+        assert_eq!(
+            level.foods(),
+            &[
+                (IVec2::new(2, 2), Food::Cherry),
+                (IVec2::new(1, 1), Food::Strawberry),
+            ]
+        );
+        assert_eq!(level.tile(1, 1), Tile::Empty);
+        assert_eq!(level.tile(2, 2), Tile::Empty);
+    }
+
+    #[test]
+    fn given_a_level_without_food_when_parsing_then_there_is_nothing_to_eat() {
+        let level = Level::from_ascii(SMALL).unwrap();
+
+        assert!(level.foods().is_empty());
     }
 
     #[test]

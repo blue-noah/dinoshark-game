@@ -1,5 +1,5 @@
 use bevy::asset::AssetPlugin;
-use dinoshark_core::Horizontal;
+use dinoshark_core::{DAYS_PER_WORLD, Horizontal};
 
 use super::*;
 use crate::level_asset::LevelAssetPlugin;
@@ -187,4 +187,36 @@ fn given_the_level_asset_plugin_when_the_game_starts_then_the_prototype_level_is
     let current = app.world().resource::<CurrentLevel>();
     let path = current.0.path().unwrap().to_string();
     assert_eq!(path, crate::level_asset::PROTOTYPE_LEVEL_PATH);
+}
+
+fn sleep_through_the_night(app: &mut App) {
+    go_to_bed(app);
+    advance(
+        app,
+        Intent::default(),
+        usize::try_from(NIGHT_TICKS).unwrap(),
+    );
+}
+
+#[test]
+fn given_a_dinoshark_waking_up_when_the_world_is_not_over_then_the_day_counts_but_no_plate_lights_up()
+ {
+    let mut app = app_with_day(BED_NEXT_DOOR);
+
+    sleep_through_the_night(&mut app);
+
+    assert_eq!(app.world().resource::<Journey>().0.days_completed(), 1);
+    assert!(written::<PlateLit>(&app).is_empty());
+}
+
+#[test]
+fn given_the_last_day_of_a_world_when_the_dinoshark_wakes_up_then_the_plate_of_that_world_lights_up()
+ {
+    let mut app = app_with_day(BED_NEXT_DOOR);
+    app.insert_resource(Journey(Progress::from_days_completed(DAYS_PER_WORLD - 1)));
+
+    sleep_through_the_night(&mut app);
+
+    assert_eq!(written::<PlateLit>(&app), vec![PlateLit(Rainbow::Red)]);
+    assert!(app.world().resource::<Journey>().0.is_lit(Rainbow::Red));
 }
