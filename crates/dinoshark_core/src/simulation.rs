@@ -18,6 +18,7 @@ pub struct Simulation {
     day_over: bool,
     eaten: Vec<bool>,
     meal: Vec<Food>,
+    day_progress: f32,
 }
 
 impl Simulation {
@@ -34,6 +35,7 @@ impl Simulation {
             day_over: false,
             eaten,
             meal: Vec::new(),
+            day_progress: 0.0,
         }
     }
 
@@ -48,7 +50,31 @@ impl Simulation {
             self.day_over = true;
         }
         self.eat(&mut events);
+        self.advance_time();
         events
+    }
+
+    /// Il tempo passa con la strada fatta verso il letto, mai con l'orologio, e non torna
+    /// indietro.
+    fn advance_time(&mut self) {
+        let start = self.level.start().x;
+        let width = self.level.width();
+        #[allow(clippy::cast_precision_loss)]
+        let far_edge = width as f32 - 0.5;
+        let bed = self.level.bed().map_or(far_edge, |bed| bed.x);
+        // Con il letto proprio sopra la partenza la strada è zero e, finché il dinoshark non si
+        // sposta di lato, la divisione dà NaN: `max` lo ignora e la giornata resta dov'è.
+        let walked = ((self.dinoshark.position.x - start) / (bed - start)).clamp(0.0, 1.0);
+        self.day_progress = self.day_progress.max(walked);
+        if self.day_over {
+            self.day_progress = 1.0;
+        }
+    }
+
+    /// Quanto è avanzata la giornata: 0 al risveglio, 1 a letto.
+    #[must_use]
+    pub fn day_progress(&self) -> f32 {
+        self.day_progress
     }
 
     /// Mangia i cibi che il dinoshark tocca.
@@ -355,5 +381,81 @@ mod tests {
         let events = simulation.step(Intent::default());
 
         assert!(ate(&events).is_empty());
+    }
+
+    fn progress_after(simulation: &mut Simulation, intent: Intent, ticks: usize) -> f32 {
+        run(simulation, intent, ticks);
+        simulation.day_progress()
+    }
+
+    #[test]
+    fn given_a_new_day_when_nothing_happened_yet_then_it_is_early_morning() {
+        let simulation = simulation("S.........B\n###########");
+
+        assert!(simulation.day_progress().abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_dinoshark_half_way_to_bed_when_measuring_the_day_then_it_is_half_over() {
+        let mut simulation = simulation("S.........B\n###########");
+        run(&mut simulation, right(), 40);
+        let x = simulation.dinoshark().position.x;
+
+        let progress = simulation.day_progress();
+
+        assert!(
+            (progress - (x - 0.5) / 10.0).abs() < 1e-5,
+            "{progress} a x {x}"
+        );
+        assert!(progress > 0.2 && progress < 0.8);
+    }
+
+    #[test]
+    fn given_a_dinoshark_going_back_when_measuring_the_day_then_the_time_does_not_go_back() {
+        let mut simulation = simulation("S.........B\n###########");
+        run(&mut simulation, right(), 40);
+        let forward = progress_after(&mut simulation, Intent::default(), 30);
+
+        let after_going_back =
+            progress_after(&mut simulation, Intent::new(Horizontal::Left, false), 40);
+
+        assert!((after_going_back - forward).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_dinoshark_in_bed_when_measuring_the_day_then_it_is_evening() {
+        let mut simulation = simulation("S..B\n####");
+
+        let progress = progress_after(&mut simulation, right(), 120);
+
+        assert!(simulation.day_over());
+        assert!((progress - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_bed_on_the_left_when_walking_towards_it_then_the_day_goes_on_too() {
+        let mut simulation = simulation("B.........S\n###########");
+
+        let progress = progress_after(&mut simulation, Intent::new(Horizontal::Left, false), 40);
+
+        assert!(progress > 0.2, "{progress}");
+    }
+
+    #[test]
+    fn given_a_level_without_a_bed_when_walking_to_the_far_edge_then_the_day_ends_there() {
+        let mut simulation = simulation("S....\n#####");
+
+        let progress = progress_after(&mut simulation, right(), 120);
+
+        assert!((progress - 1.0).abs() < 1e-5, "{progress}");
+    }
+
+    #[test]
+    fn given_a_bed_right_above_the_start_when_jumping_then_the_day_does_not_move_on() {
+        let mut simulation = simulation("B\n.\nS\n#");
+
+        let progress = progress_after(&mut simulation, Intent::new(Horizontal::Still, true), 10);
+
+        assert!(progress.abs() < f32::EPSILON);
     }
 }

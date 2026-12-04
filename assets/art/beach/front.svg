@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 96">
+  <!-- Felci e ciuffi in primo piano, davanti alla terra: scorrono più veloci del gioco. -->
+  <defs>
+    <linearGradient id="leaf" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#2f6f55"/>
+      <stop offset="1" stop-color="#1c4a3a"/>
+    </linearGradient>
+    <g id="fern">
+      <path d="M0 96 C-6 60 -30 30 -70 14 C-40 40 -20 66 -10 96 Z"/>
+      <path d="M0 96 C2 56 16 22 44 0 C32 34 20 66 10 96 Z"/>
+      <path d="M0 96 C16 70 50 50 92 48 C60 62 36 78 18 96 Z"/>
+    </g>
+  </defs>
+  <g fill="url(#leaf)">
+    <use href="#fern" transform="translate(140 0)"/>
+    <use href="#fern" transform="translate(620 18) scale(0.8)"/>
+    <use href="#fern" transform="translate(1160 6) scale(-1 1)"/>
+    <use href="#fern" transform="translate(1700 20) scale(0.75)"/>
+    <path d="M0 96 C200 84 380 90 560 86 C760 82 940 92 1140 88 C1340 84 1560 92 1760 88 C1900 86 1980 92 2048 96 Z"/>
+  </g>
+</svg>

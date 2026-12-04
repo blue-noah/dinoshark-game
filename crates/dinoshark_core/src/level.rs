@@ -147,6 +147,17 @@ impl Level {
         self.start
     }
 
+    /// Il centro della base del primo letto disegnato, leggendo dall'alto a sinistra.
+    #[must_use]
+    pub fn bed(&self) -> Option<Vec2> {
+        let mut tiles = (0..self.height)
+            .rev()
+            .flat_map(|y| (0..self.width).map(move |x| (x, y)));
+        tiles
+            .find(|(x, y)| self.tile(*x, *y) == Tile::Bed)
+            .map(|(x, y)| IVec2::new(x, y).as_vec2() + Vec2::new(0.5, 0.0))
+    }
+
     /// I cibi da mangiare e la casella in cui si trovano, nell'ordine in cui sono disegnati.
     #[must_use]
     pub fn foods(&self) -> &[(IVec2, Food)] {
@@ -226,6 +237,20 @@ mod tests {
         let level = Level::from_ascii(SMALL).unwrap();
 
         assert!(level.foods().is_empty());
+    }
+
+    #[test]
+    fn given_a_level_with_beds_when_looking_for_the_bed_then_the_first_one_drawn_is_found() {
+        let level = Level::from_ascii("B...\nS..B\n####").unwrap();
+
+        assert_eq!(level.bed(), Some(Vec2::new(0.5, 2.0)));
+    }
+
+    #[test]
+    fn given_a_level_without_a_bed_when_looking_for_it_then_there_is_none() {
+        let level = Level::from_ascii("S..\n###").unwrap();
+
+        assert_eq!(level.bed(), None);
     }
 
     #[test]

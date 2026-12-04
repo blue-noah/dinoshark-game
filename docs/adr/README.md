@@ -11,3 +11,4 @@
 | [0007](0007-licenza-e-distribuzione.md) | Licenza e distribuzione |
 | [0008](0008-interfaccia-per-agenti.md) | Interfaccia per agenti |
 | [0009](0009-disegni-svg.md) | Disegni SVG convertiti al caricamento |
+| [0010](0010-luce-e-parallasse.md) | La luce segue la strada, lo sfondo è a piani |

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 168">
+  <!-- Promontori lontani nella foschia, con un faro. I bordi sinistro e destro combaciano. -->
+  <defs>
+    <linearGradient id="far" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#b9cfe4"/>
+      <stop offset="1" stop-color="#dbe8f1"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#7fa3c2"/>
+      <stop offset="0.6" stop-color="#a7c3d9"/>
+      <stop offset="1" stop-color="#cfe0ec"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 140 C120 138 200 120 300 92 C380 70 440 66 520 88 C600 110 660 132 760 136 C880 140 980 140 1100 138 C1200 130 1260 104 1340 98 C1420 92 1480 112 1560 124 C1660 138 1800 140 1900 140 C1980 140 2020 140 2048 140 L2048 168 L0 168 Z" fill="url(#far)"/>
+  <path d="M0 150 C80 150 140 148 220 146 C320 142 380 112 470 74 C540 46 600 40 650 58 C710 80 760 120 840 140 C900 152 960 154 1040 152 C1240 150 1400 150 1500 148 C1580 146 1630 118 1700 108 C1770 98 1820 120 1880 140 C1940 150 2000 150 2048 150 L2048 168 L0 168 Z" fill="url(#near)"/>
+  <!-- faro sul promontorio -->
+  <g transform="translate(612 14)">
+    <path d="M-7 36 L-5 4 L5 4 L7 36 Z" fill="#f4f7fb"/>
+    <path d="M-6.2 22 L6.2 22 L6.6 28 L-6.6 28 Z" fill="#e07a7a"/>
+    <path d="M-5.4 10 L5.4 10 L5.7 15 L-5.7 15 Z" fill="#e07a7a"/>
+    <rect x="-6" y="-2" width="12" height="7" rx="2" fill="#7fa3c2"/>
+    <circle cx="0" cy="1.5" r="3" fill="#fff3b0"/>
+  </g>
+</svg>

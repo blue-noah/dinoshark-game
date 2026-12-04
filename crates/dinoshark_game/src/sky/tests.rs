@@ -1,0 +1,169 @@
+use bevy::asset::AssetPlugin;
+
+use crate::daylight::sun_glitter;
+use crate::view::ViewPlugin;
+
+use super::*;
+
+#[test]
+fn given_a_new_sky_when_making_its_image_then_it_is_one_pixel_wide_and_tall_enough_to_blend() {
+    let image = sky_image();
+
+    assert_eq!(image.width(), 1);
+    assert_eq!(image.height(), SKY_ROWS);
+}
+
+#[test]
+fn given_the_sky_colors_when_painting_its_pixels_then_they_go_from_zenith_to_horizon() {
+    let pixels = sky_pixels(0.9, 0.0, 0.5);
+    let colors = sky(0.9, 0.0);
+    let rows = usize::try_from(SKY_ROWS).unwrap();
+
+    assert_eq!(pixels.len(), rows * 4);
+    let top = colors.zenith.to_srgba().to_u8_array();
+    let bottom = colors.horizon.to_srgba().to_u8_array();
+    let near = |a: &[u8], b: [u8; 4]| a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 8);
+    assert!(near(&pixels[..4], top), "{:?} {top:?}", &pixels[..4]);
+    assert!(near(&pixels[pixels.len() - 4..], bottom));
+}
+
+#[test]
+fn given_the_stars_when_placing_them_then_they_stay_in_the_upper_part_of_the_view() {
+    for index in 0..STARS {
+        let position = star_position(index);
+        assert!(position.x.abs() <= SKY_WIDTH / 4.0, "{position}");
+        assert!(
+            position.y >= 0.0 && position.y <= VIEW_HEIGHT / 2.0,
+            "{position}"
+        );
+    }
+    assert_ne!(star_position(1), star_position(2));
+}
+
+#[test]
+fn given_a_star_when_time_goes_by_then_it_twinkles_without_going_out() {
+    let shines: Vec<f32> = (0..100)
+        .map(|step| {
+            #[allow(clippy::cast_precision_loss)]
+            let seconds = step as f32 * 0.1;
+            twinkle(1.0, seconds)
+        })
+        .collect();
+
+    assert!(shines.iter().all(|shine| (0.4..=1.0).contains(shine)));
+    assert!(shines.iter().any(|shine| *shine > 0.95));
+    assert!(shines.iter().any(|shine| *shine < 0.45));
+}
+
+fn app(daylight: Daylight) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin::default(),
+        ViewPlugin,
+        SkyPlugin,
+    ))
+    .init_asset::<Image>()
+    .init_resource::<Art>()
+    .insert_resource(daylight);
+    app.update();
+    app
+}
+
+fn sprite_of<T: Component>(app: &mut App) -> (Transform, Color) {
+    app.world_mut()
+        .query_filtered::<(&Transform, &Sprite), With<T>>()
+        .single(app.world())
+        .map(|(transform, sprite)| (*transform, sprite.color))
+        .unwrap()
+}
+
+fn camera(app: &mut App) -> Vec3 {
+    app.world_mut()
+        .query_filtered::<&Transform, With<Camera2d>>()
+        .single(app.world())
+        .unwrap()
+        .translation
+}
+
+#[test]
+fn given_a_sunset_when_a_frame_is_drawn_then_the_sky_the_sun_and_its_glitter_follow_the_hour() {
+    let daylight = Daylight {
+        progress: 0.9,
+        darkness: 0.0,
+    };
+    let mut app = app(daylight);
+    let camera = camera(&mut app);
+
+    let sky_image = app.world().resource::<SkyImage>().0.clone();
+    let horizon = (camera.y + VIEW_HEIGHT / 2.0 - HORIZON_Y) / VIEW_HEIGHT;
+    let image = app
+        .world()
+        .resource::<Assets<Image>>()
+        .get(&sky_image)
+        .unwrap();
+    assert_eq!(image.data, Some(sky_pixels(0.9, 0.0, horizon)));
+
+    let (sun, sun_tint) = sprite_of::<Sun>(&mut app);
+    let expected = sun_position(0.9);
+    assert!((sun.translation.x - camera.x - expected.x).abs() < 1e-4);
+    assert!((sun.translation.y - expected.y).abs() < 1e-4);
+    assert_eq!(sun_tint, sun_color(0.9));
+
+    let (glitter, glitter_tint) = sprite_of::<Glitter>(&mut app);
+    assert!((glitter.translation.x - camera.x - expected.x).abs() < 1e-4);
+    assert_eq!(
+        glitter_tint,
+        sun_color(0.9).with_alpha(sun_glitter(0.9, 0.0))
+    );
+
+    let (_, moon_tint) = sprite_of::<Moon>(&mut app);
+    assert!(moon_tint.alpha().abs() < f32::EPSILON);
+}
+
+#[test]
+fn given_the_night_when_a_frame_is_drawn_then_the_sun_is_gone_and_moon_and_stars_shine() {
+    let mut app = app(Daylight {
+        progress: 1.0,
+        darkness: 1.0,
+    });
+
+    let (_, sun_tint) = sprite_of::<Sun>(&mut app);
+    assert!(sun_tint.alpha().abs() < f32::EPSILON);
+    let (moon, moon_tint) = sprite_of::<Moon>(&mut app);
+    assert!((moon_tint.alpha() - 1.0).abs() < f32::EPSILON);
+    assert!((moon.translation.y - (HORIZON_Y + 3.6)).abs() < f32::EPSILON);
+
+    let stars: Vec<f32> = app
+        .world_mut()
+        .query_filtered::<&Sprite, With<Star>>()
+        .iter(app.world())
+        .map(|sprite| sprite.color.alpha())
+        .collect();
+    assert_eq!(stars.len(), STARS);
+    assert!(stars.iter().all(|alpha| *alpha >= 0.4));
+    let backgrounds = app
+        .world_mut()
+        .query_filtered::<(), With<SkyBackground>>()
+        .iter(app.world())
+        .count();
+    assert_eq!(backgrounds, 1);
+}
+
+#[test]
+fn given_the_sky_image_gone_when_a_frame_is_drawn_then_nothing_breaks() {
+    let mut app = app(Daylight::default());
+    let sky_image = app.world().resource::<SkyImage>().0.clone();
+    app.world_mut()
+        .resource_mut::<Assets<Image>>()
+        .remove(&sky_image);
+
+    app.update();
+
+    assert!(
+        app.world()
+            .resource::<Assets<Image>>()
+            .get(&sky_image)
+            .is_none()
+    );
+}

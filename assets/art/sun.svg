@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Il sole con l'alone: chiaro, il gioco lo colora secondo l'ora. -->
+  <defs>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="0.25" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="disc">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.8" stop-color="#fffbe8"/>
+      <stop offset="1" stop-color="#fff1c2"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="128" fill="url(#glow)"/>
+  <circle cx="128" cy="128" r="40" fill="url(#disc)"/>
+</svg>

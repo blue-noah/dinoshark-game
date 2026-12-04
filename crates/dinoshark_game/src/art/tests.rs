@@ -28,8 +28,19 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     .init_asset::<Image>();
     app.update();
     let art = app.world().resource::<Art>().clone();
-    let mut handles = vec![art.dinoshark, art.plate, art.grass, art.dirt, art.bed];
+    let mut handles = vec![
+        art.dinoshark,
+        art.plate,
+        art.grass,
+        art.dirt,
+        art.bed,
+        art.sun,
+        art.moon,
+        art.star,
+        art.glitter,
+    ];
     handles.extend(art.foods.iter().cloned());
+    handles.extend(art.layers.iter().cloned());
 
     let deadline = Instant::now() + Duration::from_secs(20);
     let settled = |app: &App| {
@@ -55,7 +66,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
             handle.path()
         );
     }
-    assert_eq!(handles.len(), 5 + Food::ALL.len());
+    assert_eq!(handles.len(), 9 + Food::ALL.len() + BEACH.len());
 }
 
 #[test]
