@@ -6,8 +6,9 @@ use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
 /// Il tasto che entra ed esce dallo schermo intero.
 pub const FULLSCREEN_KEY: KeyCode = KeyCode::F11;
 
-/// Schermo intero senza cambiare risoluzione al monitor.
-pub const FULLSCREEN: WindowMode = WindowMode::BorderlessFullscreen(MonitorSelection::Current);
+/// Schermo intero sul monitor principale, senza cambiarne la risoluzione. Il monitor "corrente"
+/// non esiste ancora quando la finestra viene creata.
+pub const FULLSCREEN: WindowMode = WindowMode::BorderlessFullscreen(MonitorSelection::Primary);
 
 /// Gestisce lo schermo intero.
 pub struct WindowModePlugin;

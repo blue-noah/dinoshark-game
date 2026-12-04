@@ -40,7 +40,9 @@ impl Plugin for ViewPlugin {
             .add_systems(
                 Update,
                 (
-                    build_scenery.run_if(on_message::<DayStarted>),
+                    // La giornata nasce da un comando: finché non è applicato il messaggio resta
+                    // da leggere e lo scenario si costruisce al frame dopo.
+                    build_scenery.run_if(resource_exists::<Day>.and_then(on_message::<DayStarted>)),
                     (place_dinoshark, follow_dinoshark, paint_sky).run_if(resource_exists::<Day>),
                 )
                     .chain(),
