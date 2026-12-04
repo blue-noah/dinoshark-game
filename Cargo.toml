@@ -12,7 +12,7 @@ rust-version = "1.97.1"
 [workspace.dependencies]
 bevy = "0.20.1"
 glam = "0.34.3"
-toml = "0.9"
+toml = "1.2"
 dinoshark_core = { path = "crates/dinoshark_core" }
 dinoshark_game = { path = "crates/dinoshark_game" }
 
