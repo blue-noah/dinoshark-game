@@ -13,6 +13,8 @@ pub enum Tile {
     Solid,
     /// Il letto: raggiungerlo chiude la giornata.
     Bed,
+    /// Un ponte arcobaleno: ci si cammina sopra, ma da sotto e di lato si passa attraverso.
+    Bridge,
 }
 
 /// Un livello pronto da giocare.
@@ -65,7 +67,8 @@ impl std::error::Error for LevelError {}
 impl Level {
     /// Legge un livello disegnato a caratteri, dall'alto in basso.
     ///
-    /// `#` solido, `.` o spazio vuoto, `S` partenza, `B` letto, una lettera minuscola un cibo
+    /// `#` solido, `=` ponte arcobaleno, `.` o spazio vuoto, `S` partenza, `B` letto, una lettera
+    /// minuscola un cibo
     /// (vedi [`Food::symbol`]). Le righe vuote in testa e in coda
     /// sono ignorate; le righe più corte sono completate con caselle vuote.
     ///
@@ -97,6 +100,7 @@ impl Level {
             for (x, symbol) in row.chars().enumerate() {
                 let tile = match symbol {
                     '#' => Tile::Solid,
+                    '=' => Tile::Bridge,
                     '.' | ' ' => Tile::Empty,
                     'B' => Tile::Bed,
                     'S' => {
@@ -215,6 +219,15 @@ mod tests {
         assert_eq!(level.tile(2, 0), Tile::Empty);
         assert_eq!(level.tile(1, 1), Tile::Empty);
         assert_eq!(level.tile(4, 2), Tile::Bed);
+    }
+
+    #[test]
+    fn given_a_bridge_drawn_in_a_level_when_parsing_then_its_tiles_are_bridges_and_not_solid() {
+        let level = Level::from_ascii("S...\n#==#").unwrap();
+
+        assert_eq!(level.tile(1, 0), Tile::Bridge);
+        assert_eq!(level.tile(2, 0), Tile::Bridge);
+        assert!(!level.is_solid(1, 0));
     }
 
     #[test]

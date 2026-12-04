@@ -13,3 +13,4 @@
 | [0009](0009-disegni-svg.md) | Disegni SVG convertiti al caricamento |
 | [0010](0010-luce-e-parallasse.md) | La luce segue la strada, lo sfondo è a piani |
 | [0011](0011-animazioni.md) | Animazioni a fotogrammi |
+| [0012](0012-ponti-arcobaleno.md) | Ponti arcobaleno attraversabili da sotto |

@@ -418,3 +418,56 @@ fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_di
     drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert_eq!(drawn, vec![(0.5, art.dirt), (1.5, art.grass)]);
 }
+
+#[test]
+fn given_a_bridge_when_listing_its_tiles_then_it_starts_and_ends_on_a_cloud() {
+    let tiles = tiles(&level("S....\n#===#"));
+
+    assert_eq!(
+        tiles[1..4],
+        [
+            (Vec2::new(1.5, 0.5), TileArt::BridgeStart),
+            (Vec2::new(2.5, 0.5), TileArt::Bridge),
+            (Vec2::new(3.5, 0.5), TileArt::BridgeEnd),
+        ]
+    );
+}
+
+#[test]
+fn given_a_bridge_one_tile_long_when_listing_its_tiles_then_it_is_a_start() {
+    let tiles = tiles(&level("S..\n#=#"));
+
+    assert_eq!(tiles[1], (Vec2::new(1.5, 0.5), TileArt::BridgeStart));
+}
+
+#[test]
+fn given_a_bridge_when_the_scenery_is_built_then_its_ends_face_outwards_and_every_piece_knows_its_column()
+ {
+    let mut app = app_without_day();
+    let art = Art {
+        bridge: Handle::Uuid(Uuid::from_u128(1), PhantomData),
+        bridge_end: Handle::Uuid(Uuid::from_u128(2), PhantomData),
+        ..Art::default()
+    };
+    app.insert_resource(art.clone());
+    app.insert_resource(Day::new(level("S....\n#===#")));
+    app.world_mut().write_message(DayStarted);
+
+    app.update();
+
+    let mut drawn: Vec<(i32, Handle<Image>, bool)> = app
+        .world_mut()
+        .query::<(&BridgeTile, &Sprite)>()
+        .iter(app.world())
+        .map(|(tile, sprite)| (tile.column, sprite.image.clone(), sprite.flip_x))
+        .collect();
+    drawn.sort_by_key(|(column, _, _)| *column);
+    assert_eq!(
+        drawn,
+        vec![
+            (1, art.bridge_end.clone(), false),
+            (2, art.bridge, false),
+            (3, art.bridge_end, true),
+        ]
+    );
+}

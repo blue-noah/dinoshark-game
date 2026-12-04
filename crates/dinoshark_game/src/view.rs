@@ -11,6 +11,7 @@ use dinoshark_core::{Level, Rainbow, Tile};
 
 use crate::anim::Frame;
 use crate::art::Art;
+use crate::bridge::BridgeTile;
 use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
@@ -66,6 +67,11 @@ pub enum TileArt {
     /// Terra coperta da altra terra.
     Dirt,
     Bed,
+    /// Un pezzo di ponte arcobaleno.
+    Bridge,
+    /// I capi del ponte, che nascono da una nuvoletta.
+    BridgeStart,
+    BridgeEnd,
 }
 
 /// Lo sprite del cibo `index` di [`Level::foods`].
@@ -135,13 +141,27 @@ fn build_scenery(
             TileArt::Grass => art.grass.clone(),
             TileArt::Dirt => art.dirt.clone(),
             TileArt::Bed => art.bed.clone(),
+            TileArt::Bridge => art.bridge.clone(),
+            TileArt::BridgeStart | TileArt::BridgeEnd => art.bridge_end.clone(),
         };
-        commands.spawn((
+        let mut scenery = commands.spawn((
             DayScenery,
             Lit,
-            sprite(image, Vec2::ONE),
+            Sprite {
+                flip_x: tile == TileArt::BridgeEnd,
+                ..sprite(image, Vec2::ONE)
+            },
             Transform::from_translation(position.extend(0.0)),
         ));
+        if matches!(
+            tile,
+            TileArt::Bridge | TileArt::BridgeStart | TileArt::BridgeEnd
+        ) {
+            #[allow(clippy::cast_possible_truncation)]
+            scenery.insert(BridgeTile {
+                column: position.x.floor() as i32,
+            });
+        }
     }
     for (index, (tile, food)) in level.foods().iter().enumerate() {
         commands.spawn((
@@ -242,6 +262,7 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
                 Tile::Solid if level.is_solid(x, y + 1) => TileArt::Dirt,
                 Tile::Solid => TileArt::Grass,
                 Tile::Bed => TileArt::Bed,
+                Tile::Bridge => bridge_piece(level, x, y),
                 Tile::Empty => return None,
             };
             #[allow(clippy::cast_precision_loss)]
@@ -249,6 +270,18 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
             Some((center, art))
         })
         .collect()
+}
+
+/// Il pezzo di ponte in `(x, y)`: un capo se da quel lato il ponte finisce.
+fn bridge_piece(level: &Level, x: i32, y: i32) -> TileArt {
+    let bridge = |x| level.tile(x, y) == Tile::Bridge;
+    if !bridge(x - 1) {
+        TileArt::BridgeStart
+    } else if !bridge(x + 1) {
+        TileArt::BridgeEnd
+    } else {
+        TileArt::Bridge
+    }
 }
 
 /// Il dinoshark guarda dove va; da fermo resta girato com'era.

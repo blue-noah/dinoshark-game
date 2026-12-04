@@ -20,6 +20,14 @@ S.......
 #.......
 ";
 
+/// Un ponte arcobaleno sopra la partenza, a portata di salto.
+const BRIDGE_ABOVE: &str = "\
+.....
+.==..
+.S...
+#####
+";
+
 fn level(text: &str) -> Level {
     Level::from_ascii(text).unwrap()
 }
@@ -633,4 +641,50 @@ fn given_a_dinoshark_just_below_the_bottom_of_the_level_when_it_is_still_within_
 
     assert!(events[0].is_empty());
     assert!(dinoshark.position.y < just_above_the_limit);
+}
+
+#[test]
+fn given_a_bridge_over_a_pit_when_walking_across_then_the_dinoshark_stays_on_top_of_it() {
+    let level = level("S.....\n#====#");
+
+    let (dinoshark, events) = run(settled(&level), repeat(right(), 50), &level);
+
+    assert!(dinoshark.position.x > 5.0, "{}", dinoshark.position.x);
+    assert_eq!(dinoshark.position.y, 1.0);
+    assert!(dinoshark.grounded);
+    assert_eq!(count(&events, Event::FellInPit), 0);
+}
+
+#[test]
+fn given_a_bridge_above_when_jumping_then_the_dinoshark_goes_through_it_and_lands_on_top() {
+    let level = level(BRIDGE_ABOVE);
+
+    let (dinoshark, events) = run(settled(&level), repeat(jump(), 90), &level);
+
+    assert_eq!(dinoshark.position.y, 3.0);
+    assert!(dinoshark.grounded);
+    assert_eq!(count(&events, Event::Landed), 1);
+}
+
+#[test]
+fn given_a_dinoshark_inside_a_bridge_when_falling_then_it_goes_through_to_the_ground() {
+    let level = level(BRIDGE_ABOVE);
+
+    let (dinoshark, _) = run(
+        airborne(Vec2::new(1.5, 2.5), Vec2::ZERO),
+        repeat(still(), 60),
+        &level,
+    );
+
+    assert_eq!(dinoshark.position.y, 1.0);
+    assert!(dinoshark.grounded);
+}
+
+#[test]
+fn given_a_bridge_at_body_height_when_walking_into_it_then_the_dinoshark_goes_through() {
+    let level = level("S.=...\n######");
+
+    let (dinoshark, _) = run(settled(&level), repeat(right(), 60), &level);
+
+    assert!(dinoshark.position.x > 4.0, "{}", dinoshark.position.x);
 }
