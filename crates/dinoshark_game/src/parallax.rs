@@ -1,5 +1,6 @@
-//! Lo sfondo a più piani: ogni piano scorre più lento quanto più è lontano, si ripete senza fine
-//! e si tinge della luce del momento, con un velo di foschia sui piani lontani.
+//! Lo sfondo a più piani: ogni piano scorre più lento quanto più è lontano, in orizzontale e in
+//! verticale, si ripete senza fine e si tinge della luce del momento, con un velo di foschia sui
+//! piani lontani.
 
 use bevy::prelude::*;
 
@@ -13,11 +14,12 @@ use crate::daylight::{Daylight, HORIZON_Y, blend, light, sky};
 pub struct Layer {
     /// Il disegno, dentro `assets`.
     pub path: &'static str,
-    /// Quanto scorre rispetto al gioco: 0 fermo come il cielo, 1 come il terreno, oltre 1 davanti.
-    pub factor: f32,
+    /// Quanto scorre rispetto al gioco, in orizzontale e in verticale: 0 fermo come il cielo, 1 come
+    /// il terreno, oltre 1 davanti.
+    pub factor: Vec2,
     /// Larghezza e altezza nel mondo, in caselle: i disegni usano 64 unità per casella.
     pub size: Vec2,
-    /// Dove poggia il bordo inferiore, nel mondo.
+    /// Dove poggia il bordo inferiore, nel mondo, con la telecamera a [`REST_CAMERA_Y`].
     pub bottom: f32,
     /// Profondità di disegno: i piani lontani hanno z più basso.
     pub z: f32,
@@ -29,7 +31,7 @@ pub struct Layer {
 
 const fn layer(
     path: &'static str,
-    factor: f32,
+    factor: Vec2,
     height_units: f32,
     bottom: f32,
     z: f32,
@@ -56,7 +58,7 @@ pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 pub const BEACH: [Layer; 7] = [
     layer(
         "art/beach/clouds_far.svg",
-        0.04,
+        Vec2::new(0.04, 0.08),
         288.0,
         6.0,
         -80.0,
@@ -65,7 +67,7 @@ pub const BEACH: [Layer; 7] = [
     ),
     layer(
         "art/beach/islands.svg",
-        0.1,
+        Vec2::new(0.1, HORIZON_RISE),
         168.0,
         HORIZON_Y - 0.3,
         -70.0,
@@ -74,7 +76,7 @@ pub const BEACH: [Layer; 7] = [
     ),
     layer(
         "art/beach/clouds_near.svg",
-        0.16,
+        Vec2::new(0.16, HORIZON_RISE),
         224.0,
         HORIZON_Y + 0.4,
         -60.0,
@@ -83,28 +85,62 @@ pub const BEACH: [Layer; 7] = [
     ),
     layer(
         "art/beach/sea.svg",
-        0.22,
-        208.0,
-        SEA_BOTTOM,
+        Vec2::new(0.22, HORIZON_RISE),
+        SEA_UNITS,
+        HORIZON_Y - SEA_UNITS / UNITS_PER_TILE,
         -50.0,
         0.15,
         0.0,
     ),
     layer(
         "art/beach/sea_glints.svg",
-        0.22,
-        208.0,
-        SEA_BOTTOM,
+        Vec2::new(0.22, HORIZON_RISE),
+        GLINTS_UNITS,
+        HORIZON_Y - GLINTS_UNITS / UNITS_PER_TILE,
         -49.0,
         0.15,
         -0.35,
     ),
-    layer("art/beach/dunes.svg", 0.5, 448.0, -1.5, -40.0, 0.05, 0.0),
-    layer("art/beach/front.svg", 1.3, 96.0, -0.8, 5.0, 0.0, 0.0),
+    layer(
+        "art/beach/dunes.svg",
+        Vec2::new(0.5, 0.5),
+        576.0,
+        -1.5,
+        -40.0,
+        0.05,
+        0.0,
+    ),
+    layer(
+        "art/beach/front.svg",
+        Vec2::new(1.3, 1.3),
+        96.0,
+        -0.8,
+        5.0,
+        0.0,
+        0.0,
+    ),
 ];
 
-/// Dove finisce il mare in basso: sotto l'orizzonte di tutta la sua altezza.
-const SEA_BOTTOM: f32 = HORIZON_Y - 208.0 / UNITS_PER_TILE;
+/// Altezza del mare, in unità: scende tanto da restare dietro le dune anche quando la telecamera
+/// sale in alto.
+const SEA_UNITS: f32 = 384.0;
+/// Altezza dei luccichii, in unità: solo la parte alta del mare.
+const GLINTS_UNITS: f32 = 208.0;
+
+/// L'altezza della telecamera per cui sono disegnati i piani: il livello prototipo con il
+/// dinoshark a terra.
+pub const REST_CAMERA_Y: f32 = 4.5;
+/// Quanto scorre in verticale l'orizzonte: mare, isole, sole e sfumatura del cielo lo seguono
+/// insieme, così non si staccano mai.
+pub const HORIZON_RISE: f32 = 0.15;
+
+/// Dove sta nel mondo un punto disegnato in `y` su un piano che in verticale scorre di `factor`,
+/// con la telecamera in `camera_y`: sullo schermo si sposta di `factor` caselle per ogni casella
+/// della telecamera.
+#[must_use]
+pub fn layer_y(y: f32, camera_y: f32, factor: f32) -> f32 {
+    y + (camera_y - REST_CAMERA_Y) * (1.0 - factor)
+}
 
 /// La vista più larga che lo sfondo copre, in caselle: uno schermo ultra-largo.
 pub const MAX_VIEW_WIDTH: f32 = 40.0;
@@ -183,11 +219,12 @@ fn scroll_backdrop(
         let layer = BEACH[backdrop.layer];
         transform.translation.x = copy_x(
             camera.translation.x,
-            layer.factor,
+            layer.factor.x,
             layer.size.x,
             backdrop.copy,
             layer.drift * time.elapsed_secs(),
         );
+        transform.translation.y = layer_y(layer.bottom, camera.translation.y, layer.factor.y);
     }
 }
 

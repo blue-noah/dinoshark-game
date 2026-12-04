@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 448">
-  <!-- Dune e palme dietro la spiaggia. I profili delle dune combaciano ai bordi. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 576">
+  <!-- Dune e palme dietro la spiaggia. I profili delle dune combaciano ai bordi; sopra c'è spazio
+       per le chiome delle palme. -->
   <defs>
     <linearGradient id="dune-back" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0" stop-color="#f7e2b6"/>
@@ -40,18 +41,20 @@
       <path d="M0 0 C-4 -20 -14 -34 -24 -40 M0 0 C0 -24 4 -40 10 -50 M0 0 C6 -18 18 -28 28 -32" fill="none" stroke="#6fa850" stroke-width="5" stroke-linecap="round"/>
     </g>
   </defs>
-  <path d="M0 200 C140 196 220 170 340 168 C470 166 540 196 680 198 C820 200 900 160 1040 158 C1180 156 1260 194 1400 196 C1540 198 1620 172 1760 170 C1880 168 1960 198 2048 200 L2048 448 L0 448 Z" fill="url(#dune-back)"/>
-  <use href="#palm" transform="translate(300 214)"/>
-  <use href="#palm" transform="translate(372 226) scale(0.78)"/>
-  <use href="#palm" transform="translate(1180 216) scale(-0.92 0.92)"/>
-  <use href="#palm" transform="translate(1720 222) scale(0.85)"/>
-  <path d="M0 236 C160 232 260 214 400 216 C560 218 640 244 800 242 C960 240 1040 218 1200 220 C1360 222 1440 246 1600 244 C1760 242 1880 230 2048 236 L2048 448 L0 448 Z" fill="url(#dune-front)"/>
-  <g>
-    <use href="#grass" transform="translate(160 236)"/><use href="#grass" transform="translate(520 222) scale(0.8)"/>
-    <use href="#grass" transform="translate(940 236)"/><use href="#grass" transform="translate(1330 226) scale(0.9)"/>
-    <use href="#grass" transform="translate(1860 236) scale(0.8)"/>
-  </g>
-  <g fill="#f7e6c4" opacity="0.8">
-    <ellipse cx="640" cy="300" rx="10" ry="5"/><ellipse cx="1500" cy="320" rx="8" ry="4"/><ellipse cx="1080" cy="360" rx="9" ry="4"/>
+  <g transform="translate(0 128)">
+    <path d="M0 200 C140 196 220 170 340 168 C470 166 540 196 680 198 C820 200 900 160 1040 158 C1180 156 1260 194 1400 196 C1540 198 1620 172 1760 170 C1880 168 1960 198 2048 200 L2048 448 L0 448 Z" fill="url(#dune-back)"/>
+    <use href="#palm" transform="translate(300 214)"/>
+    <use href="#palm" transform="translate(372 226) scale(0.78)"/>
+    <use href="#palm" transform="translate(1180 216) scale(-0.92 0.92)"/>
+    <use href="#palm" transform="translate(1720 222) scale(0.85)"/>
+    <path d="M0 236 C160 232 260 214 400 216 C560 218 640 244 800 242 C960 240 1040 218 1200 220 C1360 222 1440 246 1600 244 C1760 242 1880 230 2048 236 L2048 448 L0 448 Z" fill="url(#dune-front)"/>
+    <g>
+      <use href="#grass" transform="translate(160 236)"/><use href="#grass" transform="translate(520 222) scale(0.8)"/>
+      <use href="#grass" transform="translate(940 236)"/><use href="#grass" transform="translate(1330 226) scale(0.9)"/>
+      <use href="#grass" transform="translate(1860 236) scale(0.8)"/>
+    </g>
+    <g fill="#f7e6c4" opacity="0.8">
+      <ellipse cx="640" cy="300" rx="10" ry="5"/><ellipse cx="1500" cy="320" rx="8" ry="4"/><ellipse cx="1080" cy="360" rx="9" ry="4"/>
+    </g>
   </g>
 </svg>

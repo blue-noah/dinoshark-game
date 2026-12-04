@@ -14,3 +14,4 @@
 | [0010](0010-luce-e-parallasse.md) | La luce segue la strada, lo sfondo è a piani |
 | [0011](0011-animazioni.md) | Animazioni a fotogrammi |
 | [0012](0012-ponti-arcobaleno.md) | Ponti arcobaleno attraversabili da sotto |
+| [0013](0013-parallasse-verticale.md) | Parallasse anche in verticale |

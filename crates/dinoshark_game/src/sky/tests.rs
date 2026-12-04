@@ -1,6 +1,7 @@
 use bevy::asset::AssetPlugin;
 
 use crate::daylight::sun_glitter;
+use crate::parallax::REST_CAMERA_Y;
 use crate::view::ViewPlugin;
 
 use super::*;
@@ -96,7 +97,7 @@ fn given_a_sunset_when_a_frame_is_drawn_then_the_sky_the_sun_and_its_glitter_fol
     let camera = camera(&mut app);
 
     let sky_image = app.world().resource::<SkyImage>().0.clone();
-    let horizon = (camera.y + VIEW_HEIGHT / 2.0 - HORIZON_Y) / VIEW_HEIGHT;
+    let horizon = (camera.y + VIEW_HEIGHT / 2.0 - horizon_y(camera.y)) / VIEW_HEIGHT;
     let image = app
         .world()
         .resource::<Assets<Image>>()
@@ -107,11 +108,12 @@ fn given_a_sunset_when_a_frame_is_drawn_then_the_sky_the_sun_and_its_glitter_fol
     let (sun, sun_tint) = sprite_of::<Sun>(&mut app);
     let expected = sun_position(0.9);
     assert!((sun.translation.x - camera.x - expected.x).abs() < 1e-4);
-    assert!((sun.translation.y - expected.y).abs() < 1e-4);
+    assert!((sun.translation.y - layer_y(expected.y, camera.y, HORIZON_RISE)).abs() < 1e-4);
     assert_eq!(sun_tint, sun_color(0.9));
 
     let (glitter, glitter_tint) = sprite_of::<Glitter>(&mut app);
     assert!((glitter.translation.x - camera.x - expected.x).abs() < 1e-4);
+    assert!((glitter.translation.y - horizon_y(camera.y)).abs() < 1e-4);
     assert_eq!(
         glitter_tint,
         sun_color(0.9).with_alpha(sun_glitter(0.9, 0.0))
@@ -130,9 +132,11 @@ fn given_the_night_when_a_frame_is_drawn_then_the_sun_is_gone_and_moon_and_stars
 
     let (_, sun_tint) = sprite_of::<Sun>(&mut app);
     assert!(sun_tint.alpha().abs() < f32::EPSILON);
+    let camera = camera(&mut app);
     let (moon, moon_tint) = sprite_of::<Moon>(&mut app);
     assert!((moon_tint.alpha() - 1.0).abs() < f32::EPSILON);
-    assert!((moon.translation.y - (HORIZON_Y + 3.6)).abs() < f32::EPSILON);
+    let expected = layer_y(HORIZON_Y + 3.6, camera.y, HORIZON_RISE);
+    assert!((moon.translation.y - expected).abs() < 1e-4);
 
     let stars: Vec<f32> = app
         .world_mut()
@@ -166,4 +170,10 @@ fn given_the_sky_image_gone_when_a_frame_is_drawn_then_nothing_breaks() {
             .get(&sky_image)
             .is_none()
     );
+}
+
+#[test]
+fn given_the_camera_when_finding_the_horizon_then_it_scrolls_with_the_sea() {
+    assert!((horizon_y(REST_CAMERA_Y) - HORIZON_Y).abs() < f32::EPSILON);
+    assert!((horizon_y(9.0) - layer_y(HORIZON_Y, 9.0, HORIZON_RISE)).abs() < f32::EPSILON);
 }

@@ -44,7 +44,7 @@ fn given_ground_two_tiles_deep_when_listing_its_tiles_then_grass_grows_only_unde
 }
 
 #[test]
-fn given_a_dinoshark_in_the_middle_of_a_wide_level_when_aiming_the_camera_then_it_is_centered_on_it()
+fn given_a_dinoshark_in_the_middle_of_a_wide_level_when_aiming_the_camera_then_it_looks_a_bit_above_it()
  {
     let target = camera_target(
         Vec2::new(30.0, 6.0),
@@ -52,11 +52,12 @@ fn given_a_dinoshark_in_the_middle_of_a_wide_level_when_aiming_the_camera_then_i
         Vec2::new(16.0, 10.0),
     );
 
-    assert_eq!(target, Vec2::new(30.0, 6.0));
+    assert_eq!(target, Vec2::new(30.0, 6.0 + CAMERA_LIFT));
 }
 
 #[test]
-fn given_a_dinoshark_near_the_edges_when_aiming_the_camera_then_it_never_shows_beyond_the_level() {
+fn given_a_dinoshark_near_the_edges_when_aiming_the_camera_then_it_never_shows_beyond_the_sides_or_below_the_level()
+ {
     let level_size = Vec2::new(72.0, 20.0);
     let view = Vec2::new(16.0, 10.0);
 
@@ -66,15 +67,15 @@ fn given_a_dinoshark_near_the_edges_when_aiming_the_camera_then_it_never_shows_b
     );
     assert_eq!(
         camera_target(Vec2::new(71.0, 19.0), level_size, view),
-        Vec2::new(64.0, 15.0)
+        Vec2::new(64.0, 19.0 + CAMERA_LIFT)
     );
 }
 
 #[test]
-fn given_a_level_smaller_than_the_view_when_aiming_the_camera_then_it_stays_on_the_center_of_the_level()
+fn given_a_level_smaller_than_the_view_when_the_dinoshark_is_down_then_the_camera_stays_on_the_center_of_the_level()
  {
     let target = camera_target(
-        Vec2::new(1.0, 1.0),
+        Vec2::new(1.0, -2.0),
         Vec2::new(6.0, 3.0),
         Vec2::new(16.0, 10.0),
     );
@@ -180,8 +181,11 @@ fn given_a_dinoshark_that_moved_when_a_frame_is_drawn_then_the_sprite_and_the_ca
         (drawn - moved_to).length() < 0.2,
         "{drawn} invece di {moved_to}"
     );
-    // Il livello è più piccolo della vista: la telecamera resta al centro del livello.
-    assert_eq!(camera_translation(&mut app).truncate(), Vec2::new(3.0, 1.5));
+    // Il livello è più piccolo della vista: in orizzontale la telecamera resta al centro.
+    assert_eq!(
+        camera_translation(&mut app).truncate(),
+        Vec2::new(3.0, 1.0 + CAMERA_LIFT)
+    );
 }
 
 #[test]
@@ -469,5 +473,39 @@ fn given_a_bridge_when_the_scenery_is_built_then_its_ends_face_outwards_and_ever
             (2, art.bridge, false),
             (3, art.bridge_end, true),
         ]
+    );
+}
+
+#[test]
+fn given_some_time_when_the_camera_follows_in_height_then_it_glides_towards_the_target() {
+    assert!((follow_height(2.0, 6.0, 0.0) - 2.0).abs() < f32::EPSILON);
+    assert!((follow_height(2.0, 6.0, 10.0) - 6.0).abs() < 1e-4);
+    let half = (2.0_f32).ln() / CAMERA_RISE_RATE;
+    assert!((follow_height(2.0, 6.0, half) - 4.0).abs() < 1e-4);
+    assert!((follow_height(6.0, 2.0, half) - 4.0).abs() < 1e-4);
+}
+
+#[test]
+fn given_a_dinoshark_jumping_when_frames_go_by_then_the_camera_rises_after_it_without_jumping() {
+    let mut app = app_on("......\n......\nS.....\n######");
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(50),
+    ));
+    let start = camera_translation(&mut app).y;
+    let mut day = app.world_mut().resource_mut::<Day>();
+    for _ in 0..20 {
+        day.previous_position = day.simulation.dinoshark().position;
+        day.simulation
+            .step(Intent::new(dinoshark_core::Horizontal::Still, true));
+    }
+
+    app.update();
+    app.update();
+
+    let target = dinoshark_translation(&mut app).y + CAMERA_LIFT;
+    let camera = camera_translation(&mut app).y;
+    assert!(
+        start < camera && camera < target,
+        "{start} {camera} {target}"
     );
 }

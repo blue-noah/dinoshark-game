@@ -9,6 +9,7 @@ use crate::art::Art;
 use bevy::sprite::Anchor;
 
 use crate::daylight::{Daylight, HORIZON_Y, sky, sky_at, sun_color, sun_glitter, sun_position};
+use crate::parallax::{HORIZON_RISE, layer_y};
 use crate::view::VIEW_HEIGHT;
 
 /// Righe della sfumatura del cielo: il filtro lineare la rende continua.
@@ -174,6 +175,12 @@ pub(crate) fn spawn_sky(
     ));
 }
 
+/// Dove si vede l'orizzonte nel mondo, con la telecamera in `camera_y`: scorre come il mare.
+#[must_use]
+pub fn horizon_y(camera_y: f32) -> f32 {
+    layer_y(HORIZON_Y, camera_y, HORIZON_RISE)
+}
+
 fn paint_sky(
     daylight: Res<Daylight>,
     sky_image: Res<SkyImage>,
@@ -181,7 +188,7 @@ fn paint_sky(
     mut images: ResMut<Assets<Image>>,
 ) {
     let top = camera.translation.y + VIEW_HEIGHT / 2.0;
-    let horizon = (top - HORIZON_Y) / VIEW_HEIGHT;
+    let horizon = (top - horizon_y(camera.translation.y)) / VIEW_HEIGHT;
     if let Some(mut image) = images.get_mut(&sky_image.0) {
         image.data = Some(sky_pixels(daylight.progress, daylight.darkness, horizon));
     }
@@ -195,7 +202,7 @@ fn place_sun(
     let (transform, sprite) = &mut *sun;
     let position = sun_position(daylight.progress);
     transform.translation.x = camera.translation.x + position.x;
-    transform.translation.y = position.y;
+    transform.translation.y = layer_y(position.y, camera.translation.y, HORIZON_RISE);
     sprite.color = sun_color(daylight.progress).with_alpha(1.0 - daylight.darkness);
 }
 
@@ -206,6 +213,7 @@ fn place_glitter(
 ) {
     let (transform, sprite) = &mut *glitter;
     transform.translation.x = camera.translation.x + sun_position(daylight.progress).x;
+    transform.translation.y = horizon_y(camera.translation.y);
     let strength = sun_glitter(daylight.progress, daylight.darkness);
     sprite.color = sun_color(daylight.progress).with_alpha(strength);
 }
@@ -219,7 +227,7 @@ fn show_the_night(
 ) {
     let (transform, sprite) = &mut *moon;
     transform.translation.x = camera.translation.x + 3.5;
-    transform.translation.y = HORIZON_Y + 3.6;
+    transform.translation.y = layer_y(HORIZON_Y + 3.6, camera.translation.y, HORIZON_RISE);
     sprite.color = Color::WHITE.with_alpha(daylight.darkness);
     for (star, mut sprite) in &mut stars {
         let shine = twinkle(star.phase, time.elapsed_secs()) * daylight.darkness;

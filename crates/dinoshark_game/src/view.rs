@@ -317,10 +317,16 @@ fn place_dinoshark(
     }
 }
 
+/// Quanto sopra il dinoshark guarda la telecamera, in caselle: c'è più da vedere sopra che sotto.
+const CAMERA_LIFT: f32 = 2.5;
+/// Quanto in fretta la telecamera raggiunge in verticale il punto da guardare, al secondo.
+const CAMERA_RISE_RATE: f32 = 4.0;
+
 fn follow_dinoshark(
     day: Res<Day>,
+    time: Res<Time>,
     window: Single<&Window, With<PrimaryWindow>>,
-    dinoshark: Single<&Transform, (With<DinosharkSprite>, Without<Camera2d>)>,
+    dinoshark: Single<Ref<Transform>, (With<DinosharkSprite>, Without<Camera2d>)>,
     mut camera: Single<&mut Transform, With<Camera2d>>,
 ) {
     let level = day.simulation.level();
@@ -328,19 +334,34 @@ fn follow_dinoshark(
     let level_size = Vec2::new(level.width() as f32, level.height() as f32);
     let view = Vec2::new(VIEW_HEIGHT * window.width() / window.height(), VIEW_HEIGHT);
     let target = camera_target(dinoshark.translation.truncate(), level_size, view);
-    camera.translation = target.extend(camera.translation.z);
+    // Un dinoshark appena disegnato, all'inizio della giornata: la telecamera ci va subito.
+    let y = if dinoshark.is_added() {
+        target.y
+    } else {
+        follow_height(camera.translation.y, target.y, time.delta_secs())
+    };
+    camera.translation = Vec3::new(target.x, y, camera.translation.z);
 }
 
-/// Dove guarda la telecamera: sul dinoshark, senza mai mostrare oltre i bordi del livello.
-/// Se il livello è più piccolo della vista, resta al centro del livello.
+/// L'altezza della telecamera dopo `seconds`: si avvicina a `target` con dolcezza, così i salti
+/// la portano su e giù senza scatti.
+#[must_use]
+pub fn follow_height(current: f32, target: f32, seconds: f32) -> f32 {
+    current + (target - current) * (1.0 - (-CAMERA_RISE_RATE * seconds).exp())
+}
+
+/// Dove guarda la telecamera: in orizzontale sul dinoshark, senza mai mostrare oltre i lati del
+/// livello; in verticale un po' sopra di lui, per seguire salti e piattaforme, ma mai sotto il
+/// fondo del livello. Se il livello è più piccolo della vista, a terra resta al centro.
 #[must_use]
 pub fn camera_target(dinoshark: Vec2, level_size: Vec2, view: Vec2) -> Vec2 {
     let low = view / 2.0;
     let high = level_size - view / 2.0;
     let centered = level_size / 2.0;
+    let ground = clamp_or_center(low.y, low.y, high.y, centered.y);
     Vec2::new(
         clamp_or_center(dinoshark.x, low.x, high.x, centered.x),
-        clamp_or_center(dinoshark.y, low.y, high.y, centered.y),
+        (dinoshark.y + CAMERA_LIFT).max(ground),
     )
 }
 
