@@ -1,0 +1,3 @@
+[env]
+# cargo run e cargo test leggono gli asset dalla cartella assets della radice del workspace.
+BEVY_ASSET_ROOT = { value = "", relative = true }

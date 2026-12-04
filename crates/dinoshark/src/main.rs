@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use dinoshark_game::GamePlugin;
+use dinoshark_game::window::FULLSCREEN;
 
 fn main() {
     App::new()
@@ -9,6 +10,7 @@ fn main() {
             DefaultPlugins.set(WindowPlugin {
                 primary_window: Some(Window {
                     title: "Dinoshark".into(),
+                    mode: FULLSCREEN,
                     ..default()
                 }),
                 ..default()
