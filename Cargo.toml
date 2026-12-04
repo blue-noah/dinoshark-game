@@ -11,7 +11,8 @@ rust-version = "1.97.1"
 
 [workspace.dependencies]
 bevy = "0.20.1"
-glam = "0.34.3"
+# Stessa versione di glam usata da Bevy: core e shell condividono Vec2 (ADR 0002).
+glam = "0.33.2"
 toml = "1.2"
 proptest = "1.12"
 serde = { version = "1.0.229", features = ["derive"] }

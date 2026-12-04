@@ -22,4 +22,18 @@ mod tests {
 
         assert!(app.is_plugin_added::<GamePlugin>());
     }
+
+    #[test]
+    fn given_a_position_from_the_core_when_bevy_uses_it_then_no_conversion_is_needed() {
+        let level = core_level();
+
+        // Compila solo se core e Bevy usano lo stesso glam (ADR 0002).
+        let start: Vec2 = level.start();
+
+        assert_eq!(start, Vec2::new(0.5, 1.0));
+    }
+
+    fn core_level() -> dinoshark_core::Level {
+        dinoshark_core::Level::from_ascii("S\n#").unwrap()
+    }
 }
