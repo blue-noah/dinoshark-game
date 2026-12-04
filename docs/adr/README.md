@@ -10,3 +10,4 @@
 | [0006](0006-test-e-quality-gate.md) | Strategia di test e quality gate |
 | [0007](0007-licenza-e-distribuzione.md) | Licenza e distribuzione |
 | [0008](0008-interfaccia-per-agenti.md) | Interfaccia per agenti |
+| [0009](0009-disegni-svg.md) | Disegni SVG convertiti al caricamento |

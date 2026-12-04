@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Terra: le caselle solide coperte da altre caselle. -->
+  <rect x="0" y="0" width="128" height="128" fill="#b07a4f"/>
+  <g fill="#9a6640">
+    <ellipse cx="34" cy="30" rx="11" ry="7"/>
+    <ellipse cx="96" cy="60" rx="9" ry="6"/>
+    <ellipse cx="50" cy="100" rx="12" ry="7"/>
+    <ellipse cx="108" cy="112" rx="6" ry="4"/>
+  </g>
+</svg>

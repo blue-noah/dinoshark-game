@@ -1,6 +1,10 @@
+use std::marker::PhantomData;
+
+use bevy::asset::uuid::Uuid;
 use bevy::window::PrimaryWindow;
 use dinoshark_core::{Food, Intent, Progress};
 
+use crate::art::Art;
 use crate::day::Journey;
 
 use super::*;
@@ -19,9 +23,22 @@ fn given_a_level_when_listing_its_tiles_then_only_ground_and_bed_are_drawn_at_th
     assert_eq!(
         tiles,
         vec![
-            (Vec2::new(0.5, 0.5), GROUND),
-            (Vec2::new(2.5, 0.5), GROUND),
-            (Vec2::new(2.5, 1.5), BED),
+            (Vec2::new(0.5, 0.5), TileArt::Grass),
+            (Vec2::new(2.5, 0.5), TileArt::Grass),
+            (Vec2::new(2.5, 1.5), TileArt::Bed),
+        ]
+    );
+}
+
+#[test]
+fn given_ground_two_tiles_deep_when_listing_its_tiles_then_grass_grows_only_under_the_sky() {
+    let tiles = tiles(&level("S\n#\n#"));
+
+    assert_eq!(
+        tiles,
+        vec![
+            (Vec2::new(0.5, 0.5), TileArt::Dirt),
+            (Vec2::new(0.5, 1.5), TileArt::Grass),
         ]
     );
 }
@@ -75,7 +92,8 @@ fn given_the_night_when_painting_the_sky_then_it_darkens_in_the_first_half_and_t
 
 fn app_without_day() -> App {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, DayPlugin, ViewPlugin));
+    app.add_plugins((MinimalPlugins, DayPlugin, ViewPlugin))
+        .init_resource::<Art>();
     app.world_mut().spawn((
         Window {
             resolution: (1600, 1000).into(),
@@ -183,27 +201,42 @@ fn given_a_day_announced_before_it_exists_when_frames_go_by_then_the_scenery_is_
 
 #[test]
 fn given_the_crest_when_placing_its_plates_then_they_line_up_on_the_back_from_tail_to_head() {
-    let body = Vec2::new(0.7, 0.75);
+    let plates: Vec<(Vec2, f32)> = Rainbow::ALL.into_iter().map(plate_placement).collect();
 
-    let positions: Vec<Vec2> = Rainbow::ALL
-        .into_iter()
-        .map(|color| plate_position(color, body))
-        .collect();
+    for pair in plates.windows(2) {
+        let gap = pair[1].0.x - pair[0].0.x;
+        assert!((gap - 15.0 / 128.0).abs() < 1e-6, "distanza {gap}");
+    }
+    for (position, _) in &plates {
+        assert!(
+            position.y > 0.5 && position.y < DINOSHARK_SIZE.y,
+            "altezza {position}"
+        );
+    }
+    assert!(plates[0].0.x < 0.0, "il rosso sta verso la coda");
+    assert!(plates[5].0.x > 0.0, "il viola sta verso la testa");
+}
 
+#[test]
+fn given_the_curved_back_when_placing_its_plates_then_they_stand_straight_on_it() {
+    let plates: Vec<(Vec2, f32)> = Rainbow::ALL.into_iter().map(plate_placement).collect();
+
+    assert!(plates[0].1 > 0.3, "verso la coda la placca pende indietro");
     assert!(
-        positions
-            .iter()
-            .all(|position| (position.y - 0.75).abs() < f32::EPSILON)
+        plates[5].1 < -0.3,
+        "verso la testa la placca pende in avanti"
     );
-    assert!(
-        positions
-            .windows(2)
-            .all(|pair| (pair[1].x - pair[0].x - 0.1).abs() < 1e-6)
-    );
-    assert!(
-        (positions[0].x + positions[5].x).abs() < 1e-6,
-        "la cresta è centrata"
-    );
+    assert!(plates[2].1.abs() < 0.15 && plates[3].1.abs() < 0.15);
+    let highest = plates[2].0.y.max(plates[3].0.y);
+    assert!(plates.iter().all(|(position, _)| position.y <= highest));
+}
+
+#[test]
+fn given_a_speed_when_choosing_where_to_face_then_only_a_clear_movement_turns_the_dinoshark() {
+    assert_eq!(facing(3.0), Some(1.0));
+    assert_eq!(facing(-3.0), Some(-1.0));
+    assert_eq!(facing(0.5), None);
+    assert_eq!(facing(-0.2), None);
 }
 
 #[test]
@@ -299,4 +332,62 @@ fn given_a_world_completed_when_the_dinoshark_is_drawn_then_its_plate_has_its_co
     let plates = plates(&mut app);
     assert_eq!(plates[0], (Plate(Rainbow::Red), rainbow(Rainbow::Red)));
     assert_eq!(plates[1], (Plate(Rainbow::Orange), PLATE_OFF));
+}
+
+fn body_scale_x(app: &mut App) -> f32 {
+    app.world_mut()
+        .query_filtered::<&Transform, With<DinosharkBody>>()
+        .single(app.world())
+        .unwrap()
+        .scale
+        .x
+}
+
+#[test]
+// La scala vale esattamente 1 o -1: il confronto esatto è voluto.
+#[allow(clippy::float_cmp)]
+fn given_a_dinoshark_running_left_when_it_stops_then_it_keeps_looking_left() {
+    let mut app = app_on("......S\n#######");
+    assert_eq!(body_scale_x(&mut app), 1.0);
+    let left = Intent::new(dinoshark_core::Horizontal::Left, false);
+
+    for _ in 0..20 {
+        app.world_mut().resource_mut::<Day>().simulation.step(left);
+    }
+    app.update();
+    assert_eq!(body_scale_x(&mut app), -1.0);
+
+    for _ in 0..60 {
+        app.world_mut()
+            .resource_mut::<Day>()
+            .simulation
+            .step(Intent::default());
+    }
+    app.update();
+    assert_eq!(body_scale_x(&mut app), -1.0);
+}
+
+#[test]
+fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_dirt_below() {
+    let mut app = app_without_day();
+    let art = Art {
+        grass: Handle::Uuid(Uuid::from_u128(1), PhantomData),
+        dirt: Handle::Uuid(Uuid::from_u128(2), PhantomData),
+        ..Art::default()
+    };
+    app.insert_resource(art.clone());
+    app.insert_resource(Day::new(level("S\n#\n#")));
+    app.world_mut().write_message(DayStarted);
+
+    app.update();
+
+    let mut drawn: Vec<(f32, Handle<Image>)> = app
+        .world_mut()
+        .query_filtered::<(&Transform, &Sprite), With<DayScenery>>()
+        .iter(app.world())
+        .filter(|(transform, _)| transform.translation.z == 0.0)
+        .map(|(transform, sprite)| (transform.translation.y, sprite.image.clone()))
+        .collect();
+    drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert_eq!(drawn, vec![(0.5, art.dirt), (1.5, art.grass)]);
 }

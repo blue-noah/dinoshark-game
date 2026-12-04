@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Ciliegie -->
+  <g fill="none" stroke="#5a7d2a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M42 80 Q50 44 76 16"/>
+    <path d="M90 84 Q86 46 76 16"/>
+  </g>
+  <path d="M76 18 Q96 8 108 22 Q92 30 76 18 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <g stroke="#8c1428" stroke-width="5">
+    <circle cx="40" cy="92" r="22" fill="#d81f3c"/>
+    <circle cx="90" cy="94" r="22" fill="#d81f3c"/>
+  </g>
+  <circle cx="32" cy="84" r="6" fill="#ffffff" opacity="0.6"/>
+  <circle cx="82" cy="86" r="6" fill="#ffffff" opacity="0.6"/>
+</svg>

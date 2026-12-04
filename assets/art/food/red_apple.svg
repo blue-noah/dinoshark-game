@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Mela rossa -->
+  <path d="M64 40 Q86 24 104 44 Q120 66 104 96 Q90 120 74 112 Q64 108 54 112 Q38 120 24 96 Q8 66 24 44 Q42 24 64 40 Z" fill="#e0303f" stroke="#9c1f33" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M64 40 Q62 26 70 14" fill="none" stroke="#6b4423" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M70 26 Q88 12 100 24 Q86 36 70 26 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="40" cy="60" rx="7" ry="12" fill="#ffffff" opacity="0.5"/>
+</svg>

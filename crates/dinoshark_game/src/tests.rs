@@ -8,7 +8,8 @@ use crate::day::Day;
 /// Un'App senza finestra né GPU, con gli asset letti dalla cartella `assets` del workspace.
 pub(crate) fn headless_app() -> App {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+        .init_asset::<Image>();
     app
 }
 
