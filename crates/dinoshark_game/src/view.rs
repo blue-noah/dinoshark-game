@@ -1,14 +1,15 @@
 //! Quello che si vede: il livello, i cibi, il dinoshark con la sua cresta, la telecamera che lo
 //! segue e la notte.
 //!
-//! Un'unità del mondo è una casella. Le forme colorate sono provvisorie, in attesa dei disegni.
+//! Un'unità del mondo è una casella; i disegni SVG usano 128 unità per casella.
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use bevy::window::PrimaryWindow;
-use dinoshark_core::{Level, Rainbow, Tile, Tuning};
+use dinoshark_core::{Level, Rainbow, Tile};
 
+use crate::art::Art;
 use crate::day::{Day, DayStarted, Journey, NIGHT_TICKS};
 use crate::palette::{PLATE_OFF, rainbow};
 
@@ -20,17 +21,40 @@ pub const DAY_SKY: Color = Color::oklch(0.85, 0.08, 230.0);
 /// Il cielo di notte.
 pub const NIGHT_SKY: Color = Color::oklch(0.25, 0.08, 270.0);
 
-const GROUND: Color = Color::oklch(0.62, 0.14, 140.0);
-const BED: Color = Color::oklch(0.75, 0.12, 350.0);
-const DINOSHARK: Color = Color::oklch(0.6, 0.15, 240.0);
+/// Caselle per unità dei disegni SVG.
+const TILES_PER_UNIT: f32 = 1.0 / 128.0;
+/// Il disegno del dinoshark è largo 160 unità e alto 128: un po' più grande del corpo che urta.
+pub const DINOSHARK_SIZE: Vec2 = Vec2::new(160.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
+/// La schiena del disegno del dinoshark: un'ellisse, in unità del disegno con y verso il basso.
+const BACK_CENTER: Vec2 = Vec2::new(88.0, 70.0);
+const BACK_RADII: Vec2 = Vec2::new(62.0, 38.0);
+/// Le placche partono da qui, sopra la coda, e sono distanziate di tanto.
+const FIRST_PLATE_X: f32 = 50.0;
+const PLATE_SPACING: f32 = 15.0;
+/// Quanto la base di una placca affonda nella schiena.
+const PLATE_INSET: f32 = 4.0;
 
 /// Tutto ciò che appartiene alla giornata e va ricostruito quando ne inizia una nuova.
 #[derive(Component)]
 pub struct DayScenery;
 
-/// Lo sprite del dinoshark.
+/// Il dinoshark: si sposta, si schiaccia e si allunga. Il disegno è nel figlio [`DinosharkBody`].
 #[derive(Component)]
 pub struct DinosharkSprite;
+
+/// Il disegno del dinoshark, che si gira verso dove va.
+#[derive(Component)]
+pub struct DinosharkBody;
+
+/// Che cosa disegnare in una casella.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileArt {
+    /// Terra con l'erba: una casella solida con il cielo sopra.
+    Grass,
+    /// Terra coperta da altra terra.
+    Dirt,
+    Bed,
+}
 
 /// Lo sprite del cibo `index` di [`Level::foods`].
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +65,8 @@ pub struct FoodSprite(pub usize);
 pub struct Plate(pub Rainbow);
 
 /// Lato dei cibi, in caselle.
-pub const FOOD_SIZE: f32 = 0.5;
-const PLATE_SIZE: Vec2 = Vec2::new(0.1, 0.16);
+pub const FOOD_SIZE: f32 = 0.7;
+const PLATE_SIZE: Vec2 = Vec2::new(20.0 * TILES_PER_UNIT, 27.0 * TILES_PER_UNIT);
 
 /// Disegna la giornata in corso.
 pub struct ViewPlugin;
@@ -59,6 +83,7 @@ impl Plugin for ViewPlugin {
                     build_scenery.run_if(resource_exists::<Day>.and_then(on_message::<DayStarted>)),
                     (
                         place_dinoshark,
+                        face_where_going,
                         follow_dinoshark,
                         paint_sky,
                         hide_eaten_food,
@@ -83,15 +108,25 @@ fn spawn_camera(mut commands: Commands) {
     ));
 }
 
-fn build_scenery(mut commands: Commands, day: Res<Day>, old: Query<Entity, With<DayScenery>>) {
+fn build_scenery(
+    mut commands: Commands,
+    day: Res<Day>,
+    art: Res<Art>,
+    old: Query<Entity, With<DayScenery>>,
+) {
     for entity in &old {
         commands.entity(entity).despawn();
     }
     let level = day.simulation.level();
-    for (position, color) in tiles(level) {
+    for (position, tile) in tiles(level) {
+        let image = match tile {
+            TileArt::Grass => art.grass.clone(),
+            TileArt::Dirt => art.dirt.clone(),
+            TileArt::Bed => art.bed.clone(),
+        };
         commands.spawn((
             DayScenery,
-            Sprite::from_color(color, Vec2::ONE),
+            sprite(image, Vec2::ONE),
             Transform::from_translation(position.extend(0.0)),
         ));
     }
@@ -99,38 +134,65 @@ fn build_scenery(mut commands: Commands, day: Res<Day>, old: Query<Entity, With<
         commands.spawn((
             DayScenery,
             FoodSprite(index),
-            Sprite::from_color(rainbow(food.color()), Vec2::splat(FOOD_SIZE)),
+            sprite(art.food(*food), Vec2::splat(FOOD_SIZE)),
             Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
         ));
     }
-    let body = Tuning::default().body_size;
     commands
         .spawn((
             DayScenery,
             DinosharkSprite,
-            Sprite::from_color(DINOSHARK, body),
-            Anchor::BOTTOM_CENTER,
             Transform::from_translation(day.simulation.dinoshark().position.extend(1.0)),
+            Visibility::default(),
         ))
         .with_children(|dinoshark| {
-            for color in Rainbow::ALL {
-                dinoshark.spawn((
-                    Plate(color),
-                    Sprite::from_color(PLATE_OFF, PLATE_SIZE),
+            dinoshark
+                .spawn((
+                    DinosharkBody,
+                    sprite(art.dinoshark.clone(), DINOSHARK_SIZE),
                     Anchor::BOTTOM_CENTER,
-                    Transform::from_translation(plate_position(color, body).extend(0.1)),
-                ));
-            }
+                    Transform::default(),
+                ))
+                .with_children(|body| {
+                    for color in Rainbow::ALL {
+                        let (position, tilt) = plate_placement(color);
+                        body.spawn((
+                            Plate(color),
+                            Sprite {
+                                color: PLATE_OFF,
+                                ..sprite(art.plate.clone(), PLATE_SIZE)
+                            },
+                            Anchor::BOTTOM_CENTER,
+                            Transform::from_translation(position.extend(-0.1))
+                                .with_rotation(Quat::from_rotation_z(tilt)),
+                        ));
+                    }
+                });
         });
 }
 
-/// Dove sta una placca, rispetto ai piedi del dinoshark: in fila sulla schiena, dalla coda (a
-/// sinistra, il rosso) alla testa.
+fn sprite(image: Handle<Image>, size: Vec2) -> Sprite {
+    Sprite {
+        image,
+        custom_size: Some(size),
+        ..default()
+    }
+}
+
+/// Dove sta una placca rispetto ai piedi del dinoshark, e quanto è inclinata: in fila sulla
+/// schiena, dalla coda (il rosso) alla testa, sempre dritta rispetto alla curva della schiena.
 #[must_use]
-pub fn plate_position(color: Rainbow, body: Vec2) -> Vec2 {
+pub fn plate_placement(color: Rainbow) -> (Vec2, f32) {
     #[allow(clippy::cast_precision_loss)]
-    let slot = color.index() as f32 - 2.5;
-    Vec2::new(slot * body.x / 7.0, body.y)
+    let x = FIRST_PLATE_X + PLATE_SPACING * color.index() as f32;
+    let along = (x - BACK_CENTER.x) / BACK_RADII.x;
+    let rise = (1.0 - along * along).sqrt();
+    // Altezza della schiena sopra i piedi, in unità del disegno.
+    let height = DINOSHARK_SIZE.y / TILES_PER_UNIT - (BACK_CENTER.y - BACK_RADII.y * rise);
+    let slope = -BACK_RADII.y * along / (BACK_RADII.x * rise);
+    let feet = DINOSHARK_SIZE.x / TILES_PER_UNIT / 2.0;
+    let position = Vec2::new(x - feet, height - PLATE_INSET) * TILES_PER_UNIT;
+    (position, slope.atan())
 }
 
 /// Un cibo mangiato sparisce.
@@ -155,23 +217,41 @@ pub fn plate_color(color: Rainbow, lit: bool) -> Color {
     if lit { rainbow(color) } else { PLATE_OFF }
 }
 
-/// Il centro e il colore di ogni casella che si vede.
+/// Il centro e il disegno di ogni casella che si vede.
 #[must_use]
-pub fn tiles(level: &Level) -> Vec<(Vec2, Color)> {
+pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
     let coordinates = (0..level.height()).flat_map(|y| (0..level.width()).map(move |x| (x, y)));
     coordinates
         .filter_map(|(x, y)| {
-            let color = match level.tile(x, y) {
-                Tile::Solid => GROUND,
-                Tile::Bed => BED,
+            let art = match level.tile(x, y) {
+                Tile::Solid if level.is_solid(x, y + 1) => TileArt::Dirt,
+                Tile::Solid => TileArt::Grass,
+                Tile::Bed => TileArt::Bed,
                 Tile::Empty => return None,
             };
             #[allow(clippy::cast_precision_loss)]
             let center = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-            Some((center, color))
+            Some((center, art))
         })
         .collect()
 }
+
+/// Il dinoshark guarda dove va; da fermo resta girato com'era.
+fn face_where_going(day: Res<Day>, mut bodies: Query<&mut Transform, With<DinosharkBody>>) {
+    let direction = facing(day.simulation.dinoshark().velocity.x);
+    for mut transform in &mut bodies {
+        transform.scale.x = direction.unwrap_or(transform.scale.x);
+    }
+}
+
+/// Verso dove guardare: 1 a destra, -1 a sinistra, niente se è quasi fermo.
+#[must_use]
+pub fn facing(speed: f32) -> Option<f32> {
+    (speed.abs() > FACING_SPEED).then_some(speed.signum())
+}
+
+/// Sotto questa velocità il dinoshark non si gira.
+const FACING_SPEED: f32 = 0.5;
 
 /// Il dinoshark viene disegnato tra il passo precedente e quello attuale, così si muove fluido
 /// anche se lo schermo si aggiorna più spesso della simulazione.

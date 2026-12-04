@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32">
+  <!-- Placca della cresta, bianca: il gioco la colora. La base poggia sul fondo. -->
+  <path d="M3 30 Q2 14 12 3 Q22 14 21 30 Z" fill="#ffffff" stroke="#8a93a6" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M12 9 Q8 18 9 26" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+</svg>

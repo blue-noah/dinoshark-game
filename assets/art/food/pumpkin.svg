@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Zucca -->
+  <g stroke="#b55a0a" stroke-width="5">
+    <ellipse cx="38" cy="76" rx="28" ry="38" fill="#ff8f1f"/>
+    <ellipse cx="90" cy="76" rx="28" ry="38" fill="#ff8f1f"/>
+    <ellipse cx="64" cy="76" rx="26" ry="40" fill="#ffa133"/>
+  </g>
+  <path d="M60 38 Q58 22 70 14 L76 20 Q68 26 68 38 Z" fill="#6b8e23" stroke="#3f5a12" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="54" cy="64" rx="6" ry="12" fill="#ffffff" opacity="0.4"/>
+</svg>

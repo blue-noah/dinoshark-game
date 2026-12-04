@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Pomodoro -->
+  <ellipse cx="64" cy="74" rx="50" ry="42" fill="#ef3b2d" stroke="#a3221a" stroke-width="5"/>
+  <path d="M64 40 L48 30 L56 44 L38 46 L56 50 L64 62 L72 50 L90 46 L72 44 L80 30 Z" fill="#5cb85c" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M64 40 V26" stroke="#2f7d32" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="38" cy="66" rx="7" ry="11" fill="#ffffff" opacity="0.5"/>
+</svg>

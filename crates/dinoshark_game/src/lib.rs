@@ -6,11 +6,13 @@
 
 use bevy::prelude::*;
 
+pub mod art;
 pub mod day;
 pub mod feedback;
 pub mod input;
 pub mod level_asset;
 pub mod palette;
+pub mod svg_asset;
 pub mod view;
 pub mod window;
 
@@ -20,6 +22,8 @@ pub struct GamePlugin;
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
+            svg_asset::SvgAssetPlugin,
+            art::ArtPlugin,
             level_asset::LevelAssetPlugin,
             day::DayPlugin,
             input::InputPlugin,

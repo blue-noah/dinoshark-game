@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Fragola -->
+  <path d="M64 116 Q22 92 20 56 Q20 36 42 36 Q54 36 64 44 Q74 36 86 36 Q108 36 108 56 Q106 92 64 116 Z" fill="#e8384f" stroke="#9c1f33" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#ffe27a">
+    <ellipse cx="44" cy="58" rx="3" ry="4"/><ellipse cx="64" cy="62" rx="3" ry="4"/><ellipse cx="84" cy="58" rx="3" ry="4"/>
+    <ellipse cx="52" cy="80" rx="3" ry="4"/><ellipse cx="76" cy="80" rx="3" ry="4"/><ellipse cx="64" cy="98" rx="3" ry="4"/>
+  </g>
+  <path d="M64 44 L44 28 L58 32 L64 16 L70 32 L84 28 Z" fill="#5cb85c" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="40" cy="50" rx="5" ry="8" fill="#ffffff" opacity="0.5"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Fetta di anguria -->
+  <path d="M10 44 H118 Q118 112 64 112 Q10 112 10 44 Z" fill="#3e9b3a" stroke="#226622" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 44 H108 Q106 100 64 100 Q22 100 20 44 Z" fill="#eaf7d8"/>
+  <path d="M26 44 H102 Q100 92 64 92 Q28 92 26 44 Z" fill="#f2445a"/>
+  <g fill="#2b1d1d">
+    <ellipse cx="46" cy="58" rx="3" ry="5"/><ellipse cx="64" cy="66" rx="3" ry="5"/><ellipse cx="82" cy="58" rx="3" ry="5"/>
+    <ellipse cx="54" cy="78" rx="3" ry="5"/><ellipse cx="74" cy="78" rx="3" ry="5"/>
+  </g>
+</svg>
