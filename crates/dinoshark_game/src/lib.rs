@@ -19,6 +19,7 @@ pub mod parallax;
 pub mod recap;
 pub mod sky;
 pub mod svg_asset;
+pub mod touch;
 pub mod view;
 pub mod window;
 
@@ -41,6 +42,7 @@ impl Plugin for GamePlugin {
             anim::AnimPlugin,
             bridge::BridgePlugin,
             feedback::FeedbackPlugin,
+            touch::TouchPadPlugin,
             window::WindowModePlugin,
         ));
     }

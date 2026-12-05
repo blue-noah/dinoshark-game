@@ -15,3 +15,5 @@
 | [0011](0011-animazioni.md) | Animazioni a fotogrammi |
 | [0012](0012-ponti-arcobaleno.md) | Ponti arcobaleno attraversabili da sotto |
 | [0013](0013-parallasse-verticale.md) | Parallasse anche in verticale |
+| [0014](0014-app-web.md) | App web con trunk, PWA su GitHub Pages |
+| [0015](0015-comandi-touch.md) | Comandi touch a zone |

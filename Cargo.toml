@@ -10,7 +10,8 @@ publish = false
 rust-version = "1.97.1"
 
 [workspace.dependencies]
-bevy = "0.20.1"
+# Solo il 2D: niente 3D, UI e audio, che il gioco non usa e che peserebbero sul web (ADR 0014).
+bevy = { version = "0.20.1", default-features = false, features = ["2d"] }
 # Stessa versione di glam usata da Bevy: core e shell condividono Vec2 (ADR 0002).
 glam = "0.33.2"
 toml = "1.2"
@@ -35,3 +36,10 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# La build web: piccola da scaricare, ancora veloce su iPhone (ADR 0014).
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1

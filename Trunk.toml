@@ -1,0 +1,13 @@
+# La build web: `trunk build --release` scrive l'app in `dist/` (ADR 0014).
+
+[build]
+target = "web/index.html"
+dist = "dist"
+# Percorsi relativi: l'app funziona sia in locale sia sotto /dinoshark-game/ su GitHub Pages.
+public_url = "./"
+
+# Le icone PNG si generano dall'icona SVG prima di ogni build.
+[[hooks]]
+stage = "pre_build"
+command = "cargo"
+command_arguments = ["run", "--quiet", "-p", "dinoshark_game", "--example", "icons", "--", "web/icon.svg", "target/web-icons"]

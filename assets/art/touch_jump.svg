@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il pulsante per saltare, sullo schermo dei telefoni. -->
+  <circle cx="64" cy="64" r="58" fill="#ffffff" fill-opacity="0.35" stroke="#ffffff" stroke-width="6"/>
+  <path d="M36 78 L64 44 L92 78" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 98 H84" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.7"/>
+</svg>

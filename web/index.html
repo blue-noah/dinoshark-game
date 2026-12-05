@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8">
+    <title>Dinoshark</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+    <meta name="description" content="Un platform per bambini: il dinoshark mangia i colori dell'arcobaleno e va a dormire.">
+    <meta name="theme-color" content="#7fb6e6">
+    <!-- Su iPhone e iPad l'app aggiunta alla Home si apre a schermo intero (ADR 0001). -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dinoshark">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+
+    <link data-trunk rel="rust" href="../crates/dinoshark/Cargo.toml" data-bin="dinoshark" data-cargo-profile="web" data-wasm-opt="s" data-type="main">
+    <link data-trunk rel="copy-dir" href="../assets">
+    <link data-trunk rel="copy-dir" href="../target/web-icons" data-target-path="icons">
+    <link data-trunk rel="copy-file" href="manifest.webmanifest">
+    <link data-trunk rel="copy-file" href="sw.js">
+
+    <style>
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: linear-gradient(#7fb6e6, #f3d3e4 65%, #ffd9a8);
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+      }
+      /* Finché il gioco si carica: il dinoshark che saltella. */
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #loading img {
+        width: 30vmin;
+        border-radius: 22%;
+        animation: hop 0.9s ease-in-out infinite;
+      }
+      @keyframes hop {
+        50% { transform: translateY(-6vmin); }
+      }
+      /* In verticale il gioco chiede di girare il telefono, senza parole. */
+      #rotate {
+        display: none;
+        position: fixed;
+        inset: 0;
+        align-items: center;
+        justify-content: center;
+        font-size: 30vmin;
+        background: linear-gradient(#7fb6e6, #f3d3e4 65%, #ffd9a8);
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate { display: flex; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loading"><img src="icons/icon-512.png" alt=""></div>
+    <div id="rotate" aria-hidden="true">📱↻</div>
+    <canvas id="dinoshark"></canvas>
+    <script>
+      // Il gioco ha preso la tela: via il dinoshark che saltella.
+      addEventListener("TrunkApplicationStarted", () => document.getElementById("loading").remove());
+      if ("serviceWorker" in navigator) {
+        addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+      }
+    </script>
+  </body>
+</html>
