@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il pulsante per camminare, sullo schermo dei telefoni: punta a destra, girato punta a sinistra. -->
+  <circle cx="64" cy="64" r="58" fill="#ffffff" fill-opacity="0.35" stroke="#ffffff" stroke-width="6"/>
+  <path d="M50 36 L88 64 L50 92 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+</svg>
