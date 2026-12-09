@@ -38,7 +38,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.dirt,
         art.bridge,
         art.bridge_end,
-        art.touch_arrow,
+        art.touch_stick,
+        art.touch_knob,
         art.touch_jump,
         art.bed,
         art.sun,
@@ -76,7 +77,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        16 + Food::ALL.len() + BEACH.len() + Frame::ALL.len()
+        17 + Food::ALL.len() + BEACH.len() + Frame::ALL.len()
     );
 }
 

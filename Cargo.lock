@@ -2499,6 +2499,7 @@ dependencies = [
  "bevy",
  "dinoshark_core",
  "resvg",
+ "web-sys",
 ]
 
 [[package]]

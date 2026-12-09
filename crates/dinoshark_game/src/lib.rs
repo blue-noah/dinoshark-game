@@ -42,7 +42,7 @@ impl Plugin for GamePlugin {
             anim::AnimPlugin,
             bridge::BridgePlugin,
             feedback::FeedbackPlugin,
-            touch::TouchPadPlugin,
+            touch::TouchControlsPlugin,
             window::WindowModePlugin,
         ));
     }
