@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata
+Sostituita da [0016](0016-levetta-touch.md)
 
 ## Contesto
 

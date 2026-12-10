@@ -1,5 +1,4 @@
 use bevy::input::gamepad::GamepadInput;
-use bevy::input::touch::{TouchInput, TouchPhase};
 
 use super::*;
 
@@ -186,85 +185,18 @@ fn given_no_keyboard_when_a_frame_starts_then_the_gamepad_alone_decides() {
 }
 
 #[test]
-fn given_a_point_on_the_screen_when_finding_its_zone_then_the_left_half_walks_and_the_right_half_jumps()
- {
-    assert_eq!(Pad::at(0.0), Pad::Left);
-    assert_eq!(Pad::at(0.249), Pad::Left);
-    assert_eq!(Pad::at(0.25), Pad::Right);
-    assert_eq!(Pad::at(0.499), Pad::Right);
-    assert_eq!(Pad::at(0.5), Pad::Jump);
-    assert_eq!(Pad::at(1.0), Pad::Jump);
-}
-
-#[test]
-fn given_fingers_on_the_screen_when_reading_them_then_the_dinoshark_walks_and_jumps_where_they_press()
- {
-    assert_eq!(intent_from_touches([], 800.0), Intent::default());
-    assert_eq!(
-        intent_from_touches([100.0], 800.0),
-        intent(Horizontal::Left, false)
-    );
-    assert_eq!(
-        intent_from_touches([300.0, 700.0], 800.0),
-        intent(Horizontal::Right, true)
-    );
-    assert_eq!(
-        intent_from_touches([100.0, 300.0], 800.0),
-        intent(Horizontal::Still, false)
-    );
-    assert_eq!(
-        pressed_pads([100.0, 700.0], 800.0),
-        vec![Pad::Left, Pad::Jump]
-    );
-}
-
-/// Un'app con la finestra e i tocchi di Bevy, per premere lo schermo.
-pub(crate) fn touch_app(plugin: impl Plugin) -> (App, Entity) {
-    let mut app = App::new();
-    app.add_plugins((MinimalPlugins, bevy::input::InputPlugin, plugin))
-        .init_resource::<PlayerIntent>();
-    let window = app
-        .world_mut()
-        .spawn((
-            Window {
-                resolution: (800, 400).into(),
-                ..default()
-            },
-            bevy::window::PrimaryWindow,
-        ))
-        .id();
-    (app, window)
-}
-
-/// Un dito che tocca lo schermo, o si alza, nel punto `x` a metà altezza.
-pub(crate) fn touch(app: &mut App, window: Entity, id: u64, x: f32, phase: TouchPhase) {
-    app.world_mut().write_message(TouchInput {
-        phase,
-        position: Vec2::new(x, 200.0),
-        window,
-        force: None,
-        id,
-    });
-}
-
-#[test]
-fn given_fingers_and_a_keyboard_when_a_frame_starts_then_the_player_intent_combines_them() {
-    let (mut app, window) = touch_app(InputPlugin);
-    app.insert_resource(keys(&[KeyCode::ArrowLeft]));
-    touch(&mut app, window, 1, 700.0, TouchPhase::Started);
+fn given_touch_controls_and_a_keyboard_when_a_frame_starts_then_the_player_intent_combines_them() {
+    let mut app = app();
+    app.insert_resource(keys(&[KeyCode::ArrowLeft]))
+        .insert_resource(TouchControls {
+            jump: true,
+            ..default()
+        });
 
     app.update();
 
     assert_eq!(
         app.world().resource::<PlayerIntent>().0,
         intent(Horizontal::Left, true)
-    );
-
-    touch(&mut app, window, 1, 700.0, TouchPhase::Ended);
-    app.update();
-
-    assert_eq!(
-        app.world().resource::<PlayerIntent>().0,
-        intent(Horizontal::Left, false)
     );
 }
