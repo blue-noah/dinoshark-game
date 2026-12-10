@@ -194,12 +194,20 @@ impl Level {
     /// lei di lato, sopra o sotto. Vuota se `tile` non è solida o è fuori dal livello.
     #[must_use]
     pub fn platform_of(&self, tile: IVec2) -> Vec<IVec2> {
-        // Fuori dai lati il mondo è un muro, che non fa parte di nessuna piattaforma.
-        let solid = |at: IVec2| (0..self.width).contains(&at.x) && self.is_solid(at.x, at.y);
+        // Si visitano solo le caselle della griglia, una volta ciascuna: fuori dai lati il mondo è
+        // un muro, che non fa parte di nessuna piattaforma.
+        let mut seen = vec![false; self.tiles.len()];
         let mut platform = Vec::new();
         let mut frontier = vec![tile];
         while let Some(at) = frontier.pop() {
-            if !solid(at) || platform.contains(&at) {
+            let Some(index) = self.index(at) else {
+                continue;
+            };
+            // Ogni casella si guarda una volta sola, solida o no.
+            if std::mem::replace(&mut seen[index], true) {
+                continue;
+            }
+            if self.tiles[index] != Tile::Solid {
                 continue;
             }
             platform.push(at);
@@ -210,6 +218,12 @@ impl Level {
             );
         }
         platform
+    }
+
+    /// La posizione nella griglia della casella `at`, se sta nel livello.
+    fn index(&self, at: IVec2) -> Option<usize> {
+        let inside = (0..self.width).contains(&at.x) && (0..self.height).contains(&at.y);
+        inside.then(|| usize::try_from(at.y * self.width + at.x).unwrap_or_default())
     }
 
     /// La casella in `(x, y)`. Fuori dai lati c'è un muro; sopra e sotto il livello, il vuoto.

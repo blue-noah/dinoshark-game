@@ -164,16 +164,17 @@ impl Simulation {
     fn shove(&mut self, index: usize) {
         let critter = &mut self.critters[index];
         let gap = critter.position.x - self.dinoshark.position.x;
-        let side = gap.signum();
-        let overlap = f32::midpoint(CRITTER_SIZE.x, self.tuning.body_size.x) - gap.abs();
+        // Quanto si sovrappongono, verso il lato dell'animaletto.
+        let push =
+            (f32::midpoint(CRITTER_SIZE.x, self.tuning.body_size.x) - gap.abs()).copysign(gap);
         let speed = &mut self.dinoshark.velocity.x;
-        if critter.shove(side * overlap, &self.level) {
+        if critter.shove(push, &self.level) {
             *speed = speed.clamp(-self.tuning.shove_speed, self.tuning.shove_speed);
         } else {
-            self.dinoshark.position.x -= side * overlap;
+            self.dinoshark.position.x -= push;
             // Contro l'animaletto il dinoshark perde la velocità verso di lui, ma può sempre
             // andarsene.
-            *speed = if side.is_sign_positive() {
+            *speed = if gap.is_sign_positive() {
                 speed.min(0.0)
             } else {
                 speed.max(0.0)
