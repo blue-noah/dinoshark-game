@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il granchio tornato normale: corallo, sorridente, guarda a destra. I piedi toccano il fondo. -->
+  <g stroke="#7a2e1f" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M38 104 L26 124"/><path d="M48 108 L42 126"/><path d="M80 108 L86 126"/><path d="M90 104 L102 124"/>
+    <path d="M40 84 L26 70"/><path d="M88 84 L102 70"/>
+    <path d="M52 66 L50 44"/><path d="M78 66 L80 44"/>
+  </g>
+  <g stroke="#7a2e1f" stroke-width="5" stroke-linejoin="round">
+    <path d="M14 70 C4 52 18 40 30 48 L24 58 L32 62 C30 72 22 76 14 70 Z" fill="#ff7a59"/>
+    <path d="M114 70 C124 52 110 40 98 48 L104 58 L96 62 C98 72 106 76 114 70 Z" fill="#ff7a59"/>
+    <ellipse cx="64" cy="90" rx="42" ry="26" fill="#ff7a59"/>
+    <circle cx="50" cy="40" r="11" fill="#ffffff"/>
+    <circle cx="80" cy="40" r="11" fill="#ffffff"/>
+  </g>
+  <ellipse cx="58" cy="80" rx="20" ry="8" fill="#ffffff" opacity="0.35"/>
+  <circle cx="54" cy="40" r="5" fill="#2b2b3a"/>
+  <circle cx="84" cy="40" r="5" fill="#2b2b3a"/>
+  <circle cx="56" cy="38" r="1.8" fill="#ffffff"/>
+  <circle cx="86" cy="38" r="1.8" fill="#ffffff"/>
+  <circle cx="44" cy="96" r="6" fill="#ff4f7a" opacity="0.5"/>
+  <circle cx="88" cy="96" r="6" fill="#ff4f7a" opacity="0.5"/>
+  <path d="M56 96 Q66 106 76 96" fill="none" stroke="#7a2e1f" stroke-width="4" stroke-linecap="round"/>
+</svg>

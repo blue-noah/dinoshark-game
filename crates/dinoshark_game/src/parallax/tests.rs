@@ -184,6 +184,22 @@ fn given_a_drawing_height_when_making_a_layer_then_its_size_is_in_tiles_and_as_w
     assert!((made.z + 3.0).abs() < f32::EPSILON);
     assert!((made.haze - 0.2).abs() < f32::EPSILON);
     assert!((made.drift - 0.1).abs() < f32::EPSILON);
+    assert_eq!(made.blur, 0);
+}
+
+#[test]
+fn given_the_beach_when_blurring_its_layers_then_the_far_ones_are_softer_than_the_near_ones() {
+    let blur = |path: &str| {
+        BEACH
+            .iter()
+            .find(|layer| layer.path.ends_with(path))
+            .unwrap()
+            .blur
+    };
+
+    assert!(blur("islands.svg") > blur("sea.svg"));
+    assert!(blur("sea.svg") > blur("dunes.svg"));
+    assert!(BEACH.iter().all(|layer| layer.blur > 0));
 }
 
 #[test]

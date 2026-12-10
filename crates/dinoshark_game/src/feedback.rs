@@ -1,9 +1,10 @@
 //! Il feedback esagerato: il dinoshark si allunga quando salta, si schiaccia quando atterra,
 //! gonfia le guance quando mangia, una bolla lo avvolge quando viene salvato dalla buca e
-//! le scintille esplodono quando mangia o quando si accende una placca.
+//! le scintille esplodono quando mangia o quando si accende una placca. Rimbalzando su un
+//! animaletto si allunga; spinto via da un animaletto demoniaco si schiaccia e lampeggia.
 
 use bevy::prelude::*;
-use dinoshark_core::{Event, TICK_SECONDS};
+use dinoshark_core::{Event, Rainbow, TICK_SECONDS};
 
 use crate::art::Art;
 use crate::day::{Day, DayEvent, PlateLit};
@@ -85,7 +86,8 @@ impl Plugin for FeedbackPlugin {
                 blow_dust,
             )
                 .chain(),
-        );
+        )
+        .add_systems(Update, flicker.run_if(resource_exists::<Day>));
     }
 }
 
@@ -98,7 +100,7 @@ fn start_feedback(
     for DayEvent(event) in events.read() {
         for (dinoshark, transform) in &dinosharks {
             match event {
-                Event::Jumped => {
+                Event::Jumped | Event::Bounced => {
                     commands.entity(dinoshark).insert(Wobble::new(STRETCH));
                 }
                 Event::Landed => {
@@ -124,9 +126,34 @@ fn start_feedback(
                     let mouth = transform.translation.truncate() + Vec2::new(0.0, 0.4);
                     spawn_sparkles(&mut commands, mouth, rainbow(food.color()), MEAL_SPARKLES);
                 }
-                Event::ReachedBed => {}
+                Event::Pushed => {
+                    commands.entity(dinoshark).insert(Wobble::new(SQUASH));
+                }
+                Event::ReachedBed | Event::Bumped(_) | Event::Purified(_) => {}
             }
         }
+    }
+}
+
+/// Quante volte al secondo lampeggia il dinoshark appena spinto via.
+const FLICKER_TICKS: u64 = 4;
+
+/// Il dinoshark appena spinto via lampeggia finché non può essere spinto di nuovo.
+#[must_use]
+pub fn flicker_visible(shielded: bool, tick: u64) -> bool {
+    !shielded || (tick / FLICKER_TICKS).is_multiple_of(2)
+}
+
+fn flicker(day: Res<Day>, mut dinosharks: Query<&mut Visibility, With<DinosharkSprite>>) {
+    let simulation = &day.simulation;
+    let shielded = simulation.dinoshark().shielded(simulation.tuning());
+    let visible = flicker_visible(shielded, simulation.tick());
+    for mut visibility in &mut dinosharks {
+        visibility.set_if_neq(if visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
     }
 }
 
@@ -138,17 +165,29 @@ fn celebrate_plates(mut commands: Commands, mut plates: MessageReader<PlateLit>,
     }
 }
 
+/// Scintille di tutti i colori dell'arcobaleno, a turno.
+pub(crate) fn spawn_rainbow_sparkles(commands: &mut Commands, at: Vec2, count: usize) {
+    for (index, direction) in sparkle_directions(count).into_iter().enumerate() {
+        let color = rainbow(Rainbow::ALL[index % Rainbow::ALL.len()]);
+        spawn_sparkle(commands, at, color, direction);
+    }
+}
+
 fn spawn_sparkles(commands: &mut Commands, at: Vec2, color: Color, count: usize) {
     for direction in sparkle_directions(count) {
-        commands.spawn((
-            Sparkle {
-                velocity: direction * SPARKLE_SPEED,
-                ticks_left: SPARKLE_TICKS,
-            },
-            Sprite::from_color(color, SPARKLE_SIZE),
-            Transform::from_translation(at.extend(2.0)),
-        ));
+        spawn_sparkle(commands, at, color, direction);
     }
+}
+
+fn spawn_sparkle(commands: &mut Commands, at: Vec2, color: Color, direction: Vec2) {
+    commands.spawn((
+        Sparkle {
+            velocity: direction * SPARKLE_SPEED,
+            ticks_left: SPARKLE_TICKS,
+        },
+        Sprite::from_color(color, SPARKLE_SIZE),
+        Transform::from_translation(at.extend(2.0)),
+    ));
 }
 
 /// Sbuffi di sabbia ai due lati dei piedi, più veloci quelli vicini.

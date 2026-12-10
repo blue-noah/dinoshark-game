@@ -95,21 +95,45 @@ struct TimedEvent {
     /// Solo per `ate`: il cibo mangiato.
     #[serde(skip_serializing_if = "Option::is_none")]
     food: Option<&'static str>,
+    /// Solo per `purified`: la specie dell'animaletto tornato normale.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    critter: Option<&'static str>,
+    /// Solo per `bumped`: la casella colpita con la testa, `[x, y]` con y verso l'alto.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tile: Option<[i32; 2]>,
 }
 
 impl TimedEvent {
-    fn new(tick: u64, event: Event) -> Self {
-        let (name, food) = match event {
-            Event::Jumped => ("jumped", None),
-            Event::Landed => ("landed", None),
-            Event::FellInPit => ("fell_in_pit", None),
-            Event::ReachedBed => ("reached_bed", None),
-            Event::Ate(food) => ("ate", Some(food.name())),
+    fn new(simulation: &Simulation, event: Event) -> Self {
+        let named = |event| Self {
+            tick: simulation.tick(),
+            event,
+            food: None,
+            critter: None,
+            tile: None,
         };
-        Self {
-            tick,
-            event: name,
-            food,
+        match event {
+            Event::Jumped => named("jumped"),
+            Event::Landed => named("landed"),
+            Event::FellInPit => named("fell_in_pit"),
+            Event::ReachedBed => named("reached_bed"),
+            Event::Bounced => named("bounced"),
+            Event::Pushed => named("pushed"),
+            Event::Ate(food) => Self {
+                food: Some(food.name()),
+                ..named("ate")
+            },
+            Event::Bumped(tile) => Self {
+                tile: Some(tile.to_array()),
+                ..named("bumped")
+            },
+            Event::Purified(index) => Self {
+                critter: simulation
+                    .critters()
+                    .get(index)
+                    .map(|critter| critter.species.name()),
+                ..named("purified")
+            },
         }
     }
 }
@@ -169,7 +193,7 @@ impl Session {
         let mut events = Vec::new();
         for _ in 0..ticks {
             for event in self.simulation.step(intent) {
-                events.push(TimedEvent::new(self.simulation.tick(), event));
+                events.push(TimedEvent::new(&self.simulation, event));
             }
             if self.simulation.day_over() {
                 break;

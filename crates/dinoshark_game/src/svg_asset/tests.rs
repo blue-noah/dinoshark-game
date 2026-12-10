@@ -71,3 +71,61 @@ fn given_an_svg_file_when_the_asset_server_loads_it_then_it_becomes_an_image() {
     let state = app.world().resource::<AssetServer>().load_state(&handle);
     assert!(matches!(state, LoadState::Loaded));
 }
+
+#[test]
+fn given_a_blurred_drawing_when_rasterizing_then_it_has_half_the_pixels_and_soft_edges() {
+    let wide: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 8">
+      <rect x="8" y="0" width="16" height="8" fill="#ff0000"/>
+    </svg>"##;
+
+    let image = rasterize_blurred(wide, 2).unwrap();
+
+    assert_eq!((image.width(), image.height()), (32, 8));
+    assert_eq!(pixel(&image, 16, 4), [255, 0, 0, 255]);
+    let edge = pixel(&image, 8, 4);
+    assert!(edge[3] > 0 && edge[3] < 255, "{edge:?}");
+    assert_eq!(edge[0], 255, "i bordi trasparenti non scuriscono il colore");
+    assert_eq!(pixel(&image, 0, 4)[3], 0);
+}
+
+#[test]
+fn given_a_line_of_pixels_when_blurring_then_it_wraps_sideways_and_stretches_at_top_and_bottom() {
+    // Tre per tre, opaco solo il pixel in alto a sinistra.
+    let mut data = vec![0u8; 3 * 3 * 4];
+    data[..4].copy_from_slice(&[90, 90, 90, 90]);
+
+    box_blur(&mut data, 3, 3, 1);
+
+    let alpha = |x: usize, y: usize| data[(y * 3 + x) * 4 + 3];
+    // In orizzontale la finestra copre tutta la riga, che si ripete: la riga è uniforme.
+    assert_eq!(alpha(0, 0), alpha(2, 0));
+    // In verticale il bordo si allunga: in alto resta più colore che in basso.
+    assert!(alpha(0, 0) > alpha(0, 2));
+    assert!(alpha(0, 2) > 0);
+}
+
+#[test]
+fn given_settings_with_a_blur_when_the_asset_server_loads_a_drawing_then_it_comes_blurred() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), SvgAssetPlugin))
+        .init_asset::<Image>();
+    let handle: Handle<Image> = app
+        .world()
+        .resource::<AssetServer>()
+        .load_builder()
+        .with_settings(|settings: &mut SvgSettings| settings.blur = 1)
+        .load("art/plate.svg");
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !app.world().resource::<AssetServer>().is_loaded(&handle) && Instant::now() < deadline {
+        app.update();
+        std::thread::yield_now();
+    }
+
+    let image = app
+        .world()
+        .resource::<Assets<Image>>()
+        .get(&handle)
+        .unwrap();
+    assert_eq!((image.width(), image.height()), (24, 32));
+}

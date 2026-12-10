@@ -1,10 +1,11 @@
 //! I disegni del gioco: i file SVG in `assets/art`, caricati una volta all'avvio.
 
 use bevy::prelude::*;
-use dinoshark_core::Food;
+use dinoshark_core::{Food, Species};
 
 use crate::anim::{Frame, frame_path};
 use crate::parallax::BEACH;
+use crate::svg_asset::SvgSettings;
 
 /// Il disegno di ogni cosa che si vede.
 #[derive(Resource, Default, Debug, Clone)]
@@ -14,6 +15,9 @@ pub struct Art {
     pub blink: Handle<Image>,
     pub gnam: Handle<Image>,
     pub z: Handle<Image>,
+    pub blanket: Handle<Image>,
+    pub nightcap: Handle<Image>,
+    pub shadow: Handle<Image>,
     pub bubble: Handle<Image>,
     pub plate: Handle<Image>,
     pub grass: Handle<Image>,
@@ -32,6 +36,9 @@ pub struct Art {
     pub layers: Vec<Handle<Image>>,
     /// Nello stesso ordine di [`Food::ALL`].
     pub foods: Vec<Handle<Image>>,
+    /// Gli animaletti normali e quelli demoniaci, nello stesso ordine di [`Species::ALL`].
+    pub critters: Vec<Handle<Image>>,
+    pub demons: Vec<Handle<Image>>,
 }
 
 impl Art {
@@ -41,6 +48,23 @@ impl Art {
         let index = Food::ALL.iter().position(|candidate| *candidate == food);
         index
             .and_then(|index| self.foods.get(index))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Il disegno di un animaletto, demoniaco o normale; quello vuoto se non è ancora caricato.
+    #[must_use]
+    pub fn critter(&self, species: Species, demonic: bool) -> Handle<Image> {
+        let drawings = if demonic {
+            &self.demons
+        } else {
+            &self.critters
+        };
+        let index = Species::ALL
+            .iter()
+            .position(|candidate| *candidate == species);
+        index
+            .and_then(|index| drawings.get(index))
             .cloned()
             .unwrap_or_default()
     }
@@ -56,6 +80,13 @@ impl Art {
 #[must_use]
 pub fn food_path(food: Food) -> String {
     format!("art/food/{}.svg", food.name())
+}
+
+/// Il percorso del disegno di un animaletto, dentro `assets`.
+#[must_use]
+pub fn critter_path(species: Species, demonic: bool) -> String {
+    let suffix = if demonic { "_demon" } else { "" };
+    format!("art/critters/{}{suffix}.svg", species.name())
 }
 
 /// Carica i disegni all'avvio.
@@ -76,6 +107,9 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         blink: assets.load("art/dinoshark/blink.svg"),
         gnam: assets.load("art/dinoshark/gnam.svg"),
         z: assets.load("art/z.svg"),
+        blanket: assets.load("art/blanket.svg"),
+        nightcap: assets.load("art/nightcap.svg"),
+        shadow: assets.load("art/shadow.svg"),
         bubble: assets.load("art/bubble.svg"),
         plate: assets.load("art/plate.svg"),
         grass: assets.load("art/grass.svg"),
@@ -90,10 +124,27 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         moon: assets.load("art/moon.svg"),
         star: assets.load("art/star.svg"),
         glitter: assets.load("art/glitter.svg"),
-        layers: BEACH.iter().map(|layer| assets.load(layer.path)).collect(),
+        layers: BEACH
+            .iter()
+            .map(|layer| {
+                let blur = layer.blur;
+                assets
+                    .load_builder()
+                    .with_settings(move |settings: &mut SvgSettings| settings.blur = blur)
+                    .load(layer.path)
+            })
+            .collect(),
         foods: Food::ALL
             .into_iter()
             .map(|food| assets.load(food_path(food)))
+            .collect(),
+        critters: Species::ALL
+            .into_iter()
+            .map(|species| assets.load(critter_path(species, false)))
+            .collect(),
+        demons: Species::ALL
+            .into_iter()
+            .map(|species| assets.load(critter_path(species, true)))
             .collect(),
     };
 }

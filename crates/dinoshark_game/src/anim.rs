@@ -7,7 +7,9 @@ use bevy::sprite::Anchor;
 use dinoshark_core::Event;
 
 use crate::art::Art;
+use crate::bedtime::{CAP_DROP, Nightcap};
 use crate::day::{Day, DayEvent};
+use crate::shake::{Shake, shake_offset};
 use crate::view::{DINOSHARK_SIZE, DinosharkBody, DinosharkSprite, FoodSprite, Lit};
 
 /// Un fotogramma del dinoshark.
@@ -233,6 +235,9 @@ fn dress_dinoshark(
             .with_children(|body| {
                 body.spawn((Eyelid, face_part(art.blink.clone())));
                 body.spawn((Mouth, face_part(art.gnam.clone())));
+                // La cuffia sta sopra la palpebra.
+                body.spawn((Nightcap, face_part(art.nightcap.clone())))
+                    .insert(Transform::from_xyz(0.0, CAP_DROP, 0.06));
             });
     }
 }
@@ -275,9 +280,15 @@ fn animate_dinoshark(
     let dinoshark = day.simulation.dinoshark();
     for (mut sprite, mut transform, mut stride, mut chewing) in &mut bodies {
         *stride = stride.walk_to(dinoshark.position.x);
+        // A letto il dinoshark sta fermo e respira piano.
+        let asleep = day.simulation.day_over();
         let frame = pose(
-            dinoshark.velocity,
-            dinoshark.grounded,
+            if asleep {
+                Vec2::ZERO
+            } else {
+                dinoshark.velocity
+            },
+            asleep || dinoshark.grounded,
             stride.cycles,
             time.elapsed_secs(),
         );
@@ -313,14 +324,19 @@ fn shown(visible: bool) -> Visibility {
     }
 }
 
-fn bob_foods(day: Res<Day>, time: Res<Time>, mut foods: Query<(&FoodSprite, &mut Transform)>) {
+pub(crate) fn bob_foods(
+    day: Res<Day>,
+    time: Res<Time>,
+    mut foods: Query<(&FoodSprite, Option<&Shake>, &mut Transform)>,
+) {
     let tiles = day.simulation.level().foods();
-    for (food, mut transform) in &mut foods {
+    for (food, shake, mut transform) in &mut foods {
+        let shaken = shake.map_or(0.0, |shake| shake_offset(shake.ticks));
         // Lo scenario di una giornata nuova arriva un fotogramma dopo il livello: un cibo che
         // il livello non ha più resta fermo.
         if let Some((tile, _)) = tiles.get(food.0) {
             transform.translation.y =
-                tile.as_vec2().y + 0.5 + food_bob(time.elapsed_secs(), food.0);
+                tile.as_vec2().y + 0.5 + food_bob(time.elapsed_secs(), food.0) + shaken;
         }
     }
 }

@@ -346,3 +346,65 @@ fn given_an_event_that_is_not_a_meal_when_reporting_it_then_it_has_no_food() {
     assert!(response["events"][0].get("food").is_none());
     assert_eq!(response["meal"], json!([]));
 }
+
+#[test]
+fn given_a_demonic_critter_below_when_the_dinoshark_lands_on_it_then_the_events_name_it_and_the_view_loses_it()
+ {
+    let mut session = Session::default();
+    send(
+        &mut session,
+        &json!({"cmd": "reset", "level": "S\n.\n.\nG\n#"}),
+    );
+
+    let response = send(&mut session, &json!({"cmd": "step", "ticks": 40}));
+
+    let purified: Vec<&Value> = response["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event"] == "purified")
+        .collect();
+    assert_eq!(purified.len(), 1);
+    assert_eq!(purified[0]["critter"], "crab");
+    assert!(names(&response).contains(&"bounced".to_owned()));
+    assert!(!response["view"].as_str().unwrap().contains('G'));
+}
+
+#[test]
+fn given_a_platform_above_when_the_dinoshark_bumps_it_then_the_event_names_the_tile() {
+    let mut session = Session::default();
+    send(
+        &mut session,
+        &json!({"cmd": "reset", "level": "...\n.#.\n...\n.S.\n###"}),
+    );
+
+    let response = send(
+        &mut session,
+        &json!({"cmd": "step", "jump": true, "ticks": 30}),
+    );
+
+    let bumped: Vec<&Value> = response["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event"] == "bumped")
+        .collect();
+    assert_eq!(bumped.len(), 1);
+    assert_eq!(bumped[0]["tile"], json!([1, 3]));
+}
+
+#[test]
+fn given_a_demonic_critter_ahead_when_the_dinoshark_walks_into_it_then_the_push_is_reported() {
+    let mut session = Session::default();
+    send(
+        &mut session,
+        &json!({"cmd": "reset", "level": "S..L...\n#######"}),
+    );
+
+    let response = send(
+        &mut session,
+        &json!({"cmd": "step", "horizontal": "right", "ticks": 40}),
+    );
+
+    assert!(names(&response).contains(&"pushed".to_owned()));
+}

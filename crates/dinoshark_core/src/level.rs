@@ -4,6 +4,7 @@ use std::fmt;
 
 use glam::{IVec2, Vec2};
 
+use crate::critter::Species;
 use crate::food::Food;
 
 /// Una casella del livello.
@@ -28,6 +29,8 @@ pub struct Level {
     tiles: Vec<Tile>,
     start: Vec2,
     foods: Vec<(IVec2, Food)>,
+    critters: Vec<(IVec2, Species)>,
+    bed: Option<Vec2>,
 }
 
 /// Perché un testo non descrive un livello valido.
@@ -68,8 +71,8 @@ impl Level {
     /// Legge un livello disegnato a caratteri, dall'alto in basso.
     ///
     /// `#` solido, `=` ponte arcobaleno, `.` o spazio vuoto, `S` partenza, `B` letto, una lettera
-    /// minuscola un cibo
-    /// (vedi [`Food::symbol`]). Le righe vuote in testa e in coda
+    /// minuscola un cibo (vedi [`Food::symbol`]), `G` o `L` un animaletto demoniaco (vedi
+    /// [`Species::symbol`]). Le righe vuote in testa e in coda
     /// sono ignorate; le righe più corte sono completate con caselle vuote.
     ///
     /// # Errors
@@ -94,6 +97,7 @@ impl Level {
         let mut tiles = vec![Tile::Empty; width * height];
         let mut start = None;
         let mut foods = Vec::new();
+        let mut critters = Vec::new();
 
         for (row_index, row) in rows.iter().enumerate() {
             let y = height - 1 - row_index;
@@ -113,6 +117,10 @@ impl Level {
                         foods.push((IVec2::new(to_i32(x), to_i32(y)), food));
                         Tile::Empty
                     }
+                    _ if let Some(species) = Species::from_symbol(symbol) => {
+                        critters.push((IVec2::new(to_i32(x), to_i32(y)), species));
+                        Tile::Empty
+                    }
                     _ => {
                         return Err(LevelError::UnknownSymbol {
                             row: row_index + 1,
@@ -126,13 +134,17 @@ impl Level {
         }
 
         let (start_x, start_y) = start.ok_or(LevelError::MissingStart)?;
-        Ok(Self {
+        let mut level = Self {
             width: to_i32(width),
             height: to_i32(height),
             tiles,
             start: Vec2::new(to_f32(start_x) + 0.5, to_f32(start_y)),
             foods,
-        })
+            critters,
+            bed: None,
+        };
+        level.bed = level.find_bed();
+        Ok(level)
     }
 
     #[must_use]
@@ -154,6 +166,10 @@ impl Level {
     /// Il centro della base del primo letto disegnato, leggendo dall'alto a sinistra.
     #[must_use]
     pub fn bed(&self) -> Option<Vec2> {
+        self.bed
+    }
+
+    fn find_bed(&self) -> Option<Vec2> {
         let mut tiles = (0..self.height)
             .rev()
             .flat_map(|y| (0..self.width).map(move |x| (x, y)));
@@ -166,6 +182,34 @@ impl Level {
     #[must_use]
     pub fn foods(&self) -> &[(IVec2, Food)] {
         &self.foods
+    }
+
+    /// Gli animaletti demoniaci e la casella in cui si trovano, nell'ordine in cui sono disegnati.
+    #[must_use]
+    pub fn critters(&self) -> &[(IVec2, Species)] {
+        &self.critters
+    }
+
+    /// La piattaforma di cui fa parte la casella solida `tile`: tutte le caselle solide collegate a
+    /// lei di lato, sopra o sotto. Vuota se `tile` non è solida o è fuori dal livello.
+    #[must_use]
+    pub fn platform_of(&self, tile: IVec2) -> Vec<IVec2> {
+        // Fuori dai lati il mondo è un muro, che non fa parte di nessuna piattaforma.
+        let solid = |at: IVec2| (0..self.width).contains(&at.x) && self.is_solid(at.x, at.y);
+        let mut platform = Vec::new();
+        let mut frontier = vec![tile];
+        while let Some(at) = frontier.pop() {
+            if !solid(at) || platform.contains(&at) {
+                continue;
+            }
+            platform.push(at);
+            frontier.extend(
+                [IVec2::X, IVec2::Y]
+                    .into_iter()
+                    .flat_map(|side| [at + side, at - side]),
+            );
+        }
+        platform
     }
 
     /// La casella in `(x, y)`. Fuori dai lati c'è un muro; sopra e sotto il livello, il vuoto.
@@ -360,5 +404,60 @@ mod tests {
             .to_string(),
             "simbolo sconosciuto 'x' alla riga 2, colonna 3"
         );
+    }
+
+    #[test]
+    fn given_critters_drawn_in_a_level_when_parsing_then_they_are_listed_in_reading_order_on_empty_tiles()
+     {
+        let level = Level::from_ascii("..L.\nSG..\n####").unwrap();
+
+        assert_eq!(
+            level.critters(),
+            &[
+                (IVec2::new(2, 2), Species::Snail),
+                (IVec2::new(1, 1), Species::Crab)
+            ]
+        );
+        assert_eq!(level.tile(2, 2), Tile::Empty);
+        assert_eq!(level.tile(1, 1), Tile::Empty);
+    }
+
+    const PLATFORMS: &str = "\
+.....#
+.###.#
+...#..
+S.....
+######
+";
+
+    #[test]
+    fn given_a_solid_tile_when_finding_its_platform_then_every_solid_tile_touching_it_is_included()
+    {
+        let level = Level::from_ascii(PLATFORMS).unwrap();
+
+        let mut platform = level.platform_of(IVec2::new(1, 3));
+        platform.sort_by_key(|tile| (tile.y, tile.x));
+
+        assert_eq!(
+            platform,
+            vec![
+                IVec2::new(3, 2),
+                IVec2::new(1, 3),
+                IVec2::new(2, 3),
+                IVec2::new(3, 3)
+            ]
+        );
+        assert_eq!(level.platform_of(IVec2::new(5, 4)).len(), 2);
+    }
+
+    #[test]
+    fn given_an_empty_or_outside_tile_when_finding_its_platform_then_there_is_none() {
+        let level = Level::from_ascii(PLATFORMS).unwrap();
+
+        assert!(level.platform_of(IVec2::new(0, 3)).is_empty());
+        assert!(level.platform_of(IVec2::new(-1, 0)).is_empty());
+        assert!(level.platform_of(IVec2::new(0, 5)).is_empty());
+        assert!(level.platform_of(IVec2::new(0, -1)).is_empty());
+        assert!(level.platform_of(IVec2::new(6, 0)).is_empty());
     }
 }

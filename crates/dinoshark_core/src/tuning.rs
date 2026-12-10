@@ -36,6 +36,22 @@ pub struct Tuning {
     /// Di quanto il dinoshark arriva oltre il proprio corpo per mangiare: generoso, perché basti
     /// passare vicino a un cibo.
     pub food_reach: f32,
+    /// Velocità verticale del rimbalzo sulla testa di un animaletto demoniaco, e su quella di un
+    /// animaletto normale: più morbido.
+    pub bounce_speed: f32,
+    pub soft_bounce_speed: f32,
+    /// Velocità massima mentre il dinoshark spinge un animaletto normale.
+    pub shove_speed: f32,
+    /// Più vicino di così al letto il dinoshark cammina piano, a questa velocità.
+    pub bed_slow_distance: f32,
+    pub bed_walk_speed: f32,
+    /// Velocità orizzontale e verticale con cui un animaletto demoniaco spinge via il dinoshark.
+    pub push_speed: f32,
+    pub push_hop_speed: f32,
+    /// Passi dopo la spinta in cui il dinoshark non ascolta i comandi.
+    pub push_control_ticks: u32,
+    /// Passi dopo la spinta in cui il dinoshark non può essere spinto di nuovo.
+    pub push_grace_ticks: u32,
 }
 
 impl Default for Tuning {
@@ -55,6 +71,15 @@ impl Default for Tuning {
             pit_depth: 3,
             body_size: Vec2::new(0.75, 0.75),
             food_reach: 0.25,
+            bounce_speed: 11.0,
+            soft_bounce_speed: 8.0,
+            shove_speed: 2.0,
+            bed_slow_distance: 3.0,
+            bed_walk_speed: 2.2,
+            push_speed: 5.0,
+            push_hop_speed: 7.0,
+            push_control_ticks: 18,
+            push_grace_ticks: 75,
         }
     }
 }

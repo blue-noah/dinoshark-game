@@ -18,3 +18,4 @@
 | [0014](0014-app-web.md) | App web con trunk, PWA su GitHub Pages |
 | [0015](0015-comandi-touch.md) | Comandi touch a zone (sostituita) |
 | [0016](0016-levetta-touch.md) | Levetta mobile e pulsante del salto |
+| [0017](0017-animaletti-demoniaci.md) | Animaletti demoniaci e testate |

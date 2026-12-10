@@ -15,6 +15,8 @@ pub struct Day {
     pub simulation: Simulation,
     /// Dove era il dinoshark al passo precedente: il rendering interpola da qui.
     pub previous_position: Vec2,
+    /// Dove erano gli animaletti al passo precedente, nell'ordine di [`Simulation::critters`].
+    pub previous_critters: Vec<Vec2>,
     /// Passi trascorsi da quando il dinoshark è andato a letto.
     pub night_ticks: u32,
 }
@@ -25,12 +27,23 @@ impl Day {
     pub fn new(level: Level) -> Self {
         let simulation = Simulation::new(level, Tuning::default());
         let previous_position = simulation.dinoshark().position;
+        let previous_critters = critter_positions(&simulation);
         Self {
             simulation,
             previous_position,
+            previous_critters,
             night_ticks: 0,
         }
     }
+}
+
+/// Dove sono gli animaletti adesso.
+fn critter_positions(simulation: &Simulation) -> Vec<Vec2> {
+    simulation
+        .critters()
+        .iter()
+        .map(|critter| critter.position)
+        .collect()
 }
 
 /// L'intenzione del giocatore per il prossimo passo.
@@ -115,6 +128,7 @@ fn advance_day(
         return;
     }
     day.previous_position = day.simulation.dinoshark().position;
+    day.previous_critters = critter_positions(&day.simulation);
     events.write_batch(day.simulation.step(intent.0).into_iter().map(DayEvent));
 }
 

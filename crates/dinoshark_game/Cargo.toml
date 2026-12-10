@@ -11,6 +11,7 @@ rust-version.workspace = true
 bevy.workspace = true
 dinoshark_core.workspace = true
 resvg.workspace = true
+serde.workspace = true
 
 # Sul web il gioco legge dal CSS i margini sicuri dello schermo (ADR 0016).
 [target.'cfg(target_arch = "wasm32")'.dependencies]

@@ -11,7 +11,9 @@ use dinoshark_core::{Level, Rainbow, Tile};
 
 use crate::anim::Frame;
 use crate::art::Art;
+use crate::bedtime::{BED_SIZE, BLANKET_LIFT, BLANKET_SIZE, Blanket};
 use crate::bridge::BridgeTile;
+use crate::critter::{CRITTER_DRAWING, CritterSprite};
 use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
@@ -73,6 +75,10 @@ pub enum TileArt {
     BridgeStart,
     BridgeEnd,
 }
+
+/// Lo sprite della casella del livello in queste coordinate.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileSprite(pub IVec2);
 
 /// Lo sprite del cibo `index` di [`Level::foods`].
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,13 +152,27 @@ fn build_scenery(
         };
         let mut scenery = commands.spawn((
             DayScenery,
+            TileSprite(position.floor().as_ivec2()),
             Lit,
             Sprite {
                 flip_x: tile == TileArt::BridgeEnd,
-                ..sprite(image, Vec2::ONE)
+                ..sprite(
+                    image,
+                    if tile == TileArt::Bed {
+                        BED_SIZE
+                    } else {
+                        Vec2::ONE
+                    },
+                )
             },
             Transform::from_translation(position.extend(0.0)),
         ));
+        if tile == TileArt::Bed {
+            // La coperta sta sopra il dinoshark, che sta a 1.
+            scenery.with_children(|bed| {
+                bed.spawn(blanket(&art));
+            });
+        }
         if matches!(
             tile,
             TileArt::Bridge | TileArt::BridgeStart | TileArt::BridgeEnd
@@ -170,6 +190,19 @@ fn build_scenery(
             Lit,
             sprite(art.food(*food), Vec2::splat(FOOD_SIZE)),
             Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
+        ));
+    }
+    for (index, critter) in day.simulation.critters().iter().enumerate() {
+        commands.spawn((
+            DayScenery,
+            CritterSprite(index),
+            Lit,
+            sprite(
+                art.critter(critter.species, critter.demonic),
+                CRITTER_DRAWING,
+            ),
+            Anchor::BOTTOM_CENTER,
+            Transform::from_translation(critter.position.extend(0.8)),
         ));
     }
     commands
@@ -204,6 +237,18 @@ fn build_scenery(
                     }
                 });
         });
+}
+
+/// La coperta, ripiegata sul materasso finché il dinoshark non va a letto.
+fn blanket(art: &Art) -> impl Bundle {
+    (
+        Blanket,
+        Lit,
+        sprite(art.blanket.clone(), BLANKET_SIZE),
+        Anchor::BOTTOM_CENTER,
+        Transform::from_xyz(0.0, BLANKET_LIFT - 0.5, 1.5),
+        Visibility::Hidden,
+    )
 }
 
 fn sprite(image: Handle<Image>, size: Vec2) -> Sprite {
@@ -303,7 +348,7 @@ const FACING_SPEED: f32 = 0.5;
 
 /// Il dinoshark viene disegnato tra il passo precedente e quello attuale, così si muove fluido
 /// anche se lo schermo si aggiorna più spesso della simulazione.
-fn place_dinoshark(
+pub(crate) fn place_dinoshark(
     day: Res<Day>,
     time: Res<Time<Fixed>>,
     mut sprites: Query<&mut Transform, With<DinosharkSprite>>,
@@ -322,7 +367,7 @@ const CAMERA_LIFT: f32 = 2.5;
 /// Quanto in fretta la telecamera raggiunge in verticale il punto da guardare, al secondo.
 const CAMERA_RISE_RATE: f32 = 4.0;
 
-fn follow_dinoshark(
+pub(crate) fn follow_dinoshark(
     day: Res<Day>,
     time: Res<Time>,
     window: Single<&Window, With<PrimaryWindow>>,

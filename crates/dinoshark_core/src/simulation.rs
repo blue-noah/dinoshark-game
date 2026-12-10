@@ -3,6 +3,7 @@
 use glam::{IVec2, Vec2};
 
 use crate::controller::{Dinoshark, Event, step, tile_of};
+use crate::critter::{CRITTER_SIZE, Critter};
 use crate::food::Food;
 use crate::intent::Intent;
 use crate::level::{Level, Tile};
@@ -14,6 +15,7 @@ pub struct Simulation {
     level: Level,
     tuning: Tuning,
     dinoshark: Dinoshark,
+    critters: Vec<Critter>,
     tick: u64,
     day_over: bool,
     eaten: Vec<bool>,
@@ -27,10 +29,16 @@ impl Simulation {
     pub fn new(level: Level, tuning: Tuning) -> Self {
         let dinoshark = Dinoshark::new(level.start());
         let eaten = vec![false; level.foods().len()];
+        let critters = level
+            .critters()
+            .iter()
+            .map(|(tile, species)| Critter::new(*species, *tile))
+            .collect();
         Self {
             level,
             tuning,
             dinoshark,
+            critters,
             tick: 0,
             day_over: false,
             eaten,
@@ -41,8 +49,14 @@ impl Simulation {
 
     /// Avanza di un passo. Il letto viene segnalato solo la prima volta che lo si raggiunge.
     pub fn step(&mut self, intent: Intent) -> Vec<Event> {
+        let before = self.dinoshark;
         let (dinoshark, mut events) = step(&self.dinoshark, intent, &self.level, &self.tuning);
         self.dinoshark = dinoshark;
+        for critter in &mut self.critters {
+            *critter = critter.step(&self.level);
+        }
+        self.purify_bumped(&mut events);
+        self.meet_critters(&before, &mut events);
         self.tick += 1;
         if self.day_over {
             events.retain(|event| *event != Event::ReachedBed);
@@ -77,12 +91,97 @@ impl Simulation {
         self.day_progress
     }
 
+    /// Il rettangolo del corpo del dinoshark: angolo in basso a sinistra e in alto a destra.
+    fn body(&self) -> (Vec2, Vec2) {
+        let half_width = self.tuning.body_size.x / 2.0;
+        (
+            self.dinoshark.position - Vec2::new(half_width, 0.0),
+            self.dinoshark.position + Vec2::new(half_width, self.tuning.body_size.y),
+        )
+    }
+
+    /// Una testata a una piattaforma fa perdere il potere demoniaco a chi ci cammina sopra.
+    fn purify_bumped(&mut self, events: &mut Vec<Event>) {
+        let bumped: Vec<IVec2> = events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Bumped(tile) => Some(*tile),
+                _ => None,
+            })
+            .collect();
+        for tile in bumped {
+            let platform = self.level.platform_of(tile);
+            for (index, critter) in self.critters.iter_mut().enumerate() {
+                if critter.demonic && platform.contains(&critter.standing_on()) {
+                    critter.purify();
+                    events.push(Event::Purified(index));
+                }
+            }
+        }
+    }
+
+    /// Il dinoshark che cade su un animaletto demoniaco gli toglie il potere e rimbalza; se lo
+    /// tocca in un altro modo, l'animaletto lo spinge via e se ne va dall'altra parte.
+    ///
+    /// Un animaletto normale è solido: cadendoci sopra si rimbalza piano, di lato lo si spinge.
+    fn meet_critters(&mut self, before: &Dinoshark, events: &mut Vec<Event>) {
+        for index in 0..self.critters.len() {
+            let critter = self.critters[index];
+            let (body_min, body_max) = self.body();
+            let (critter_min, critter_max) = critter.bounds();
+            let touching = body_min.cmplt(critter_max).all() && body_max.cmpgt(critter_min).all();
+            if !touching {
+                continue;
+            }
+            let from_above = before.position.y >= critter.position.y + CRITTER_SIZE.y / 2.0
+                && self.dinoshark.velocity.y <= 0.0;
+            if from_above {
+                let speed = if critter.demonic {
+                    self.critters[index].purify();
+                    events.push(Event::Purified(index));
+                    self.tuning.bounce_speed
+                } else {
+                    self.tuning.soft_bounce_speed
+                };
+                self.dinoshark.bounce(speed);
+                events.push(Event::Bounced);
+            } else if !critter.demonic {
+                self.shove(index);
+            } else if !self.dinoshark.shielded(&self.tuning) {
+                let away = (self.dinoshark.position.x - critter.position.x).signum();
+                self.dinoshark.push(away, &self.tuning);
+                self.critters[index].direction = -away;
+                events.push(Event::Pushed);
+            }
+        }
+    }
+
+    /// Il dinoshark spinge di lato un animaletto normale: l'animaletto si sposta quanto basta per
+    /// non sovrapporsi e il dinoshark rallenta; se l'animaletto non può spostarsi, il dinoshark si
+    /// ferma contro di lui.
+    fn shove(&mut self, index: usize) {
+        let critter = &mut self.critters[index];
+        let gap = critter.position.x - self.dinoshark.position.x;
+        let side = gap.signum();
+        let overlap = f32::midpoint(CRITTER_SIZE.x, self.tuning.body_size.x) - gap.abs();
+        let speed = &mut self.dinoshark.velocity.x;
+        if critter.shove(side * overlap, &self.level) {
+            *speed = speed.clamp(-self.tuning.shove_speed, self.tuning.shove_speed);
+        } else {
+            self.dinoshark.position.x -= side * overlap;
+            // Contro l'animaletto il dinoshark perde la velocità, ma può sempre andarsene.
+            *speed = if side > 0.0 {
+                speed.min(0.0)
+            } else {
+                speed.max(0.0)
+            };
+        }
+    }
+
     /// Mangia i cibi che il dinoshark tocca.
     fn eat(&mut self, events: &mut Vec<Event>) {
         let reach = Vec2::splat(self.tuning.food_reach);
-        let half_width = self.tuning.body_size.x / 2.0;
-        let body_min = self.dinoshark.position - Vec2::new(half_width, 0.0);
-        let body_max = self.dinoshark.position + Vec2::new(half_width, self.tuning.body_size.y);
+        let (body_min, body_max) = self.body();
         for (index, (tile, food)) in self.level.foods().iter().enumerate() {
             let food_min = tile.as_vec2() - reach;
             let food_max = tile.as_vec2() + Vec2::ONE + reach;
@@ -103,6 +202,14 @@ impl Simulation {
             .map(|(_, (_, food))| *food)
     }
 
+    /// L'animaletto ancora demoniaco il cui corpo ha il centro in questa casella, se c'è.
+    fn demonic_critter_at(&self, tile: IVec2) -> Option<&Critter> {
+        self.critters.iter().find(|critter| {
+            let center = critter.position + Vec2::new(0.0, CRITTER_SIZE.y / 2.0);
+            critter.demonic && IVec2::new(tile_of(center.x), tile_of(center.y)) == tile
+        })
+    }
+
     /// I cibi mangiati oggi, nell'ordine: il riepilogo della sera.
     #[must_use]
     pub fn meal(&self) -> &[Food] {
@@ -113,6 +220,18 @@ impl Simulation {
     #[must_use]
     pub fn is_eaten(&self, index: usize) -> bool {
         self.eaten.get(index).copied().unwrap_or(false)
+    }
+
+    /// Gli animaletti, nell'ordine di [`Level::critters`].
+    #[must_use]
+    pub fn critters(&self) -> &[Critter] {
+        &self.critters
+    }
+
+    /// I parametri del movimento di questa giornata.
+    #[must_use]
+    pub fn tuning(&self) -> &Tuning {
+        &self.tuning
     }
 
     #[must_use]
@@ -139,8 +258,9 @@ impl Simulation {
 
     /// Il livello disegnato a caratteri, `columns` colonne centrate sul dinoshark.
     ///
-    /// `#` solido, `.` vuoto, `B` letto, `D` il dinoshark, una lettera minuscola un cibo ancora da
-    /// mangiare (vedi [`Food::symbol`]).
+    /// `#` solido, `=` ponte, `.` vuoto, `B` letto, `D` il dinoshark, una lettera maiuscola un
+    /// animaletto ancora demoniaco (vedi [`crate::Species::symbol`]), una lettera minuscola un cibo
+    /// ancora da mangiare (vedi [`Food::symbol`]).
     #[must_use]
     pub fn render_view(&self, columns: i32) -> String {
         let width = self.level.width();
@@ -157,6 +277,8 @@ impl Simulation {
                     .map(|x| {
                         if (x, y) == marker {
                             'D'
+                        } else if let Some(critter) = self.demonic_critter_at(IVec2::new(x, y)) {
+                            critter.species.symbol()
                         } else if let Some(food) = self.food_at(IVec2::new(x, y)) {
                             food.symbol()
                         } else {
@@ -458,5 +580,198 @@ mod tests {
         let progress = progress_after(&mut simulation, Intent::new(Horizontal::Still, true), 10);
 
         assert!(progress.abs() < f32::EPSILON);
+    }
+
+    fn purified(events: &[Event]) -> Vec<usize> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Purified(index) => Some(*index),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn jump() -> Intent {
+        Intent::new(Horizontal::Still, true)
+    }
+
+    #[test]
+    fn given_a_level_with_critters_when_the_day_starts_then_they_are_all_demonic_where_drawn() {
+        let simulation = simulation("S..G..L\n#######");
+        assert_eq!(simulation.tuning(), &Tuning::default());
+
+        let critters = simulation.critters();
+        assert_eq!(critters.len(), 2);
+        assert_eq!(critters[0].species, crate::Species::Crab);
+        assert_eq!(critters[0].position, Vec2::new(3.5, 1.0));
+        assert!(critters.iter().all(|critter| critter.demonic));
+    }
+
+    #[test]
+    fn given_a_critter_when_time_passes_then_it_walks_on_its_own() {
+        let mut simulation = simulation("S.....G\n#######");
+
+        run(&mut simulation, Intent::default(), 10);
+
+        assert!(simulation.critters()[0].position.x < 6.5);
+    }
+
+    #[test]
+    fn given_a_demonic_critter_below_when_the_dinoshark_falls_on_it_then_it_is_purified_and_the_dinoshark_bounces()
+     {
+        let mut simulation = simulation("S\n.\n.\nL\n#");
+
+        let events = run(&mut simulation, Intent::default(), 40);
+
+        assert_eq!(purified(&events), vec![0]);
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| **event == Event::Bounced)
+                .count(),
+            1
+        );
+        assert!(!simulation.critters()[0].demonic);
+        assert!(events.iter().all(|event| *event != Event::Pushed));
+    }
+
+    #[test]
+    fn given_a_demonic_critter_ahead_when_the_dinoshark_walks_into_it_then_it_is_pushed_back_and_the_critter_walks_away()
+     {
+        let mut simulation = simulation("S...L....\n#########");
+
+        let events = run(&mut simulation, right(), 40);
+
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| **event == Event::Pushed)
+                .count(),
+            1
+        );
+        assert!(purified(&events).is_empty());
+        assert!(simulation.critters()[0].demonic);
+        assert!(simulation.critters()[0].direction > 0.0);
+        assert!(simulation.dinoshark().position.x < simulation.critters()[0].position.x);
+    }
+
+    /// Una giornata in cui gli animaletti sono già tornati normali.
+    fn calm(text: &str) -> Simulation {
+        let mut simulation = simulation(text);
+        simulation.critters.iter_mut().for_each(Critter::purify);
+        simulation
+    }
+
+    fn gap(simulation: &Simulation) -> f32 {
+        f32::midpoint(CRITTER_SIZE.x, simulation.tuning().body_size.x)
+    }
+
+    #[test]
+    fn given_a_purified_critter_ahead_when_the_dinoshark_walks_into_it_then_it_pushes_it_slowly() {
+        let mut simulation = calm("S..L......\n##########");
+
+        let events = run(&mut simulation, right(), 90);
+
+        assert!(events.iter().all(|event| *event != Event::Pushed));
+        let critter = simulation.critters()[0];
+        let dinoshark = simulation.dinoshark();
+        assert!(critter.position.x > 5.0, "{}", critter.position.x);
+        assert!(critter.position.x - dinoshark.position.x >= gap(&simulation) - 1e-4);
+        assert!(dinoshark.velocity.x <= simulation.tuning().shove_speed + 1e-4);
+        assert!((critter.direction - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_purified_critter_against_a_wall_when_the_dinoshark_pushes_it_then_both_stop() {
+        let mut simulation = calm("S..L#\n#####");
+
+        run(&mut simulation, right(), 120);
+
+        let critter = simulation.critters()[0];
+        let dinoshark = simulation.dinoshark();
+        assert!(critter.position.x + CRITTER_SIZE.x / 2.0 <= 4.0);
+        assert!(critter.position.x - dinoshark.position.x >= gap(&simulation) - 1e-4);
+    }
+
+    #[test]
+    fn given_a_purified_critter_against_a_wall_on_the_left_when_the_dinoshark_pushes_it_then_both_stop()
+     {
+        let mut simulation = calm("#L..S\n#####");
+
+        run(&mut simulation, Intent::new(Horizontal::Left, false), 120);
+
+        let critter = simulation.critters()[0];
+        let dinoshark = simulation.dinoshark();
+        assert!(critter.position.x - CRITTER_SIZE.x / 2.0 >= 1.0);
+        assert!(dinoshark.position.x - critter.position.x >= gap(&simulation) - 1e-4);
+        assert!(dinoshark.velocity.x.abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_purified_critter_at_the_edge_when_the_dinoshark_pushes_it_then_it_does_not_fall() {
+        let mut simulation = calm("S..L..\n####..");
+
+        run(&mut simulation, right(), 120);
+
+        let critter = simulation.critters()[0];
+        assert!(critter.position.x + CRITTER_SIZE.x / 2.0 <= 4.0);
+        assert!((critter.position.y - 1.0).abs() < f32::EPSILON);
+        assert!(simulation.dinoshark().position.x < critter.position.x);
+    }
+
+    #[test]
+    fn given_a_purified_critter_when_the_dinoshark_walks_into_it_from_the_right_then_it_pushes_it_left()
+     {
+        let mut simulation = calm("......L..S\n##########");
+
+        run(&mut simulation, Intent::new(Horizontal::Left, false), 90);
+
+        let critter = simulation.critters()[0];
+        let dinoshark = simulation.dinoshark();
+        assert!(critter.position.x < 5.0, "{}", critter.position.x);
+        assert!(dinoshark.position.x - critter.position.x >= gap(&simulation) - 1e-4);
+        assert!((critter.direction + 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_purified_critter_below_when_the_dinoshark_lands_on_it_then_it_bounces_softly() {
+        let mut simulation = calm("S.\n..\nL.\n##");
+
+        let events = run(&mut simulation, Intent::default(), 30);
+
+        assert!(events.contains(&Event::Bounced));
+        assert!(
+            events
+                .iter()
+                .all(|event| !matches!(event, Event::Purified(_)))
+        );
+        assert!(simulation.dinoshark().position.y > 1.0 + CRITTER_SIZE.y - 1e-4);
+    }
+
+    #[test]
+    fn given_a_demonic_critter_on_a_platform_when_the_dinoshark_bumps_the_platform_from_below_then_it_is_purified()
+     {
+        let mut simulation = simulation("...G...\n.####G.\n.......\n.S.....\n#######");
+        simulation.step(Intent::default());
+
+        let events = run(&mut simulation, jump(), 30);
+
+        assert!(events.iter().any(|event| matches!(event, Event::Bumped(_))));
+        assert_eq!(purified(&events), vec![0]);
+        assert!(!simulation.critters()[0].demonic);
+        assert!(simulation.critters()[1].demonic);
+    }
+
+    #[test]
+    fn given_demonic_critters_when_rendering_then_they_are_drawn_until_they_are_purified() {
+        let mut simulation = simulation("S\n.\n.\nL..G\n####");
+        simulation.step(Intent::default());
+        assert_eq!(simulation.render_view(4), "D...\n....\n....\nL..G\n####");
+
+        run(&mut simulation, Intent::default(), 40);
+
+        assert!(!simulation.render_view(4).contains('L'));
+        assert!(simulation.render_view(4).contains('G'));
     }
 }

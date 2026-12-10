@@ -50,6 +50,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     handles.extend(art.foods.iter().cloned());
     handles.extend(art.layers.iter().cloned());
     handles.extend(art.frames.iter().cloned());
+    handles.extend(art.critters.iter().cloned());
+    handles.extend(art.demons.iter().cloned());
 
     let deadline = Instant::now() + Duration::from_secs(20);
     let settled = |app: &App| {
@@ -77,7 +79,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        17 + Food::ALL.len() + BEACH.len() + Frame::ALL.len()
+        17 + Food::ALL.len() + BEACH.len() + Frame::ALL.len() + 2 * Species::ALL.len()
     );
 }
 
@@ -124,4 +126,41 @@ fn given_the_drawings_loaded_when_asking_for_a_frame_then_its_own_drawing_comes_
             frame_path(frame)
         );
     }
+}
+
+#[test]
+fn given_no_drawing_loaded_when_asking_for_a_critter_then_the_empty_image_is_used() {
+    assert_eq!(
+        Art::default().critter(Species::Crab, true),
+        Handle::default()
+    );
+}
+
+#[test]
+fn given_the_drawings_loaded_when_asking_for_a_critter_then_its_demonic_or_normal_drawing_comes_back()
+ {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin::default(),
+        SvgAssetPlugin,
+        ArtPlugin,
+    ))
+    .init_asset::<Image>();
+    app.update();
+    let art = app.world().resource::<Art>();
+
+    for species in Species::ALL {
+        for demonic in [true, false] {
+            assert_eq!(
+                art.critter(species, demonic).path().unwrap().to_string(),
+                critter_path(species, demonic)
+            );
+        }
+    }
+    assert_eq!(
+        critter_path(Species::Snail, true),
+        "art/critters/snail_demon.svg"
+    );
+    assert_eq!(critter_path(Species::Crab, false), "art/critters/crab.svg");
 }

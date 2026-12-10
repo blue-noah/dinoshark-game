@@ -206,7 +206,8 @@ fn given_the_evening_light_when_a_frame_is_drawn_then_ground_food_and_dinoshark_
         .iter(app.world())
         .map(|sprite| sprite.color)
         .collect();
-    assert_eq!(lit.len(), 6 + 1 + 1 + 1);
+    // Sei caselle, il cibo, il dinoshark, la coperta del letto e il corpo.
+    assert_eq!(lit.len(), 6 + 1 + 1 + 1 + 1);
     assert!(lit.iter().all(|color| *color == tint));
     let plates = app
         .world_mut()
@@ -508,4 +509,59 @@ fn given_a_dinoshark_jumping_when_frames_go_by_then_the_camera_rises_after_it_wi
         start < camera && camera < target,
         "{start} {camera} {target}"
     );
+}
+
+#[test]
+fn given_a_level_with_critters_when_the_scenery_is_built_then_each_critter_and_tile_knows_where_it_is()
+ {
+    let mut app = app_on("S.G.L\n#####");
+
+    let mut critters: Vec<(CritterSprite, Vec3)> = app
+        .world_mut()
+        .query::<(&CritterSprite, &Transform)>()
+        .iter(app.world())
+        .map(|(critter, transform)| (*critter, transform.translation))
+        .collect();
+    critters.sort_by_key(|(critter, _)| critter.0);
+    assert_eq!(
+        critters,
+        vec![
+            (CritterSprite(0), Vec3::new(2.5, 1.0, 0.8)),
+            (CritterSprite(1), Vec3::new(4.5, 1.0, 0.8))
+        ]
+    );
+    let tiles: Vec<IVec2> = app
+        .world_mut()
+        .query::<&TileSprite>()
+        .iter(app.world())
+        .map(|tile| tile.0)
+        .collect();
+    assert_eq!(tiles.len(), 5);
+    assert!(tiles.contains(&IVec2::new(4, 0)));
+}
+
+#[test]
+fn given_a_level_with_a_bed_when_the_scenery_is_built_then_the_bed_is_wide_and_its_blanket_waits_folded()
+ {
+    let mut app = app_on("S.B\n###");
+
+    let beds: Vec<Vec2> = app
+        .world_mut()
+        .query::<&Sprite>()
+        .iter(app.world())
+        .filter_map(|sprite| sprite.custom_size)
+        .filter(|size| *size == BED_SIZE)
+        .collect();
+    assert_eq!(beds.len(), 1);
+    let (transform, visibility, anchor) = app
+        .world_mut()
+        .query_filtered::<(&Transform, &Visibility, &Anchor), With<Blanket>>()
+        .single(app.world())
+        .unwrap();
+    assert_eq!(
+        transform.translation,
+        Vec3::new(0.0, BLANKET_LIFT - 0.5, 1.5)
+    );
+    assert_eq!(*visibility, Visibility::Hidden);
+    assert_eq!(*anchor, Anchor::BOTTOM_CENTER);
 }

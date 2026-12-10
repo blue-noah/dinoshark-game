@@ -220,3 +220,16 @@ fn given_the_last_day_of_a_world_when_the_dinoshark_wakes_up_then_the_plate_of_t
     assert_eq!(written::<PlateLit>(&app), vec![PlateLit(Rainbow::Red)]);
     assert!(app.world().resource::<Journey>().0.is_lit(Rainbow::Red));
 }
+
+#[test]
+fn given_critters_when_a_fixed_step_runs_then_their_previous_places_are_remembered_for_drawing() {
+    let mut app = app_with_day("S....G\n######");
+    assert_eq!(day(&app).previous_critters, vec![Vec2::new(5.5, 1.0)]);
+
+    advance(&mut app, Intent::default(), 2);
+
+    let day = day(&app);
+    assert_eq!(day.previous_critters.len(), 1);
+    assert!(day.previous_critters[0].x < 5.5);
+    assert!(day.simulation.critters()[0].position.x < day.previous_critters[0].x);
+}
