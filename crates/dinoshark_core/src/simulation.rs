@@ -172,8 +172,12 @@ impl Simulation {
         } else {
             self.dinoshark.position.x -= side * overlap;
             // Contro l'animaletto il dinoshark perde la velocità verso di lui, ma può sempre
-            // andarsene: `side` vale 1 o -1.
-            *speed = (*speed * side).min(0.0) * side;
+            // andarsene.
+            *speed = if side.is_sign_positive() {
+                speed.min(0.0)
+            } else {
+                speed.max(0.0)
+            };
         }
     }
 

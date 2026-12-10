@@ -18,6 +18,7 @@ fn given_every_species_when_reading_its_symbol_back_then_the_same_species_comes_
     assert_eq!(Species::from_symbol('S'), None);
     assert_eq!(Species::Crab.name(), "crab");
     assert_eq!(Species::Snail.name(), "snail");
+    assert_eq!(Species::Imp.name(), "imp");
     assert!(Species::Crab.speed() > Species::Snail.speed());
 }
 
