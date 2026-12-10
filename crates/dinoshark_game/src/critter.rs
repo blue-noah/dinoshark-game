@@ -1,6 +1,7 @@
 //! Gli animaletti sulla spiaggia (ADR 0017): i demoniaci ondeggiano minacciosi, quelli tornati
 //! normali saltellano contenti. Quando un animaletto perde il potere demoniaco esplode un
-//! arcobaleno di scintille e lui fa un balzo di gioia.
+//! arcobaleno di scintille e lui fa un balzo di gioia. I demonietti volano su e giù a battiti
+//! d'ali, anche da angioletti mentre salgono in cielo.
 
 use bevy::prelude::*;
 use dinoshark_core::Event;
@@ -17,6 +18,9 @@ const SWAY_RATE: f32 = 3.0;
 /// Quanto salta un animaletto contento, in caselle, e quante volte al secondo.
 pub const HOP: f32 = 0.18;
 const HOP_RATE: f32 = 1.5;
+/// Quanto sale e scende un demonietto in volo, in caselle, e quante volte al secondo.
+pub const HOVER_BOB: f32 = 0.1;
+const HOVER_RATE: f32 = 1.2;
 /// Scintille quando un animaletto torna normale.
 pub const PURIFY_SPARKLES: usize = 18;
 
@@ -60,6 +64,12 @@ pub fn hop(seconds: f32, phase: f32, demonic: bool) -> f32 {
     }
 }
 
+/// Quanto è sollevato chi vola adesso: sale e scende piano, a battiti d'ali.
+#[must_use]
+pub fn hover(seconds: f32, phase: f32) -> f32 {
+    HOVER_BOB * (std::f32::consts::TAU * HOVER_RATE * seconds + phase).sin()
+}
+
 /// Lo sfasamento dell'animaletto `index`, perché non si muovano tutti insieme.
 #[must_use]
 pub fn phase(index: usize) -> f32 {
@@ -92,7 +102,12 @@ fn place_critters(
         let drawn = previous.lerp(critter.position, fixed.overstep_fraction());
         let phase = phase(index.0);
         transform.translation.x = drawn.x;
-        transform.translation.y = drawn.y + hop(seconds, phase, critter.demonic);
+        let lift = if critter.species.flies() {
+            hover(seconds, phase)
+        } else {
+            hop(seconds, phase, critter.demonic)
+        };
+        transform.translation.y = drawn.y + lift;
         transform.rotation = Quat::from_rotation_z(sway(seconds, phase, critter.demonic));
         sprite.flip_x = critter.direction < 0.0;
         sprite.image = art.critter(critter.species, critter.demonic);

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Un demonietto: diavoletto rosso con ali da pipistrello, cornini e coda a freccia. Guarda a destra. -->
+  <defs>
+    <radialGradient id="aura" cx="0.5" cy="0.6" r="0.5">
+      <stop offset="0" stop-color="#ff5a7a" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ff5a7a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="64" cy="76" rx="62" ry="50" fill="url(#aura)"/>
+  <g stroke="#6b1730" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M40 74 Q10 54 6 30 Q20 40 26 36 Q28 50 40 48 Q38 60 48 62 Z" fill="#8a2a4a"/>
+    <path d="M88 74 Q112 50 112 26 Q100 38 94 34 Q92 48 82 48 Q84 60 76 62 Z" fill="#8a2a4a"/>
+    <path d="M44 104 Q20 112 18 92" fill="none"/>
+    <path d="M12 96 L18 84 L26 96 Z" fill="#e2364f"/>
+    <ellipse cx="64" cy="82" rx="30" ry="32" fill="#e2364f"/>
+    <path d="M46 56 Q40 38 46 30 Q50 44 56 52 Z" fill="#fff1d6"/>
+    <path d="M82 56 Q90 38 86 30 Q80 44 74 52 Z" fill="#fff1d6"/>
+    <rect x="48" y="108" width="12" height="16" rx="6" fill="#b52040"/>
+    <rect x="68" y="108" width="12" height="16" rx="6" fill="#b52040"/>
+  </g>
+  <path d="M56 80 Q58 66 78 70 Q76 82 56 80 Z M82 70 Q100 64 104 78 Q86 84 82 70 Z" fill="#ffd23a" stroke="#6b1730" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="70" cy="75" r="4" fill="#1f1020"/>
+  <circle cx="94" cy="74" r="4" fill="#1f1020"/>
+  <path d="M68 90 Q80 100 94 88" fill="none" stroke="#6b1730" stroke-width="4" stroke-linecap="round"/>
+  <path d="M74 92 L77 98 L80 93 Z M86 93 L89 98 L91 91 Z" fill="#ffffff"/>
+</svg>

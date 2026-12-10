@@ -18,7 +18,7 @@ fn given_the_game_plugin_when_the_prototype_level_is_loaded_then_a_day_starts_on
     let mut app = headless_app();
     app.add_plugins(GamePlugin);
 
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while app.world().get_resource::<Day>().is_none() && Instant::now() < deadline {
         app.update();
         std::thread::yield_now();

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -212 64 212">
+  <!-- Il tronco di una palma: la base è al centro del bordo in basso, la chioma va in (22, -204). -->
+  <defs>
+    <linearGradient id="trunk" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#7a5a3c"/>
+      <stop offset="0.5" stop-color="#a88058"/>
+      <stop offset="1" stop-color="#7a5a3c"/>
+    </linearGradient>
+  </defs>
+    <path d="M0 0 C6 -60 -4 -130 22 -200" fill="none" stroke="url(#trunk)" stroke-width="18" stroke-linecap="round"/>
+    <g stroke="#6a4c30" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
+      <path d="M-7 -30 L8 -32"/><path d="M-6 -62 L9 -64"/><path d="M-4 -94 L11 -96"/><path d="M0 -126 L15 -128"/><path d="M6 -158 L20 -160"/>
+    </g>
+</svg>

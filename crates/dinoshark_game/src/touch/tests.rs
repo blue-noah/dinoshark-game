@@ -361,7 +361,9 @@ fn given_no_touch_yet_when_the_game_runs_then_the_controls_are_hidden_and_wait_i
 
     assert_eq!(root_visibility(&mut app), Visibility::Hidden);
     let (translation, size, alpha) = drawn(&mut app, Part::Stick);
-    assert_eq!(translation.truncate(), PLAIN.to_view(PLAIN.stick_rest()));
+    // Nel gioco i comandi stanno dentro la cornice.
+    let framed = Screen::new(PLAIN.size, PLAIN.safe);
+    assert_eq!(translation.truncate(), framed.to_view(framed.stick_rest()));
     assert!((translation.z).abs() < f32::EPSILON);
     assert_eq!(size, Vec2::splat(STICK_SIZE * PLAIN.tiles_per_point()));
     assert!((alpha - IDLE_ALPHA).abs() < f32::EPSILON);
@@ -436,4 +438,22 @@ fn given_the_controls_shown_when_a_gamepad_button_is_pressed_then_they_hide() {
     app.update();
 
     assert_eq!(root_visibility(&mut app), Visibility::Hidden);
+}
+
+#[test]
+fn given_a_window_with_a_frame_when_making_the_screen_then_the_controls_keep_inside_frame_and_notch()
+ {
+    let notch = SafeArea {
+        left: 40.0,
+        ..PLAIN.safe
+    };
+    let margin = crate::frame::margin(PLAIN.size);
+
+    let screen = Screen::new(PLAIN.size, notch);
+
+    assert_eq!(screen.size, PLAIN.size);
+    assert!((screen.safe.left - 40.0).abs() < f32::EPSILON);
+    for side in [screen.safe.right, screen.safe.top, screen.safe.bottom] {
+        assert!((side - margin).abs() < f32::EPSILON);
+    }
 }

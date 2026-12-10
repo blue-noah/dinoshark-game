@@ -64,10 +64,10 @@ pub struct DinosharkBody;
 /// Che cosa disegnare in una casella.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileArt {
-    /// Terra con l'erba: una casella solida con il cielo sopra.
-    Grass,
-    /// Terra coperta da altra terra.
-    Dirt,
+    /// Terra: i lati liberi (cielo o vuoto) hanno il bordo e gli angoli arrotondati, e sopra il
+    /// cielo cresce l'erba. Il numero dice quali lati sono liberi, con i bit di [`OPEN_TOP`],
+    /// [`OPEN_RIGHT`], [`OPEN_BOTTOM`] e [`OPEN_LEFT`].
+    Ground(u8),
     Bed,
     /// Un pezzo di ponte arcobaleno.
     Bridge,
@@ -110,7 +110,6 @@ impl Plugin for ViewPlugin {
                         face_where_going,
                         follow_dinoshark,
                         light_the_scene,
-                        hide_eaten_food,
                         paint_crest,
                     )
                         .run_if(resource_exists::<Day>),
@@ -144,8 +143,7 @@ fn build_scenery(
     let level = day.simulation.level();
     for (position, tile) in tiles(level) {
         let image = match tile {
-            TileArt::Grass => art.grass.clone(),
-            TileArt::Dirt => art.dirt.clone(),
+            TileArt::Ground(open) => art.ground(open),
             TileArt::Bed => art.bed.clone(),
             TileArt::Bridge => art.bridge.clone(),
             TileArt::BridgeStart | TileArt::BridgeEnd => art.bridge_end.clone(),
@@ -275,15 +273,6 @@ pub fn plate_placement(color: Rainbow) -> (Vec2, f32) {
     (position, slope.atan())
 }
 
-/// Un cibo mangiato sparisce.
-fn hide_eaten_food(day: Res<Day>, mut foods: Query<(&FoodSprite, &mut Visibility)>) {
-    for (food, mut visibility) in &mut foods {
-        if day.simulation.is_eaten(food.0) {
-            visibility.set_if_neq(Visibility::Hidden);
-        }
-    }
-}
-
 /// Le placche dei mondi completati sono accese.
 fn paint_crest(journey: Res<Journey>, mut plates: Query<(&Plate, &mut Sprite)>) {
     for (plate, mut sprite) in &mut plates {
@@ -304,8 +293,7 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
     coordinates
         .filter_map(|(x, y)| {
             let art = match level.tile(x, y) {
-                Tile::Solid if level.is_solid(x, y + 1) => TileArt::Dirt,
-                Tile::Solid => TileArt::Grass,
+                Tile::Solid => TileArt::Ground(open_sides(level, x, y)),
                 Tile::Bed => TileArt::Bed,
                 Tile::Bridge => bridge_piece(level, x, y),
                 Tile::Empty => return None,
@@ -315,6 +303,28 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
             Some((center, art))
         })
         .collect()
+}
+
+/// I lati di una casella di terra senza terra accanto, uno per bit.
+pub const OPEN_TOP: u8 = 1;
+pub const OPEN_RIGHT: u8 = 2;
+pub const OPEN_BOTTOM: u8 = 4;
+pub const OPEN_LEFT: u8 = 8;
+
+/// Quali lati della casella in `(x, y)` sono liberi. Ai lati il mondo continua e sotto il livello
+/// c'è altra terra: lì il bordo non si vede.
+#[must_use]
+pub fn open_sides(level: &Level, x: i32, y: i32) -> u8 {
+    let open = |x, y| y >= 0 && !level.is_solid(x, y);
+    [
+        (OPEN_TOP, open(x, y + 1)),
+        (OPEN_RIGHT, open(x + 1, y)),
+        (OPEN_BOTTOM, open(x, y - 1)),
+        (OPEN_LEFT, open(x - 1, y)),
+    ]
+    .into_iter()
+    .filter(|(_, free)| *free)
+    .fold(0, |sides, (side, _)| sides | side)
 }
 
 /// Il pezzo di ponte in `(x, y)`: un capo se da quel lato il ponte finisce.

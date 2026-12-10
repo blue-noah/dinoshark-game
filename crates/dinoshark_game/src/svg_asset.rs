@@ -23,6 +23,9 @@ pub const BLURRED_PIXELS_PER_UNIT: f32 = 1.0;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct SvgSettings {
     pub blur: u8,
+    /// Dà volume al disegno: i bordi verso la luce, in alto a sinistra, si schiariscono e quelli
+    /// opposti si scuriscono, come un oggetto imbottito.
+    pub volume: bool,
 }
 
 /// Perché un disegno non è diventato un'immagine.
@@ -61,7 +64,9 @@ impl AssetLoader for SvgLoader {
         let mut bytes = Vec::new();
         let read = reader.read_to_end(&mut bytes).await.map_err(SvgError::Io);
         read.and_then(|_| {
-            if settings.blur == 0 {
+            if settings.volume {
+                rasterize_with_volume(&bytes)
+            } else if settings.blur == 0 {
                 rasterize(&bytes, PIXELS_PER_UNIT)
             } else {
                 rasterize_blurred(&bytes, settings.blur)
@@ -94,24 +99,84 @@ pub fn rasterize_blurred(svg: &[u8], blur: u8) -> Result<Image, SvgError> {
     tree.map(|tree| {
         let mut pixmap = draw(&tree, BLURRED_PIXELS_PER_UNIT);
         let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
-        box_blur(pixmap.data_mut(), width, height, usize::from(blur));
+        box_blur::<4>(pixmap.data_mut(), (width, height), usize::from(blur), true);
         image(&pixmap)
     })
 }
 
+/// Quanto è largo il bordo in rilievo, in pixel, e quanto si schiarisce e si scurisce.
+pub const VOLUME_RADIUS: usize = 12;
+pub const VOLUME_STRENGTH: f32 = 0.55;
+
+/// Disegna un SVG a [`PIXELS_PER_UNIT`] con il volume.
+///
+/// # Errors
+///
+/// [`SvgError::Svg`] se il testo non è un SVG valido.
+pub fn rasterize_with_volume(svg: &[u8]) -> Result<Image, SvgError> {
+    let tree = Tree::from_data(svg, &Options::default()).map_err(SvgError::Svg);
+    tree.map(|tree| {
+        let mut pixmap = draw(&tree, PIXELS_PER_UNIT);
+        let size = (pixmap.width() as usize, pixmap.height() as usize);
+        add_volume(pixmap.data_mut(), size);
+        image(&pixmap)
+    })
+}
+
+/// Il rilievo nasce dalla sagoma: la trasparenza sfumata fa da altezza, e la luce arriva da in
+/// alto a sinistra. Dove la sagoma sale verso la luce il colore va verso il bianco, dove scende
+/// verso il buio si scurisce; dentro, lontano dai bordi, resta com'è. I pixel sono RGBA
+/// premoltiplicati.
+pub fn add_volume(data: &mut [u8], (width, height): (usize, usize)) {
+    let mut relief: Vec<u8> = data.chunks_exact(4).map(|pixel| pixel[3]).collect();
+    box_blur::<1>(&mut relief, (width, height), VOLUME_RADIUS, false);
+    let at = |x: usize, y: usize| f32::from(relief[y * width + x]);
+    // Luce da in alto a sinistra: diagonale, nella direzione delle x e delle y che crescono.
+    let light = std::f32::consts::FRAC_1_SQRT_2;
+    #[allow(clippy::cast_precision_loss)]
+    let scale = VOLUME_RADIUS as f32 / 255.0 * VOLUME_STRENGTH;
+    for y in 0..height {
+        for x in 0..width {
+            let dx = at((x + 1).min(width - 1), y) - at(x.saturating_sub(1), y);
+            let dy = at(x, (y + 1).min(height - 1)) - at(x, y.saturating_sub(1));
+            let lit = ((dx + dy) * light * scale).clamp(-1.0, 1.0);
+            let pixel = &mut data[(y * width + x) * 4..][..4];
+            let alpha = f32::from(pixel[3]);
+            for channel in &mut pixel[..3] {
+                let value = f32::from(*channel);
+                let shaded = if lit > 0.0 {
+                    value + (alpha - value) * lit
+                } else {
+                    value * (1.0 + lit)
+                };
+                // Premoltiplicato: il colore non supera mai la trasparenza.
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let shaded = shaded.round().clamp(0.0, alpha) as u8;
+                *channel = shaded;
+            }
+        }
+    }
+}
+
 /// Tre passate di media mobile larga `2 * radius + 1` pixel, in orizzontale e in verticale: quasi
-/// una sfocatura gaussiana. In orizzontale l'immagine si ripete, in verticale i bordi si
-/// allungano. I pixel sono RGBA premoltiplicati, quindi i bordi trasparenti non si scuriscono.
-pub fn box_blur(data: &mut [u8], width: usize, height: usize, radius: usize) {
+/// una sfocatura gaussiana. Con `wrap` in orizzontale l'immagine si ripete, come i piani dello
+/// sfondo; altrimenti, e sempre in verticale, i bordi si allungano. `N` è il numero di canali per
+/// pixel: i pixel RGBA sono premoltiplicati, quindi i bordi trasparenti non si scuriscono.
+pub fn box_blur<const N: usize>(
+    data: &mut [u8],
+    (width, height): (usize, usize),
+    radius: usize,
+    wrap: bool,
+) {
     let mut line = Vec::new();
     for _ in 0..3 {
         for row in 0..height {
-            blur_line(data, (row * width * 4, 4, width), radius, true, &mut line);
+            blur_line::<N>(data, (row * width * N, N, width), radius, wrap, &mut line);
         }
         for column in 0..width {
-            blur_line(
+            blur_line::<N>(
                 data,
-                (column * 4, width * 4, height),
+                (column * N, width * N, height),
                 radius,
                 false,
                 &mut line,
@@ -123,16 +188,16 @@ pub fn box_blur(data: &mut [u8], width: usize, height: usize, radius: usize) {
 /// Media mobile lungo una riga o una colonna: `(inizio, passo, lunghezza)` in byte e pixel.
 /// La riga viene copiata con `radius` pixel in più per parte, ripetuti o allungati, così la media
 /// scorre senza controlli sui bordi.
-fn blur_line(
+fn blur_line<const N: usize>(
     data: &mut [u8],
     (start, stride, length): (usize, usize, usize),
     radius: usize,
     wrap: bool,
-    line: &mut Vec<[u32; 4]>,
+    line: &mut Vec<[u32; N]>,
 ) {
     let pixel = |index: usize| {
         let at = start + index * stride;
-        [0, 1, 2, 3].map(|channel| u32::from(data[at + channel]))
+        std::array::from_fn::<u32, N, _>(|channel| u32::from(data[at + channel]))
     };
     let (first, last) = (pixel(0), pixel(length - 1));
     line.clear();
@@ -146,16 +211,16 @@ fn blur_line(
     line.extend((0..length).map(pixel));
     line.extend((0..=radius).map(|index| if wrap { pixel(index % length) } else { last }));
     let window = u32::try_from(2 * radius + 1).unwrap_or(u32::MAX);
-    let mut sum = [0u32; 4];
+    let mut sum = [0u32; N];
     for pixel in &line[..=2 * radius] {
-        for channel in 0..4 {
+        for channel in 0..N {
             sum[channel] += pixel[channel];
         }
     }
     for index in 0..length {
         let (entering, leaving) = (line[index + 2 * radius + 1], line[index]);
         let at = start + index * stride;
-        for channel in 0..4 {
+        for channel in 0..N {
             // La media di valori da 0 a 255 sta in un byte.
             #[allow(clippy::cast_possible_truncation)]
             let mean = (sum[channel] / window) as u8;

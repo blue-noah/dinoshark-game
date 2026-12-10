@@ -23,8 +23,8 @@ fn given_a_level_when_listing_its_tiles_then_only_ground_and_bed_are_drawn_at_th
     assert_eq!(
         tiles,
         vec![
-            (Vec2::new(0.5, 0.5), TileArt::Grass),
-            (Vec2::new(2.5, 0.5), TileArt::Grass),
+            (Vec2::new(0.5, 0.5), TileArt::Ground(OPEN_TOP | OPEN_RIGHT)),
+            (Vec2::new(2.5, 0.5), TileArt::Ground(OPEN_TOP | OPEN_LEFT)),
             (Vec2::new(2.5, 1.5), TileArt::Bed),
         ]
     );
@@ -37,8 +37,8 @@ fn given_ground_two_tiles_deep_when_listing_its_tiles_then_grass_grows_only_unde
     assert_eq!(
         tiles,
         vec![
-            (Vec2::new(0.5, 0.5), TileArt::Dirt),
-            (Vec2::new(0.5, 1.5), TileArt::Grass),
+            (Vec2::new(0.5, 0.5), TileArt::Ground(0)),
+            (Vec2::new(0.5, 1.5), TileArt::Ground(OPEN_TOP)),
         ]
     );
 }
@@ -328,21 +328,6 @@ fn given_a_level_with_food_when_the_scenery_is_built_then_each_food_is_drawn_in_
 }
 
 #[test]
-fn given_a_food_eaten_when_a_frame_is_drawn_then_it_disappears_and_the_others_stay() {
-    let mut app = app_on("Sf...c\n######");
-    app.world_mut()
-        .resource_mut::<Day>()
-        .simulation
-        .step(Intent::default());
-
-    app.update();
-
-    let foods = food_sprites(&mut app);
-    assert_eq!(foods[0].1, Visibility::Hidden);
-    assert_eq!(foods[1].1, Visibility::Inherited);
-}
-
-#[test]
 fn given_a_new_game_when_the_dinoshark_is_drawn_then_its_six_plates_are_grey() {
     let mut app = app();
 
@@ -403,8 +388,9 @@ fn given_a_dinoshark_running_left_when_it_stops_then_it_keeps_looking_left() {
 fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_dirt_below() {
     let mut app = app_without_day();
     let art = Art {
-        grass: Handle::Uuid(Uuid::from_u128(1), PhantomData),
-        dirt: Handle::Uuid(Uuid::from_u128(2), PhantomData),
+        grounds: (0..16)
+            .map(|n| Handle::Uuid(Uuid::from_u128(n + 1), PhantomData))
+            .collect(),
         ..Art::default()
     };
     app.insert_resource(art.clone());
@@ -421,7 +407,10 @@ fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_di
         .map(|(transform, sprite)| (transform.translation.y, sprite.image.clone()))
         .collect();
     drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
-    assert_eq!(drawn, vec![(0.5, art.dirt), (1.5, art.grass)]);
+    assert_eq!(
+        drawn,
+        vec![(0.5, art.ground(0)), (1.5, art.ground(OPEN_TOP))]
+    );
 }
 
 #[test]
@@ -564,4 +553,35 @@ fn given_a_level_with_a_bed_when_the_scenery_is_built_then_the_bed_is_wide_and_i
     );
     assert_eq!(*visibility, Visibility::Hidden);
     assert_eq!(*anchor, Anchor::BOTTOM_CENTER);
+}
+
+#[test]
+fn given_a_floating_platform_when_finding_its_open_sides_then_its_ends_and_underside_are_free() {
+    let level = level("S....\n.###.\n.....\n#####");
+
+    assert_eq!(open_sides(&level, 1, 2), OPEN_TOP | OPEN_BOTTOM | OPEN_LEFT);
+    assert_eq!(open_sides(&level, 2, 2), OPEN_TOP | OPEN_BOTTOM);
+    assert_eq!(
+        open_sides(&level, 3, 2),
+        OPEN_TOP | OPEN_BOTTOM | OPEN_RIGHT
+    );
+    assert_eq!(
+        open_sides(&level, 0, 0),
+        OPEN_TOP,
+        "ai lati e sotto il mondo continua"
+    );
+}
+
+#[test]
+fn given_the_drawings_when_asking_for_a_ground_tile_then_each_combination_has_its_own() {
+    let art = Art {
+        grounds: (0..16)
+            .map(|n| Handle::Uuid(Uuid::from_u128(n + 1), PhantomData))
+            .collect(),
+        ..Art::default()
+    };
+
+    assert_eq!(art.ground(5), Handle::Uuid(Uuid::from_u128(6), PhantomData));
+    assert_eq!(art.ground(16), Handle::default());
+    assert_eq!(crate::art::ground_path(9), "art/ground/ground_09.svg");
 }

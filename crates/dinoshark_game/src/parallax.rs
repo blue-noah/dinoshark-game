@@ -29,6 +29,8 @@ pub struct Layer {
     pub drift: f32,
     /// Quanto è sfumato, in unità del disegno: più è lontano, più è sfumato.
     pub blur: u8,
+    /// Quanto sale e scende piano, in caselle: il mare che si gonfia.
+    pub swell: f32,
 }
 
 const fn layer(
@@ -49,6 +51,7 @@ const fn layer(
         haze,
         drift,
         blur: 0,
+        swell: 0.0,
     }
 }
 
@@ -58,7 +61,7 @@ pub const UNITS_PER_TILE: f32 = 64.0;
 pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 
 /// La spiaggia del mondo rosso, dal piano più lontano al primo piano.
-pub const BEACH: [Layer; 7] = [
+pub const BEACH: [Layer; 9] = [
     Layer {
         blur: 4,
         ..layer(
@@ -97,6 +100,7 @@ pub const BEACH: [Layer; 7] = [
     },
     Layer {
         blur: 2,
+        swell: 0.03,
         ..layer(
             "art/beach/sea.svg",
             Vec2::new(0.22, HORIZON_RISE),
@@ -109,6 +113,7 @@ pub const BEACH: [Layer; 7] = [
     },
     Layer {
         blur: 1,
+        swell: 0.06,
         ..layer(
             "art/beach/sea_glints.svg",
             Vec2::new(0.22, HORIZON_RISE),
@@ -117,6 +122,31 @@ pub const BEACH: [Layer; 7] = [
             -49.0,
             0.15,
             -0.35,
+        )
+    },
+    Layer {
+        blur: 1,
+        swell: 0.09,
+        ..layer(
+            "art/beach/sea_waves.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            GLINTS_UNITS,
+            HORIZON_Y - GLINTS_UNITS / UNITS_PER_TILE,
+            -48.5,
+            0.15,
+            0.22,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/beach/dunes_back.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -41.0,
+            0.05,
+            0.0,
         )
     },
     Layer {
@@ -164,6 +194,18 @@ pub const HORIZON_RISE: f32 = 0.15;
 #[must_use]
 pub fn layer_y(y: f32, camera_y: f32, factor: f32) -> f32 {
     y + (camera_y - REST_CAMERA_Y) * (1.0 - factor)
+}
+
+/// Quante volte al secondo si gonfia il mare.
+const SWELL_RATE: f32 = 0.2;
+
+/// Il gonfiarsi del mare adesso, da -1 a 1: ogni piano con il suo ritmo, così le onde si
+/// incrociano.
+#[must_use]
+pub fn swell(seconds: f32, layer: usize) -> f32 {
+    #[allow(clippy::cast_precision_loss)]
+    let layer = layer as f32;
+    (std::f32::consts::TAU * SWELL_RATE * (1.0 + 0.3 * layer) * seconds + layer).sin()
 }
 
 /// La vista più larga che lo sfondo copre, in caselle: uno schermo ultra-largo.
@@ -248,7 +290,8 @@ fn scroll_backdrop(
             backdrop.copy,
             layer.drift * time.elapsed_secs(),
         );
-        transform.translation.y = layer_y(layer.bottom, camera.translation.y, layer.factor.y);
+        transform.translation.y = layer_y(layer.bottom, camera.translation.y, layer.factor.y)
+            + layer.swell * swell(time.elapsed_secs(), backdrop.layer);
     }
 }
 

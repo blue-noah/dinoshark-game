@@ -3,6 +3,9 @@
 //! Un animaletto demoniaco va avanti e indietro sulla sua piattaforma e spinge via il dinoshark
 //! che lo tocca di lato. Torna normale se il dinoshark gli salta sopra o dà una testata alla
 //! piattaforma su cui cammina; da normale passeggia tranquillo e non spinge più nessuno.
+//!
+//! I demonietti sono diavoletti che volano avanti e indietro intorno a casa loro. Tornati normali
+//! diventano angioletti e salgono in cielo, senza più toccare nessuno.
 
 use glam::{IVec2, Vec2};
 
@@ -18,10 +21,11 @@ pub const CRITTER_SIZE: Vec2 = Vec2::new(0.8, 0.6);
 pub enum Species {
     Crab,
     Snail,
+    Imp,
 }
 
 impl Species {
-    pub const ALL: [Self; 2] = [Self::Crab, Self::Snail];
+    pub const ALL: [Self; 3] = [Self::Crab, Self::Snail, Self::Imp];
 
     /// Il simbolo nei livelli disegnati a caratteri: maiuscolo, perché le minuscole sono i cibi.
     #[must_use]
@@ -29,6 +33,7 @@ impl Species {
         match self {
             Self::Crab => 'G',
             Self::Snail => 'L',
+            Self::Imp => 'D',
         }
     }
 
@@ -45,6 +50,7 @@ impl Species {
         match self {
             Self::Crab => "crab",
             Self::Snail => "snail",
+            Self::Imp => "imp",
         }
     }
 
@@ -54,9 +60,23 @@ impl Species {
         match self {
             Self::Crab => 1.6,
             Self::Snail => 0.7,
+            Self::Imp => 1.2,
         }
     }
+
+    /// Vola invece di camminare: non ha bisogno di terra sotto.
+    #[must_use]
+    pub fn flies(self) -> bool {
+        self == Self::Imp
+    }
 }
+
+/// Quanto lontano da casa vola un demonietto, in caselle.
+pub const PATROL: f32 = 2.5;
+/// Un demonietto vola un po' sopra il fondo della casella in cui è disegnato.
+pub const HOVER: f32 = 0.2;
+/// Da angioletto sale in cielo a questa velocità, in caselle al secondo.
+pub const RISE_SPEED: f32 = 1.5;
 
 /// Da normale un animaletto passeggia più piano.
 pub const CALM_SPEED_FACTOR: f32 = 0.5;
@@ -71,6 +91,8 @@ pub struct Critter {
     /// +1 verso destra, -1 verso sinistra.
     pub direction: f32,
     pub demonic: bool,
+    /// Dove è nato: un demonietto non se ne allontana più di [`PATROL`].
+    pub home: Vec2,
 }
 
 impl Critter {
@@ -78,11 +100,14 @@ impl Critter {
     /// che arriva da lì.
     #[must_use]
     pub fn new(species: Species, tile: IVec2) -> Self {
+        let hover = if species.flies() { HOVER } else { 0.0 };
+        let position = tile.as_vec2() + Vec2::new(0.5, hover);
         Self {
             species,
-            position: tile.as_vec2() + Vec2::new(0.5, 0.0),
+            position,
             direction: -1.0,
             demonic: true,
+            home: position,
         }
     }
 
@@ -101,8 +126,17 @@ impl Critter {
     #[must_use]
     pub fn step(&self, level: &Level) -> Self {
         let mut next = *self;
+        if self.species.flies() && !self.demonic {
+            next.position.y += RISE_SPEED * TICK_SECONDS;
+            return next;
+        }
         let x = self.position.x + self.direction * self.speed() * TICK_SECONDS;
-        if self.can_stand(x, self.direction, level) {
+        let free = if self.species.flies() {
+            self.can_fly(x, self.direction, level)
+        } else {
+            self.can_stand(x, self.direction, level)
+        };
+        if free {
             next.position.x = x;
         } else {
             next.direction = -self.direction;
@@ -129,6 +163,12 @@ impl Critter {
         let row = self.row();
         let floor = level.tile(column, row - 1);
         !level.is_solid(column, row) && matches!(floor, Tile::Solid | Tile::Bridge)
+    }
+
+    /// Con il centro in `x`, il lato verso `direction` non entra in un muro e casa è vicina.
+    fn can_fly(&self, x: f32, direction: f32, level: &Level) -> bool {
+        let column = tile_of(x + direction * CRITTER_SIZE.x / 2.0);
+        !level.is_solid(column, self.row()) && (x - self.home.x).abs() <= PATROL
     }
 
     /// La riga in cui sta il corpo.

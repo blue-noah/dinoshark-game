@@ -173,7 +173,7 @@ pub(crate) fn spawn_rainbow_sparkles(commands: &mut Commands, at: Vec2, count: u
     }
 }
 
-fn spawn_sparkles(commands: &mut Commands, at: Vec2, color: Color, count: usize) {
+pub(crate) fn spawn_sparkles(commands: &mut Commands, at: Vec2, color: Color, count: usize) {
     for direction in sparkle_directions(count) {
         spawn_sparkle(commands, at, color, direction);
     }

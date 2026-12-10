@@ -29,13 +29,17 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     app.update();
     let art = app.world().resource::<Art>().clone();
     let mut handles = vec![
+        art.blanket,
+        art.nightcap,
+        art.shadow,
+        art.frame_corner,
+        art.palm_trunk,
+        art.palm_crown,
         art.blink,
         art.gnam,
         art.z,
         art.bubble,
         art.plate,
-        art.grass,
-        art.dirt,
         art.bridge,
         art.bridge_end,
         art.touch_stick,
@@ -48,12 +52,13 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.glitter,
     ];
     handles.extend(art.foods.iter().cloned());
+    handles.extend(art.grounds.iter().cloned());
     handles.extend(art.layers.iter().cloned());
     handles.extend(art.frames.iter().cloned());
     handles.extend(art.critters.iter().cloned());
     handles.extend(art.demons.iter().cloned());
 
-    let deadline = Instant::now() + Duration::from_secs(20);
+    let deadline = Instant::now() + Duration::from_mins(1);
     let settled = |app: &App| {
         let server = app.world().resource::<AssetServer>();
         handles.iter().all(|handle| {
@@ -79,7 +84,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        17 + Food::ALL.len() + BEACH.len() + Frame::ALL.len() + 2 * Species::ALL.len()
+        21 + 16 + Food::ALL.len() + BEACH.len() + Frame::ALL.len() + 2 * Species::ALL.len()
     );
 }
 

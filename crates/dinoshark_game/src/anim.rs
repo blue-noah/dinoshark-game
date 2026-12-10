@@ -10,6 +10,7 @@ use crate::art::Art;
 use crate::bedtime::{CAP_DROP, Nightcap};
 use crate::day::{Day, DayEvent};
 use crate::shake::{Shake, shake_offset};
+use crate::swallow::Swallowed;
 use crate::view::{DINOSHARK_SIZE, DinosharkBody, DinosharkSprite, FoodSprite, Lit};
 
 /// Un fotogramma del dinoshark.
@@ -327,7 +328,7 @@ fn shown(visible: bool) -> Visibility {
 pub(crate) fn bob_foods(
     day: Res<Day>,
     time: Res<Time>,
-    mut foods: Query<(&FoodSprite, Option<&Shake>, &mut Transform)>,
+    mut foods: Query<(&FoodSprite, Option<&Shake>, &mut Transform), Without<Swallowed>>,
 ) {
     let tiles = day.simulation.level().foods();
     for (food, shake, mut transform) in &mut foods {

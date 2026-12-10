@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use bevy::asset::uuid::Uuid;
-use dinoshark_core::{Level, Simulation, Species};
+use dinoshark_core::{Level, Simulation};
 
 use super::*;
 use crate::feedback::Sparkle;
@@ -159,5 +159,48 @@ fn given_a_critter_purified_when_the_next_step_is_drawn_then_rainbow_sparkles_bu
     assert_eq!(sparkles(&mut app), PURIFY_SPARKLES);
     assert!(app.world().get::<Wobble>(snail).is_some());
     assert!(app.world().get::<Wobble>(crab).is_none());
-    assert_eq!(Species::ALL.len(), 2);
+}
+
+#[test]
+fn given_someone_flying_when_time_goes_by_then_it_bobs_up_and_down_around_its_height() {
+    let heights: Vec<f32> = (0..100)
+        .map(|step| {
+            #[allow(clippy::cast_precision_loss)]
+            let seconds = step as f32 * 0.01;
+            hover(seconds, 0.0)
+        })
+        .collect();
+
+    assert!(
+        heights
+            .iter()
+            .all(|height| height.abs() <= HOVER_BOB + 1e-6)
+    );
+    assert!(heights.iter().any(|height| *height > HOVER_BOB * 0.9));
+    assert!(heights.iter().any(|height| *height < -HOVER_BOB * 0.9));
+}
+
+#[test]
+fn given_an_imp_when_a_frame_is_drawn_then_it_flies_at_its_height_bobbing() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, CritterPlugin))
+        .add_message::<DayEvent>()
+        .insert_resource(Art {
+            critters: vec![handle(1), handle(2), handle(3)],
+            demons: vec![handle(11), handle(12), handle(13)],
+            ..Art::default()
+        })
+        .insert_resource(Day::new(
+            Level::from_ascii("S...D.\n......\n######").unwrap(),
+        ));
+    let imp = spawn(&mut app, 0);
+
+    app.update();
+
+    let world = app.world();
+    let critter = world.resource::<Day>().simulation.critters()[0];
+    let seconds = world.resource::<Time>().elapsed_secs();
+    let transform = world.get::<Transform>(imp).unwrap();
+    assert!((transform.translation.y - critter.position.y - hover(seconds, phase(0))).abs() < 1e-5);
+    assert_eq!(world.get::<Sprite>(imp).unwrap().image, handle(13));
 }

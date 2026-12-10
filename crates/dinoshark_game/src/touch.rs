@@ -50,6 +50,21 @@ pub struct Screen {
 }
 
 impl Screen {
+    /// Lo schermo di una finestra grande `size` punti: i comandi stanno anche dentro la cornice.
+    #[must_use]
+    pub fn new(size: Vec2, safe: SafeArea) -> Self {
+        let frame = crate::frame::margin(size);
+        Self {
+            size,
+            safe: SafeArea {
+                left: safe.left.max(frame),
+                right: safe.right.max(frame),
+                top: safe.top.max(frame),
+                bottom: safe.bottom.max(frame),
+            },
+        }
+    }
+
     /// Dove aspetta la levetta quando nessun pollice la tiene: in basso a sinistra.
     #[must_use]
     pub fn stick_rest(&self) -> Vec2 {
@@ -305,10 +320,7 @@ fn read_fingers(
     safe: Res<SafeArea>,
     mut controls: ResMut<TouchControls>,
 ) {
-    let screen = Screen {
-        size: window.size(),
-        safe: *safe,
-    };
+    let screen = Screen::new(window.size(), *safe);
     let fingers: Vec<Finger> = touches
         .iter()
         .map(|touch| Finger {
@@ -343,10 +355,7 @@ fn draw_controls(
     } else {
         Visibility::Hidden
     };
-    let screen = Screen {
-        size: window.size(),
-        safe: *safe,
-    };
+    let screen = Screen::new(window.size(), *safe);
     for (part, mut sprite, mut transform) in &mut parts {
         let look = look(*part, &controls, &screen);
         let at = screen.to_view(look.center);

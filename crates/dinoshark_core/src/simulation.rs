@@ -130,7 +130,9 @@ impl Simulation {
             let (body_min, body_max) = self.body();
             let (critter_min, critter_max) = critter.bounds();
             let touching = body_min.cmplt(critter_max).all() && body_max.cmpgt(critter_min).all();
-            if !touching {
+            // Un angioletto non tocca più nessuno.
+            let angel = critter.species.flies() && !critter.demonic;
+            if !touching || angel {
                 continue;
             }
             let from_above = before.position.y >= critter.position.y + CRITTER_SIZE.y / 2.0
@@ -169,12 +171,9 @@ impl Simulation {
             *speed = speed.clamp(-self.tuning.shove_speed, self.tuning.shove_speed);
         } else {
             self.dinoshark.position.x -= side * overlap;
-            // Contro l'animaletto il dinoshark perde la velocità, ma può sempre andarsene.
-            *speed = if side > 0.0 {
-                speed.min(0.0)
-            } else {
-                speed.max(0.0)
-            };
+            // Contro l'animaletto il dinoshark perde la velocità verso di lui, ma può sempre
+            // andarsene: `side` vale 1 o -1.
+            *speed = (*speed * side).min(0.0) * side;
         }
     }
 
@@ -204,10 +203,9 @@ impl Simulation {
 
     /// L'animaletto ancora demoniaco il cui corpo ha il centro in questa casella, se c'è.
     fn demonic_critter_at(&self, tile: IVec2) -> Option<&Critter> {
-        self.critters.iter().find(|critter| {
-            let center = critter.position + Vec2::new(0.0, CRITTER_SIZE.y / 2.0);
-            critter.demonic && IVec2::new(tile_of(center.x), tile_of(center.y)) == tile
-        })
+        self.critters
+            .iter()
+            .find(|critter| critter.demonic && critter.standing_on() + IVec2::Y == tile)
     }
 
     /// I cibi mangiati oggi, nell'ordine: il riepilogo della sera.
@@ -692,6 +690,7 @@ mod tests {
         let dinoshark = simulation.dinoshark();
         assert!(critter.position.x + CRITTER_SIZE.x / 2.0 <= 4.0);
         assert!(critter.position.x - dinoshark.position.x >= gap(&simulation) - 1e-4);
+        assert!(dinoshark.velocity.x.abs() < f32::EPSILON);
     }
 
     #[test]
@@ -706,6 +705,39 @@ mod tests {
         assert!(critter.position.x - CRITTER_SIZE.x / 2.0 >= 1.0);
         assert!(dinoshark.position.x - critter.position.x >= gap(&simulation) - 1e-4);
         assert!(dinoshark.velocity.x.abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_a_purified_critter_overlapping_the_dinoshark_when_a_step_runs_then_it_is_pushed_just_enough()
+     {
+        let mut simulation = calm("S.L.....\n########");
+        simulation.dinoshark.position = Vec2::new(2.0, 1.0);
+        simulation.dinoshark.velocity = Vec2::ZERO;
+        simulation.dinoshark.grounded = true;
+        simulation.critters[0] = Critter {
+            position: Vec2::new(2.5, 1.0),
+            direction: -1.0,
+            ..Critter::new(crate::critter::Species::Snail, IVec2::new(2, 1))
+        };
+        simulation.critters[0].purify();
+
+        simulation.step(Intent::default());
+
+        let critter = simulation.critters()[0];
+        let distance = critter.position.x - simulation.dinoshark().position.x;
+        assert!((distance - gap(&simulation)).abs() < 1e-4, "{distance}");
+    }
+
+    #[test]
+    fn given_a_custom_tuning_when_starting_a_day_then_the_day_keeps_it() {
+        let tuning = Tuning {
+            run_speed: 1.0,
+            ..Tuning::default()
+        };
+
+        let simulation = Simulation::new(Level::from_ascii("S\n#").unwrap(), tuning);
+
+        assert_eq!(*simulation.tuning(), tuning);
     }
 
     #[test]
@@ -732,6 +764,48 @@ mod tests {
         assert!(critter.position.x < 5.0, "{}", critter.position.x);
         assert!(dinoshark.position.x - critter.position.x >= gap(&simulation) - 1e-4);
         assert!((critter.direction + 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn given_the_dinoshark_falling_on_the_upper_half_of_a_critter_when_they_meet_then_it_counts_as_from_above()
+     {
+        let mut simulation = simulation("S...\n..G.\n####");
+        let critter = simulation.critters()[0];
+        simulation.dinoshark.position = critter.position + Vec2::new(0.0, CRITTER_SIZE.y * 0.75);
+        simulation.dinoshark.velocity = Vec2::new(0.0, -1.0);
+        simulation.dinoshark.grounded = false;
+
+        let events = simulation.step(Intent::default());
+
+        assert!(events.contains(&Event::Purified(0)), "{events:?}");
+    }
+
+    #[test]
+    fn given_a_demonic_imp_below_when_the_dinoshark_falls_on_it_then_it_becomes_an_angel_and_flies_away()
+     {
+        let mut simulation = simulation("S.\n..\n..\nD.\n..\n##");
+
+        let events = run(&mut simulation, Intent::default(), 40);
+
+        assert!(events.contains(&Event::Purified(0)));
+        assert!(events.contains(&Event::Bounced));
+        let imp = simulation.critters()[0];
+        assert!(!imp.demonic && imp.position.y > imp.home.y);
+    }
+
+    #[test]
+    fn given_an_angel_in_the_way_when_the_dinoshark_walks_into_it_then_it_passes_through() {
+        let mut simulation = calm("S..D....\n##......\n########");
+        simulation.critters[0].position = Vec2::new(3.5, 1.0);
+
+        let events = run(&mut simulation, right(), 90);
+
+        assert!(
+            events
+                .iter()
+                .all(|event| !matches!(event, Event::Bounced | Event::Pushed))
+        );
+        assert!(simulation.dinoshark().position.x > 5.0);
     }
 
     #[test]

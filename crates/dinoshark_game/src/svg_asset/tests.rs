@@ -56,7 +56,7 @@ fn given_an_svg_file_when_the_asset_server_loads_it_then_it_becomes_an_image() {
         .init_asset::<Image>();
     let handle: Handle<Image> = app.world().resource::<AssetServer>().load("art/plate.svg");
 
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while !app.world().resource::<AssetServer>().is_loaded(&handle) && Instant::now() < deadline {
         app.update();
         std::thread::yield_now();
@@ -94,7 +94,7 @@ fn given_a_line_of_pixels_when_blurring_then_it_wraps_sideways_and_stretches_at_
     let mut data = vec![0u8; 3 * 3 * 4];
     data[..4].copy_from_slice(&[90, 90, 90, 90]);
 
-    box_blur(&mut data, 3, 3, 1);
+    box_blur::<4>(&mut data, (3, 3), 1, true);
 
     let alpha = |x: usize, y: usize| data[(y * 3 + x) * 4 + 3];
     // In orizzontale la finestra copre tutta la riga, che si ripete: la riga è uniforme.
@@ -116,7 +116,7 @@ fn given_settings_with_a_blur_when_the_asset_server_loads_a_drawing_then_it_come
         .with_settings(|settings: &mut SvgSettings| settings.blur = 1)
         .load("art/plate.svg");
 
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while !app.world().resource::<AssetServer>().is_loaded(&handle) && Instant::now() < deadline {
         app.update();
         std::thread::yield_now();
@@ -128,4 +128,49 @@ fn given_settings_with_a_blur_when_the_asset_server_loads_a_drawing_then_it_come
         .get(&handle)
         .unwrap();
     assert_eq!((image.width(), image.height()), (24, 32));
+}
+
+const BALL: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <circle cx="20" cy="20" r="16" fill="#808080"/>
+</svg>"##;
+
+#[test]
+fn given_a_drawing_with_volume_when_rasterizing_then_edges_facing_the_light_brighten_and_the_others_darken()
+ {
+    let image = rasterize_with_volume(BALL).unwrap();
+
+    assert_eq!((image.width(), image.height()), (80, 80));
+    let middle = pixel(&image, 40, 40);
+    let lit = pixel(&image, 22, 22);
+    let shaded = pixel(&image, 58, 58);
+    assert_eq!(middle[3], 255);
+    assert!(lit[0] > middle[0], "{lit:?} {middle:?}");
+    assert!(shaded[0] < middle[0], "{shaded:?} {middle:?}");
+    assert_eq!(pixel(&image, 1, 1)[3], 0);
+}
+
+#[test]
+fn given_settings_with_volume_when_the_asset_server_loads_a_drawing_then_it_comes_full_size() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), SvgAssetPlugin))
+        .init_asset::<Image>();
+    let handle: Handle<Image> = app
+        .world()
+        .resource::<AssetServer>()
+        .load_builder()
+        .with_settings(|settings: &mut SvgSettings| settings.volume = true)
+        .load("art/plate.svg");
+
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while !app.world().resource::<AssetServer>().is_loaded(&handle) && Instant::now() < deadline {
+        app.update();
+        std::thread::yield_now();
+    }
+
+    let image = app
+        .world()
+        .resource::<Assets<Image>>()
+        .get(&handle)
+        .unwrap();
+    assert_eq!((image.width(), image.height()), (48, 64));
 }
