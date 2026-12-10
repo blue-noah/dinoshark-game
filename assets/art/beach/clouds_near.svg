@@ -1,31 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 224">
-  <!-- Cumuli gonfi sopra l'orizzonte: luce dall'alto, ombra lilla sotto. Niente tocca i bordi. -->
-  <defs>
-    <linearGradient id="puff" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.55" stop-color="#f6f3fb"/>
-      <stop offset="1" stop-color="#d9d3ec"/>
-    </linearGradient>
-    <linearGradient id="puff-back" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#f3f0fa"/>
-      <stop offset="1" stop-color="#cdc6e3"/>
-    </linearGradient>
-  </defs>
-  <g fill="url(#puff-back)" opacity="0.9">
-    <circle cx="300" cy="150" r="52"/><circle cx="372" cy="128" r="66"/><circle cx="452" cy="150" r="50"/>
-    <circle cx="1260" cy="160" r="44"/><circle cx="1320" cy="140" r="58"/><circle cx="1388" cy="162" r="42"/>
+  <!-- Cumuli morbidi sopra l'orizzonte: generato da tools/beach_clouds.py. Niente tocca i bordi. -->
+  <radialGradient id="light"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="body0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="46" y2="204">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#f7f3fc"/><stop offset="1" stop-color="#e2daf1"/>
+  </linearGradient>
+  <clipPath id="base0"><rect x="184" y="0" width="350" height="204"/></clipPath>
+  <g clip-path="url(#base0)">
+    <g fill="#c8bee0"><circle cx="226" cy="176" r="34"/><circle cx="280" cy="150" r="52"/><circle cx="350" cy="116" r="70"/><circle cx="428" cy="142" r="56"/><circle cx="490" cy="172" r="36"/><circle cx="318" cy="170" r="46"/><circle cx="400" cy="178" r="40"/></g>
+    <g fill="url(#body0)"><circle cx="226" cy="171.2" r="31.3"/><circle cx="280" cy="142.7" r="47.8"/><circle cx="350" cy="106.2" r="64.4"/><circle cx="428" cy="134.2" r="51.5"/><circle cx="490" cy="167.0" r="33.1"/><circle cx="318" cy="163.6" r="42.3"/><circle cx="400" cy="172.4" r="36.8"/></g>
+    <g fill="url(#light)"><circle cx="269.6" cy="133.4" r="36.4"/><circle cx="336.0" cy="93.6" r="49.0"/><circle cx="416.8" cy="124.1" r="39.2"/></g>
   </g>
-  <g fill="url(#puff)">
-    <circle cx="220" cy="172" r="40"/><circle cx="276" cy="150" r="56"/><circle cx="350" cy="120" r="72"/>
-    <circle cx="430" cy="146" r="58"/><circle cx="494" cy="174" r="38"/>
-    <rect x="200" y="172" width="310" height="40" rx="20"/>
-    <circle cx="860" cy="184" r="30"/><circle cx="904" cy="166" r="42"/><circle cx="956" cy="178" r="32"/>
-    <rect x="836" y="184" width="144" height="26" rx="13"/>
-    <circle cx="1440" cy="176" r="36"/><circle cx="1496" cy="148" r="54"/><circle cx="1566" cy="130" r="64"/>
-    <circle cx="1640" cy="156" r="50"/><circle cx="1700" cy="180" r="32"/>
-    <rect x="1414" y="176" width="306" height="38" rx="19"/>
+  <linearGradient id="body1" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="128" y2="206">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#f7f3fc"/><stop offset="1" stop-color="#e2daf1"/>
+  </linearGradient>
+  <clipPath id="base1"><rect x="832" y="0" width="156" height="206"/></clipPath>
+  <g clip-path="url(#base1)">
+    <g fill="#c8bee0"><circle cx="864" cy="186" r="24"/><circle cx="904" cy="166" r="38"/><circle cx="952" cy="180" r="28"/><circle cx="884" cy="192" r="22"/></g>
+    <g fill="url(#body1)"><circle cx="864" cy="182.6" r="22.1"/><circle cx="904" cy="160.7" r="35.0"/><circle cx="952" cy="176.1" r="25.8"/><circle cx="884" cy="188.9" r="20.2"/></g>
+    <g fill="url(#light)"></g>
   </g>
-  <g fill="#ffffff" opacity="0.7">
-    <ellipse cx="336" cy="84" rx="30" ry="14"/><ellipse cx="1550" cy="96" rx="28" ry="12"/><ellipse cx="896" cy="140" rx="16" ry="8"/>
+  <linearGradient id="body2" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="60" y2="208">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#f7f3fc"/><stop offset="1" stop-color="#e2daf1"/>
+  </linearGradient>
+  <clipPath id="base2"><rect x="1402" y="0" width="338" height="208"/></clipPath>
+  <g clip-path="url(#base2)">
+    <g fill="#c8bee0"><circle cx="1442" cy="178" r="32"/><circle cx="1500" cy="148" r="52"/><circle cx="1570" cy="124" r="64"/><circle cx="1644" cy="152" r="50"/><circle cx="1702" cy="180" r="30"/><circle cx="1540" cy="176" r="42"/><circle cx="1612" cy="180" r="40"/></g>
+    <g fill="url(#body2)"><circle cx="1442" cy="173.5" r="29.4"/><circle cx="1500" cy="140.7" r="47.8"/><circle cx="1570" cy="115.0" r="58.9"/><circle cx="1644" cy="145.0" r="46.0"/><circle cx="1702" cy="175.8" r="27.6"/><circle cx="1540" cy="170.1" r="38.6"/><circle cx="1612" cy="174.4" r="36.8"/></g>
+    <g fill="url(#light)"><circle cx="1489.6" cy="131.4" r="36.4"/><circle cx="1557.2" cy="103.5" r="44.8"/><circle cx="1634.0" cy="136.0" r="35.0"/></g>
+  </g>
+  <linearGradient id="body3" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="66" y2="120">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#f7f3fc"/><stop offset="1" stop-color="#e2daf1"/>
+  </linearGradient>
+  <clipPath id="base3"><rect x="1124" y="0" width="112" height="120"/></clipPath>
+  <g clip-path="url(#base3)">
+    <g fill="#c8bee0"><circle cx="1150" cy="104" r="18"/><circle cx="1178" cy="92" r="26"/><circle cx="1210" cy="104" r="18"/></g>
+    <g fill="url(#body3)"><circle cx="1150" cy="101.5" r="16.6"/><circle cx="1178" cy="88.4" r="23.9"/><circle cx="1210" cy="101.5" r="16.6"/></g>
+    <g fill="url(#light)"></g>
   </g>
 </svg>

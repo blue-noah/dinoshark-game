@@ -27,6 +27,10 @@ pub struct Layer {
     pub haze: f32,
     /// Quanto scorre da solo, in caselle al secondo: il vento sulle nuvole, le onde sul mare.
     pub drift: f32,
+    /// Quanto è sfumato, in unità del disegno: più è lontano, più è sfumato.
+    pub blur: u8,
+    /// Quanto sale e scende piano, in caselle: il mare che si gonfia.
+    pub swell: f32,
 }
 
 const fn layer(
@@ -46,6 +50,8 @@ const fn layer(
         z,
         haze,
         drift,
+        blur: 0,
+        swell: 0.0,
     }
 }
 
@@ -55,70 +61,118 @@ pub const UNITS_PER_TILE: f32 = 64.0;
 pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 
 /// La spiaggia del mondo rosso, dal piano più lontano al primo piano.
-pub const BEACH: [Layer; 7] = [
-    layer(
-        "art/beach/clouds_far.svg",
-        Vec2::new(0.04, 0.08),
-        288.0,
-        6.0,
-        -80.0,
-        0.3,
-        0.12,
-    ),
-    layer(
-        "art/beach/islands.svg",
-        Vec2::new(0.1, HORIZON_RISE),
-        168.0,
-        HORIZON_Y - 0.3,
-        -70.0,
-        0.45,
-        0.0,
-    ),
-    layer(
-        "art/beach/clouds_near.svg",
-        Vec2::new(0.16, HORIZON_RISE),
-        224.0,
-        HORIZON_Y + 0.4,
-        -60.0,
-        0.2,
-        0.25,
-    ),
-    layer(
-        "art/beach/sea.svg",
-        Vec2::new(0.22, HORIZON_RISE),
-        SEA_UNITS,
-        HORIZON_Y - SEA_UNITS / UNITS_PER_TILE,
-        -50.0,
-        0.15,
-        0.0,
-    ),
-    layer(
-        "art/beach/sea_glints.svg",
-        Vec2::new(0.22, HORIZON_RISE),
-        GLINTS_UNITS,
-        HORIZON_Y - GLINTS_UNITS / UNITS_PER_TILE,
-        -49.0,
-        0.15,
-        -0.35,
-    ),
-    layer(
-        "art/beach/dunes.svg",
-        Vec2::new(0.5, 0.5),
-        576.0,
-        -1.5,
-        -40.0,
-        0.05,
-        0.0,
-    ),
-    layer(
-        "art/beach/front.svg",
-        Vec2::new(1.3, 1.3),
-        96.0,
-        -0.8,
-        5.0,
-        0.0,
-        0.0,
-    ),
+pub const BEACH: [Layer; 9] = [
+    Layer {
+        blur: 4,
+        ..layer(
+            "art/beach/clouds_far.svg",
+            Vec2::new(0.04, 0.08),
+            288.0,
+            6.0,
+            -80.0,
+            0.3,
+            0.12,
+        )
+    },
+    Layer {
+        blur: 4,
+        ..layer(
+            "art/beach/islands.svg",
+            Vec2::new(0.1, HORIZON_RISE),
+            168.0,
+            HORIZON_Y - 0.3,
+            -70.0,
+            0.45,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/beach/clouds_near.svg",
+            Vec2::new(0.16, HORIZON_RISE),
+            224.0,
+            HORIZON_Y + 0.4,
+            -60.0,
+            0.2,
+            0.25,
+        )
+    },
+    Layer {
+        blur: 2,
+        swell: 0.03,
+        ..layer(
+            "art/beach/sea.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            SEA_UNITS,
+            HORIZON_Y - SEA_UNITS / UNITS_PER_TILE,
+            -50.0,
+            0.15,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        swell: 0.06,
+        ..layer(
+            "art/beach/sea_glints.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            GLINTS_UNITS,
+            HORIZON_Y - GLINTS_UNITS / UNITS_PER_TILE,
+            -49.0,
+            0.15,
+            -0.35,
+        )
+    },
+    Layer {
+        blur: 1,
+        swell: 0.09,
+        ..layer(
+            "art/beach/sea_waves.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            GLINTS_UNITS,
+            HORIZON_Y - GLINTS_UNITS / UNITS_PER_TILE,
+            -48.5,
+            0.15,
+            0.22,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/beach/dunes_back.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -41.0,
+            0.05,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/beach/dunes.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -40.0,
+            0.05,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/beach/front.svg",
+            Vec2::new(1.3, 1.3),
+            96.0,
+            -0.8,
+            5.0,
+            0.0,
+            0.0,
+        )
+    },
 ];
 
 /// Altezza del mare, in unità: scende tanto da restare dietro le dune anche quando la telecamera
@@ -140,6 +194,18 @@ pub const HORIZON_RISE: f32 = 0.15;
 #[must_use]
 pub fn layer_y(y: f32, camera_y: f32, factor: f32) -> f32 {
     y + (camera_y - REST_CAMERA_Y) * (1.0 - factor)
+}
+
+/// Quante volte al secondo si gonfia il mare.
+const SWELL_RATE: f32 = 0.2;
+
+/// Il gonfiarsi del mare adesso, da -1 a 1: ogni piano con il suo ritmo, così le onde si
+/// incrociano.
+#[must_use]
+pub fn swell(seconds: f32, layer: usize) -> f32 {
+    #[allow(clippy::cast_precision_loss)]
+    let layer = layer as f32;
+    (std::f32::consts::TAU * SWELL_RATE * (1.0 + 0.3 * layer) * seconds + layer).sin()
 }
 
 /// La vista più larga che lo sfondo copre, in caselle: uno schermo ultra-largo.
@@ -224,7 +290,8 @@ fn scroll_backdrop(
             backdrop.copy,
             layer.drift * time.elapsed_secs(),
         );
-        transform.translation.y = layer_y(layer.bottom, camera.translation.y, layer.factor.y);
+        transform.translation.y = layer_y(layer.bottom, camera.translation.y, layer.factor.y)
+            + layer.swell * swell(time.elapsed_secs(), backdrop.layer);
     }
 }
 

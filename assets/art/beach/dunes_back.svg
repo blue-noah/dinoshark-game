@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 576">
+  <!-- La duna dietro le palme. Il profilo combacia ai bordi. -->
+  <defs>
+    <linearGradient id="dune-back" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#f7e2b6"/>
+      <stop offset="1" stop-color="#e9c98f"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 128)">
+    <path d="M0 200 C140 196 220 170 340 168 C470 166 540 196 680 198 C820 200 900 160 1040 158 C1180 156 1260 194 1400 196 C1540 198 1620 172 1760 170 C1880 168 1960 198 2048 200 L2048 448 L0 448 Z" fill="url(#dune-back)"/>
+  </g>
+</svg>

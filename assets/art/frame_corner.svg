@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- L'angolo arrotondato della cornice, in alto a sinistra: pieno fuori dal quarto di cerchio. -->
+  <path d="M0 0 H64 A64 64 0 0 0 0 64 Z" fill="#ffffff"/>
+</svg>

@@ -8,17 +8,24 @@ use bevy::prelude::*;
 
 pub mod anim;
 pub mod art;
+pub mod bedtime;
 pub mod bridge;
+pub mod critter;
 pub mod day;
 pub mod daylight;
 pub mod feedback;
+pub mod frame;
 pub mod input;
 pub mod level_asset;
 pub mod palette;
+pub mod palms;
 pub mod parallax;
 pub mod recap;
+pub mod shadow;
+pub mod shake;
 pub mod sky;
 pub mod svg_asset;
+pub mod swallow;
 pub mod touch;
 pub mod view;
 pub mod window;
@@ -39,8 +46,17 @@ impl Plugin for GamePlugin {
             sky::SkyPlugin,
             parallax::ParallaxPlugin,
             recap::RecapPlugin,
+        ))
+        .add_plugins((
             anim::AnimPlugin,
             bridge::BridgePlugin,
+            critter::CritterPlugin,
+            shake::ShakePlugin,
+            bedtime::BedtimePlugin,
+            shadow::ShadowPlugin,
+            frame::FramePlugin,
+            swallow::SwallowPlugin,
+            palms::PalmsPlugin,
             feedback::FeedbackPlugin,
             touch::TouchControlsPlugin,
             window::WindowModePlugin,

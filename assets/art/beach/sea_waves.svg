@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 208">
+  <!-- Le creste delle onde: più grandi e più fitte verso la spiaggia. Scorrono in senso opposto ai
+       luccichii e si gonfiano piano. Niente tocca i bordi. Generato una volta, a mano. -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round">
+    <path d="M52 26 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M168 25 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M275 28 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M350 30 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M422 29 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M497 25 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M597 34 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M675 27 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M789 35 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M900 29 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1038 25 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1168 27 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1248 25 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1340 34 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1423 31 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1537 28 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1646 25 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1720 26 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1837 29 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M1929 31 q7 -5 14 0 q7 5 14 0" stroke-width="1.5" stroke-opacity="0.35"/>
+    <path d="M50 66 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M203 59 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M345 62 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M513 65 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M629 68 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M730 61 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M888 58 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1022 56 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1172 65 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1314 67 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1432 64 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1575 63 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1707 66 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M1882 62 q9 -6 18 0 q9 6 18 0" stroke-width="2.0" stroke-opacity="0.4"/>
+    <path d="M26 102 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M224 106 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M442 97 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M609 102 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M731 100 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M872 95 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M999 103 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M1134 97 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M1301 104 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M1431 99 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M1617 105 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M1835 104 q12 -8 24 0 q12 8 24 0" stroke-width="2.5" stroke-opacity="0.45"/>
+    <path d="M62 144 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M344 151 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M517 142 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M702 143 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M924 147 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M1114 140 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M1327 144 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M1562 151 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M1815 146 q15 -10 30 0 q15 10 30 0" stroke-width="3.0" stroke-opacity="0.5"/>
+    <path d="M88 185 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+    <path d="M449 193 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+    <path d="M805 194 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+    <path d="M1069 189 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+    <path d="M1279 192 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+    <path d="M1481 185 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+    <path d="M1710 186 q19 -13 38 0 q19 13 38 0" stroke-width="3.5" stroke-opacity="0.55"/>
+  </g>
+</svg>

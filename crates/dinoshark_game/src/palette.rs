@@ -5,6 +5,8 @@ use dinoshark_core::Rainbow;
 
 /// Una placca della cresta ancora spenta.
 pub const PLATE_OFF: Color = Color::oklch(0.8, 0.0, 0.0);
+/// La cornice intorno al gioco: un viola notte, che fa risaltare i colori della spiaggia.
+pub const FRAME: Color = Color::oklch(0.33, 0.08, 285.0);
 
 /// Il colore Bevy di un colore dell'arcobaleno.
 #[must_use]

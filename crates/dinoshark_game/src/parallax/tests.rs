@@ -158,7 +158,8 @@ fn given_a_frame_when_the_backdrop_is_drawn_then_each_copy_scrolls_and_takes_the
         let drifted = layer.drift * elapsed;
         let x = copy_x(17.0, layer.factor.x, layer.size.x, backdrop.copy, drifted);
         assert!((transform.translation.x - x).abs() < 1e-4);
-        let y = layer_y(layer.bottom, 7.0, layer.factor.y);
+        let y = layer_y(layer.bottom, 7.0, layer.factor.y)
+            + layer.swell * swell(elapsed, backdrop.layer);
         assert!((transform.translation.y - y).abs() < 1e-5);
         assert!((transform.translation.z - layer.z).abs() < f32::EPSILON);
         assert_eq!(color, layer_tint(&layer, 0.9, 0.25));
@@ -184,6 +185,22 @@ fn given_a_drawing_height_when_making_a_layer_then_its_size_is_in_tiles_and_as_w
     assert!((made.z + 3.0).abs() < f32::EPSILON);
     assert!((made.haze - 0.2).abs() < f32::EPSILON);
     assert!((made.drift - 0.1).abs() < f32::EPSILON);
+    assert_eq!(made.blur, 0);
+}
+
+#[test]
+fn given_the_beach_when_blurring_its_layers_then_the_far_ones_are_softer_than_the_near_ones() {
+    let blur = |path: &str| {
+        BEACH
+            .iter()
+            .find(|layer| layer.path.ends_with(path))
+            .unwrap()
+            .blur
+    };
+
+    assert!(blur("islands.svg") > blur("sea.svg"));
+    assert!(blur("sea.svg") > blur("dunes.svg"));
+    assert!(BEACH.iter().all(|layer| layer.blur > 0));
 }
 
 #[test]
@@ -232,4 +249,28 @@ fn given_the_camera_high_up_when_drawing_the_beach_then_the_sea_still_ends_behin
         let dune_top = layer_y(dunes.bottom + lowest_dune, camera_y, dunes.factor.y);
         assert!(sea_bottom < dune_top, "{camera_y}: {sea_bottom} {dune_top}");
     }
+}
+
+#[test]
+fn given_the_sea_when_time_goes_by_then_its_layers_swell_up_and_down_each_at_its_own_pace() {
+    let waves: Vec<f32> = (0..200)
+        .map(|step| {
+            #[allow(clippy::cast_precision_loss)]
+            let seconds = step as f32 * 0.05;
+            swell(seconds, 3)
+        })
+        .collect();
+
+    assert!(waves.iter().all(|wave| wave.abs() <= 1.0));
+    assert!(waves.iter().any(|wave| *wave > 0.9) && waves.iter().any(|wave| *wave < -0.9));
+    assert!((swell(1.0, 3) - swell(1.0, 4)).abs() > 1e-3);
+    let sea = |path: &str| {
+        BEACH
+            .iter()
+            .find(|layer| layer.path.ends_with(path))
+            .unwrap()
+            .swell
+    };
+    assert!(sea("sea_waves.svg") > sea("sea_glints.svg") && sea("sea_glints.svg") > sea("sea.svg"));
+    assert!(sea("dunes.svg").abs() < f32::EPSILON);
 }

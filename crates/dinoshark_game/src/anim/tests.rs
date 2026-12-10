@@ -354,3 +354,35 @@ fn given_the_dinoshark_asleep_when_the_night_goes_by_then_zs_rise_and_fade_away(
         assert!(transform.translation.y >= snore.from.y - 1e-5);
     }
 }
+
+#[test]
+fn given_a_new_dinoshark_when_it_is_drawn_then_its_nightcap_waits_hidden_above_its_head() {
+    let mut scene = scene(ROAD, Duration::ZERO);
+    let app = &mut scene.app;
+
+    let (transform, visibility) = app
+        .world_mut()
+        .query_filtered::<(&Transform, &Visibility), With<Nightcap>>()
+        .single(app.world())
+        .unwrap();
+    assert_eq!(transform.translation, Vec3::new(0.0, CAP_DROP, 0.06));
+    assert_eq!(*visibility, Visibility::Hidden);
+}
+
+#[test]
+fn given_the_dinoshark_in_bed_when_a_frame_is_drawn_then_it_breathes_still_whatever_its_last_step()
+{
+    let mut scene = scene("S.B....\n#######", Duration::from_millis(100));
+    while !scene.app.world().resource::<Day>().simulation.day_over() {
+        step(&mut scene.app, Horizontal::Right, false, 1);
+    }
+
+    scene.app.update();
+
+    let world = scene.app.world();
+    let cycles = world.get::<Stride>(scene.body).unwrap().cycles;
+    let elapsed = world.resource::<Time>().elapsed_secs();
+    let expected = art().frame(pose(Vec2::ZERO, true, cycles, elapsed));
+    assert_eq!(world.get::<Sprite>(scene.body).unwrap().image, expected);
+    assert!(world.resource::<Day>().simulation.dinoshark().velocity.x > 0.0);
+}

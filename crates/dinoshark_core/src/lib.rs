@@ -3,6 +3,7 @@
 //! Niente I/O, niente orologio, niente caso non controllato, niente Bevy.
 
 pub mod controller;
+pub mod critter;
 pub mod food;
 pub mod intent;
 pub mod level;
@@ -11,6 +12,7 @@ pub mod simulation;
 pub mod tuning;
 
 pub use controller::{Dinoshark, Event};
+pub use critter::{Critter, Species};
 pub use food::{Food, Rainbow};
 pub use intent::{Horizontal, Intent};
 pub use level::{Level, LevelError, Tile};

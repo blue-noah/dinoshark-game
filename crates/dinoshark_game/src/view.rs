@@ -11,7 +11,9 @@ use dinoshark_core::{Level, Rainbow, Tile};
 
 use crate::anim::Frame;
 use crate::art::Art;
+use crate::bedtime::{BED_SIZE, BLANKET_LIFT, BLANKET_SIZE, Blanket};
 use crate::bridge::BridgeTile;
+use crate::critter::{CRITTER_DRAWING, CritterSprite};
 use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
@@ -62,10 +64,10 @@ pub struct DinosharkBody;
 /// Che cosa disegnare in una casella.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileArt {
-    /// Terra con l'erba: una casella solida con il cielo sopra.
-    Grass,
-    /// Terra coperta da altra terra.
-    Dirt,
+    /// Terra: i lati liberi (cielo o vuoto) hanno il bordo e gli angoli arrotondati, e sopra il
+    /// cielo cresce l'erba. Il numero dice quali lati sono liberi, con i bit di [`OPEN_TOP`],
+    /// [`OPEN_RIGHT`], [`OPEN_BOTTOM`] e [`OPEN_LEFT`].
+    Ground(u8),
     Bed,
     /// Un pezzo di ponte arcobaleno.
     Bridge,
@@ -73,6 +75,10 @@ pub enum TileArt {
     BridgeStart,
     BridgeEnd,
 }
+
+/// Lo sprite della casella del livello in queste coordinate.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileSprite(pub IVec2);
 
 /// Lo sprite del cibo `index` di [`Level::foods`].
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +110,6 @@ impl Plugin for ViewPlugin {
                         face_where_going,
                         follow_dinoshark,
                         light_the_scene,
-                        hide_eaten_food,
                         paint_crest,
                     )
                         .run_if(resource_exists::<Day>),
@@ -138,21 +143,34 @@ fn build_scenery(
     let level = day.simulation.level();
     for (position, tile) in tiles(level) {
         let image = match tile {
-            TileArt::Grass => art.grass.clone(),
-            TileArt::Dirt => art.dirt.clone(),
+            TileArt::Ground(open) => art.ground(open),
             TileArt::Bed => art.bed.clone(),
             TileArt::Bridge => art.bridge.clone(),
             TileArt::BridgeStart | TileArt::BridgeEnd => art.bridge_end.clone(),
         };
         let mut scenery = commands.spawn((
             DayScenery,
+            TileSprite(position.floor().as_ivec2()),
             Lit,
             Sprite {
                 flip_x: tile == TileArt::BridgeEnd,
-                ..sprite(image, Vec2::ONE)
+                ..sprite(
+                    image,
+                    if tile == TileArt::Bed {
+                        BED_SIZE
+                    } else {
+                        Vec2::ONE
+                    },
+                )
             },
             Transform::from_translation(position.extend(0.0)),
         ));
+        if tile == TileArt::Bed {
+            // La coperta sta sopra il dinoshark, che sta a 1.
+            scenery.with_children(|bed| {
+                bed.spawn(blanket(&art));
+            });
+        }
         if matches!(
             tile,
             TileArt::Bridge | TileArt::BridgeStart | TileArt::BridgeEnd
@@ -170,6 +188,19 @@ fn build_scenery(
             Lit,
             sprite(art.food(*food), Vec2::splat(FOOD_SIZE)),
             Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
+        ));
+    }
+    for (index, critter) in day.simulation.critters().iter().enumerate() {
+        commands.spawn((
+            DayScenery,
+            CritterSprite(index),
+            Lit,
+            sprite(
+                art.critter(critter.species, critter.demonic),
+                CRITTER_DRAWING,
+            ),
+            Anchor::BOTTOM_CENTER,
+            Transform::from_translation(critter.position.extend(0.8)),
         ));
     }
     commands
@@ -206,6 +237,18 @@ fn build_scenery(
         });
 }
 
+/// La coperta, ripiegata sul materasso finché il dinoshark non va a letto.
+fn blanket(art: &Art) -> impl Bundle {
+    (
+        Blanket,
+        Lit,
+        sprite(art.blanket.clone(), BLANKET_SIZE),
+        Anchor::BOTTOM_CENTER,
+        Transform::from_xyz(0.0, BLANKET_LIFT - 0.5, 1.5),
+        Visibility::Hidden,
+    )
+}
+
 fn sprite(image: Handle<Image>, size: Vec2) -> Sprite {
     Sprite {
         image,
@@ -230,15 +273,6 @@ pub fn plate_placement(color: Rainbow) -> (Vec2, f32) {
     (position, slope.atan())
 }
 
-/// Un cibo mangiato sparisce.
-fn hide_eaten_food(day: Res<Day>, mut foods: Query<(&FoodSprite, &mut Visibility)>) {
-    for (food, mut visibility) in &mut foods {
-        if day.simulation.is_eaten(food.0) {
-            visibility.set_if_neq(Visibility::Hidden);
-        }
-    }
-}
-
 /// Le placche dei mondi completati sono accese.
 fn paint_crest(journey: Res<Journey>, mut plates: Query<(&Plate, &mut Sprite)>) {
     for (plate, mut sprite) in &mut plates {
@@ -259,8 +293,7 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
     coordinates
         .filter_map(|(x, y)| {
             let art = match level.tile(x, y) {
-                Tile::Solid if level.is_solid(x, y + 1) => TileArt::Dirt,
-                Tile::Solid => TileArt::Grass,
+                Tile::Solid => TileArt::Ground(open_sides(level, x, y)),
                 Tile::Bed => TileArt::Bed,
                 Tile::Bridge => bridge_piece(level, x, y),
                 Tile::Empty => return None,
@@ -270,6 +303,28 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
             Some((center, art))
         })
         .collect()
+}
+
+/// I lati di una casella di terra senza terra accanto, uno per bit.
+pub const OPEN_TOP: u8 = 1;
+pub const OPEN_RIGHT: u8 = 2;
+pub const OPEN_BOTTOM: u8 = 4;
+pub const OPEN_LEFT: u8 = 8;
+
+/// Quali lati della casella in `(x, y)` sono liberi. Ai lati il mondo continua e sotto il livello
+/// c'è altra terra: lì il bordo non si vede.
+#[must_use]
+pub fn open_sides(level: &Level, x: i32, y: i32) -> u8 {
+    let open = |x, y| y >= 0 && !level.is_solid(x, y);
+    [
+        (OPEN_TOP, open(x, y + 1)),
+        (OPEN_RIGHT, open(x + 1, y)),
+        (OPEN_BOTTOM, open(x, y - 1)),
+        (OPEN_LEFT, open(x - 1, y)),
+    ]
+    .into_iter()
+    .filter(|(_, free)| *free)
+    .fold(0, |sides, (side, _)| sides | side)
 }
 
 /// Il pezzo di ponte in `(x, y)`: un capo se da quel lato il ponte finisce.
@@ -303,7 +358,7 @@ const FACING_SPEED: f32 = 0.5;
 
 /// Il dinoshark viene disegnato tra il passo precedente e quello attuale, così si muove fluido
 /// anche se lo schermo si aggiorna più spesso della simulazione.
-fn place_dinoshark(
+pub(crate) fn place_dinoshark(
     day: Res<Day>,
     time: Res<Time<Fixed>>,
     mut sprites: Query<&mut Transform, With<DinosharkSprite>>,
@@ -322,7 +377,7 @@ const CAMERA_LIFT: f32 = 2.5;
 /// Quanto in fretta la telecamera raggiunge in verticale il punto da guardare, al secondo.
 const CAMERA_RISE_RATE: f32 = 4.0;
 
-fn follow_dinoshark(
+pub(crate) fn follow_dinoshark(
     day: Res<Day>,
     time: Res<Time>,
     window: Single<&Window, With<PrimaryWindow>>,

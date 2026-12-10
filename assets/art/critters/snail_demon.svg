@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- La lumaca demoniaca: guscio viola con la spirale di fuoco, cornini sulle antenne, occhi rossi. -->
+  <defs>
+    <radialGradient id="aura" cx="0.5" cy="0.6" r="0.5">
+      <stop offset="0.45" stop-color="#9b4dff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#9b4dff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="64" cy="82" rx="64" ry="48" fill="url(#aura)"/>
+  <g stroke="#1e0b2e" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M100 84 L96 56"/><path d="M110 86 L116 60"/>
+  </g>
+  <g stroke="#1e0b2e" stroke-width="5" stroke-linejoin="round">
+    <path d="M10 124 C14 104 30 104 44 108 L92 108 C96 84 120 80 120 104 L120 124 Z" fill="#8a7a9e"/>
+    <path d="M90 50 L86 36 L98 46 Z" fill="#e8344e"/>
+    <path d="M112 52 L118 38 L122 54 Z" fill="#e8344e"/>
+    <circle cx="96" cy="54" r="7" fill="#ffd23f"/>
+    <circle cx="116" cy="58" r="7" fill="#ffd23f"/>
+    <circle cx="58" cy="76" r="36" fill="#4b1f73"/>
+  </g>
+  <path d="M58 76 m0 -6 a6 6 0 1 1 -6 6 a12 12 0 0 1 12 -12 a18 18 0 0 1 18 18 a24 24 0 0 1 -24 24" fill="none" stroke="#ff6a2b" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="44" cy="58" r="8" fill="#ffffff" opacity="0.15"/>
+  <circle cx="97" cy="56" r="3.5" fill="#e8344e"/>
+  <circle cx="117" cy="60" r="3.5" fill="#e8344e"/>
+  <path d="M102 112 L108 116 L113 111 L118 116" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

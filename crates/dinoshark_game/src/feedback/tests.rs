@@ -241,3 +241,104 @@ fn given_a_landing_when_ticks_go_by_then_sand_puffs_slide_away_shrinking_and_van
     tick(&mut app, DUST_TICKS);
     assert!(dust(&mut app).is_empty());
 }
+
+#[test]
+fn given_a_bounce_on_a_critter_when_the_next_step_is_drawn_then_the_dinoshark_is_stretched() {
+    let (mut app, dinoshark) = app_with_dinoshark();
+
+    happens(&mut app, Event::Bounced);
+
+    let stretched = scale(&app, dinoshark);
+    assert!(stretched.y > 1.0 && stretched.x < 1.0, "{stretched}");
+}
+
+#[test]
+fn given_a_push_from_a_critter_when_the_next_step_is_drawn_then_the_dinoshark_is_squashed() {
+    let (mut app, dinoshark) = app_with_dinoshark();
+
+    happens(&mut app, Event::Pushed);
+
+    let squashed = scale(&app, dinoshark);
+    assert!(squashed.x > 1.0 && squashed.y < 1.0, "{squashed}");
+}
+
+#[test]
+fn given_a_bump_or_a_purified_critter_when_the_next_step_is_drawn_then_the_dinoshark_keeps_its_shape()
+ {
+    let (mut app, dinoshark) = app_with_dinoshark();
+
+    happens(&mut app, Event::Bumped(IVec2::new(1, 2)));
+    happens(&mut app, Event::Purified(0));
+
+    assert_eq!(scale(&app, dinoshark), Vec2::ONE);
+}
+
+#[test]
+fn given_rainbow_sparkles_when_they_burst_then_they_take_every_color_in_turn() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+
+    app.world_mut().commands().queue(|world: &mut World| {
+        let mut queue = bevy::ecs::world::CommandQueue::default();
+        let mut commands = Commands::new(&mut queue, world);
+        spawn_rainbow_sparkles(&mut commands, Vec2::ZERO, 12);
+        queue.apply(world);
+    });
+    app.update();
+
+    let colors: Vec<Color> = sparkles(&mut app).iter().map(|sparkle| sparkle.2).collect();
+    assert_eq!(colors.len(), 12);
+    for color in Rainbow::ALL {
+        assert_eq!(
+            colors
+                .iter()
+                .filter(|candidate| **candidate == rainbow(color))
+                .count(),
+            2
+        );
+    }
+}
+
+#[test]
+fn given_a_pushed_dinoshark_when_time_goes_by_then_it_flickers_until_it_can_be_pushed_again() {
+    assert!(flicker_visible(false, 5));
+    assert!(flicker_visible(true, 0));
+    assert!(flicker_visible(true, FLICKER_TICKS - 1));
+    assert!(!flicker_visible(true, FLICKER_TICKS));
+    assert!(flicker_visible(true, FLICKER_TICKS * 2));
+}
+
+#[test]
+fn given_a_critter_pushing_the_dinoshark_when_frames_are_drawn_then_the_dinoshark_flickers() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, DayPlugin, FeedbackPlugin))
+        .init_resource::<Art>()
+        .insert_resource(crate::day::Day::new(
+            Level::from_ascii("S.L....\n#######").unwrap(),
+        ));
+    let dinoshark = app
+        .world_mut()
+        .spawn((DinosharkSprite, Transform::default(), Visibility::Inherited))
+        .id();
+    app.insert_resource(crate::day::PlayerIntent(dinoshark_core::Intent::new(
+        dinoshark_core::Horizontal::Right,
+        false,
+    )));
+    let shielded = |app: &App| {
+        let simulation = &app.world().resource::<Day>().simulation;
+        simulation.dinoshark().shielded(simulation.tuning())
+    };
+    let mut hidden = 0;
+    for _ in 0..90 {
+        app.world_mut().run_schedule(FixedUpdate);
+        app.world_mut().run_schedule(Update);
+        let visibility = *app.world().get::<Visibility>(dinoshark).unwrap();
+        let tick = app.world().resource::<Day>().simulation.tick();
+        assert_eq!(
+            visibility == Visibility::Inherited,
+            flicker_visible(shielded(&app), tick)
+        );
+        hidden += usize::from(visibility == Visibility::Hidden);
+    }
+    assert!(hidden > 0);
+}

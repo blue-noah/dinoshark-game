@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- La lumaca tornata normale: guscio rosa a spirale, guarda a destra. Il corpo tocca il fondo. -->
+  <g stroke="#5a4a1e" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M100 84 L96 56"/><path d="M110 86 L116 60"/>
+  </g>
+  <g stroke="#5a4a1e" stroke-width="5" stroke-linejoin="round">
+    <path d="M10 124 C14 104 30 104 44 108 L92 108 C96 84 120 80 120 104 L120 124 Z" fill="#f2d16b"/>
+    <circle cx="96" cy="54" r="7" fill="#ffffff"/>
+    <circle cx="116" cy="58" r="7" fill="#ffffff"/>
+    <circle cx="58" cy="76" r="36" fill="#ff9ec4"/>
+  </g>
+  <path d="M58 76 m0 -6 a6 6 0 1 1 -6 6 a12 12 0 0 1 12 -12 a18 18 0 0 1 18 18 a24 24 0 0 1 -24 24" fill="none" stroke="#c2477e" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="44" cy="58" r="8" fill="#ffffff" opacity="0.4"/>
+  <circle cx="98" cy="55" r="3.5" fill="#2b2b3a"/>
+  <circle cx="118" cy="59" r="3.5" fill="#2b2b3a"/>
+  <circle cx="104" cy="104" r="5" fill="#ff4f7a" opacity="0.45"/>
+  <path d="M106 112 Q112 117 118 112" fill="none" stroke="#5a4a1e" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
