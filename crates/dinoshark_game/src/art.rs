@@ -5,8 +5,7 @@ use bevy::prelude::*;
 use dinoshark_core::{Food, Species};
 
 use crate::anim::{Frame, frame_path};
-use crate::palms::PALM_LAYER;
-use crate::parallax::BEACH;
+use crate::place::Place;
 use crate::svg_asset::SvgSettings;
 
 /// Il disegno di ogni cosa che si vede.
@@ -21,12 +20,16 @@ pub struct Art {
     pub nightcap: Handle<Image>,
     pub shadow: Handle<Image>,
     pub frame_corner: Handle<Image>,
-    pub palm_trunk: Handle<Image>,
-    pub palm_crown: Handle<Image>,
+    /// I tronchi e le chiome degli alberi, nello stesso ordine di [`Place::ALL`].
+    pub trunks: Vec<Handle<Image>>,
+    pub crowns: Vec<Handle<Image>>,
+    pub leaf: Handle<Image>,
+    pub snowflake: Handle<Image>,
     pub bubble: Handle<Image>,
     pub plate: Handle<Image>,
-    /// Le caselle di terra, una per combinazione di lati liberi.
-    pub grounds: Vec<Handle<Image>>,
+    /// Le caselle di terra di ogni posto, nello stesso ordine di [`Place::ALL`], una per
+    /// combinazione di lati liberi.
+    pub grounds: Vec<Vec<Handle<Image>>>,
     pub bridge: Handle<Image>,
     pub bridge_end: Handle<Image>,
     pub touch_stick: Handle<Image>,
@@ -37,8 +40,9 @@ pub struct Art {
     pub moon: Handle<Image>,
     pub star: Handle<Image>,
     pub glitter: Handle<Image>,
-    /// I piani dello sfondo, nello stesso ordine di [`BEACH`].
-    pub layers: Vec<Handle<Image>>,
+    /// I piani dello sfondo di ogni posto, nello stesso ordine di [`Place::ALL`] e di
+    /// [`Place::layers`].
+    pub layers: Vec<Vec<Handle<Image>>>,
     /// Nello stesso ordine di [`Food::ALL`].
     pub foods: Vec<Handle<Image>>,
     /// Gli animaletti normali e quelli demoniaci, nello stesso ordine di [`Species::ALL`].
@@ -80,14 +84,38 @@ impl Art {
         self.frames.get(frame.index()).cloned().unwrap_or_default()
     }
 
-    /// La casella di terra con i lati liberi `open`.
+    /// La casella di terra del posto con i lati liberi `open`.
     #[must_use]
-    pub fn ground(&self, open: u8) -> Handle<Image> {
-        self.grounds
-            .get(usize::from(open))
-            .cloned()
-            .unwrap_or_default()
+    pub fn ground(&self, place: Place, open: u8) -> Handle<Image> {
+        pick(&self.grounds, place, usize::from(open))
     }
+
+    /// Il piano `index` dello sfondo del posto.
+    #[must_use]
+    pub fn layer(&self, place: Place, index: usize) -> Handle<Image> {
+        pick(&self.layers, place, index)
+    }
+
+    /// Il tronco degli alberi del posto.
+    #[must_use]
+    pub fn trunk(&self, place: Place) -> Handle<Image> {
+        self.trunks.get(place.index()).cloned().unwrap_or_default()
+    }
+
+    /// La chioma degli alberi del posto.
+    #[must_use]
+    pub fn crown(&self, place: Place) -> Handle<Image> {
+        self.crowns.get(place.index()).cloned().unwrap_or_default()
+    }
+}
+
+/// Il disegno `index` del posto; quello vuoto se non è ancora caricato.
+fn pick(drawings: &[Vec<Handle<Image>>], place: Place, index: usize) -> Handle<Image> {
+    drawings
+        .get(place.index())
+        .and_then(|drawings| drawings.get(index))
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// Il percorso del disegno di un cibo, dentro `assets`.
@@ -125,13 +153,23 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         nightcap: assets.load("art/nightcap.svg"),
         shadow: assets.load("art/shadow.svg"),
         frame_corner: assets.load("art/frame_corner.svg"),
-        palm_trunk: blurred(&assets, "art/beach/palm_trunk.svg", BEACH[PALM_LAYER].blur),
-        palm_crown: blurred(&assets, "art/beach/palm_crown.svg", BEACH[PALM_LAYER].blur),
+        trunks: Place::ALL
+            .map(|place| blurred(&assets, place.grove().trunk_path, grove_blur(place)))
+            .to_vec(),
+        crowns: Place::ALL
+            .map(|place| blurred(&assets, place.grove().crown_path, grove_blur(place)))
+            .to_vec(),
+        leaf: assets.load("art/leaf.svg"),
+        snowflake: assets.load("art/snowflake.svg"),
         bubble: assets.load("art/bubble.svg"),
         plate: rounded(&assets, "art/plate.svg"),
-        grounds: (0..16)
-            .map(|open| rounded(&assets, ground_path(open)))
-            .collect(),
+        grounds: Place::ALL
+            .map(|place| {
+                (0..16)
+                    .map(|open| rounded(&assets, ground_path(place, open)))
+                    .collect()
+            })
+            .to_vec(),
         bridge: rounded(&assets, "art/bridge.svg"),
         bridge_end: rounded(&assets, "art/bridge_end.svg"),
         touch_stick: assets.load("art/touch_stick.svg"),
@@ -142,10 +180,15 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         moon: assets.load("art/moon.svg"),
         star: assets.load("art/star.svg"),
         glitter: assets.load("art/glitter.svg"),
-        layers: BEACH
-            .iter()
-            .map(|layer| blurred(&assets, layer.path, layer.blur))
-            .collect(),
+        layers: Place::ALL
+            .map(|place| {
+                place
+                    .layers()
+                    .iter()
+                    .map(|layer| blurred(&assets, layer.path, layer.blur))
+                    .collect()
+            })
+            .to_vec(),
         foods: Food::ALL
             .into_iter()
             .map(|food| rounded(&assets, food_path(food)))
@@ -161,10 +204,15 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
     };
 }
 
-/// Il disegno della casella di terra con i lati liberi `open`.
+/// Il disegno della casella di terra del posto con i lati liberi `open`.
 #[must_use]
-pub fn ground_path(open: u8) -> String {
-    format!("art/ground/ground_{open:02}.svg")
+pub fn ground_path(place: Place, open: u8) -> String {
+    format!("art/ground/{}/ground_{open:02}.svg", place.name())
+}
+
+/// Gli alberi sono sfumati come il piano su cui stanno.
+fn grove_blur(place: Place) -> u8 {
+    place.layers()[place.grove().layer].blur
 }
 
 /// Un disegno con il volume: i bordi in luce e in ombra.

@@ -1,4 +1,4 @@
-//! Gli animaletti della spiaggia, che un potere demoniaco rende dispettosi (ADR 0017).
+//! Gli animaletti della spiaggia, del bosco e della neve, che un potere demoniaco rende dispettosi (ADR 0017).
 //!
 //! Un animaletto demoniaco va avanti e indietro sulla sua piattaforma e spinge via il dinoshark
 //! che lo tocca di lato. Torna normale se il dinoshark gli salta sopra o dà una testata alla
@@ -22,10 +22,20 @@ pub enum Species {
     Crab,
     Snail,
     Imp,
+    /// Il riccio del bosco.
+    Hedgehog,
+    /// Il pinguino della neve.
+    Penguin,
 }
 
 impl Species {
-    pub const ALL: [Self; 3] = [Self::Crab, Self::Snail, Self::Imp];
+    pub const ALL: [Self; 5] = [
+        Self::Crab,
+        Self::Snail,
+        Self::Imp,
+        Self::Hedgehog,
+        Self::Penguin,
+    ];
 
     /// Il simbolo nei livelli disegnati a caratteri: maiuscolo, perché le minuscole sono i cibi.
     #[must_use]
@@ -34,6 +44,8 @@ impl Species {
             Self::Crab => 'G',
             Self::Snail => 'L',
             Self::Imp => 'D',
+            Self::Hedgehog => 'R',
+            Self::Penguin => 'P',
         }
     }
 
@@ -51,16 +63,21 @@ impl Species {
             Self::Crab => "crab",
             Self::Snail => "snail",
             Self::Imp => "imp",
+            Self::Hedgehog => "hedgehog",
+            Self::Penguin => "penguin",
         }
     }
 
-    /// Velocità da demoniaco, in caselle al secondo: il granchio corre, la lumaca no.
+    /// Velocità da demoniaco, in caselle al secondo: il granchio corre, la lumaca no, il pinguino
+    /// zampetta.
     #[must_use]
     pub fn speed(self) -> f32 {
         match self {
             Self::Crab => 1.6,
             Self::Snail => 0.7,
             Self::Imp => 1.2,
+            Self::Hedgehog => 1.1,
+            Self::Penguin => 0.9,
         }
     }
 

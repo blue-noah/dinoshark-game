@@ -1,6 +1,6 @@
 //! Lo sfondo a più piani: ogni piano scorre più lento quanto più è lontano, in orizzontale e in
 //! verticale, si ripete senza fine e si tinge della luce del momento, con un velo di foschia sui
-//! piani lontani.
+//! piani lontani. Ogni posto ha la sua pila di piani.
 
 use bevy::prelude::*;
 
@@ -8,6 +8,7 @@ use bevy::sprite::Anchor;
 
 use crate::art::Art;
 use crate::daylight::{Daylight, HORIZON_Y, blend, light, sky};
+use crate::place::Place;
 
 /// Un piano dello sfondo.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -175,6 +176,209 @@ pub const BEACH: [Layer; 9] = [
     },
 ];
 
+/// Il bosco: montagne lontane, colline, il bosco fitto, il prato con gli alberi.
+pub const FOREST: [Layer; 8] = [
+    Layer {
+        blur: 4,
+        ..layer(
+            "art/beach/clouds_far.svg",
+            Vec2::new(0.04, 0.08),
+            288.0,
+            6.0,
+            -80.0,
+            0.3,
+            0.12,
+        )
+    },
+    Layer {
+        blur: 4,
+        ..layer(
+            "art/forest/mountains.svg",
+            Vec2::new(0.1, HORIZON_RISE),
+            240.0,
+            HORIZON_Y - 0.6,
+            -70.0,
+            0.45,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/beach/clouds_near.svg",
+            Vec2::new(0.16, HORIZON_RISE),
+            224.0,
+            HORIZON_Y + 0.4,
+            -60.0,
+            0.2,
+            0.25,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/forest/hills.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            HILLS_UNITS,
+            HORIZON_Y + 0.8 - HILLS_UNITS / UNITS_PER_TILE,
+            -50.0,
+            0.2,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/forest/treeline.svg",
+            Vec2::new(0.35, 0.3),
+            HILLS_UNITS,
+            4.0 - HILLS_UNITS / UNITS_PER_TILE,
+            -45.0,
+            0.1,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/forest/meadow_back.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -41.0,
+            0.05,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/forest/meadow.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -40.0,
+            0.05,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/beach/front.svg",
+            Vec2::new(1.3, 1.3),
+            96.0,
+            -0.8,
+            5.0,
+            0.0,
+            0.0,
+        )
+    },
+];
+
+/// La montagna innevata: cime, pendii, abeti lontani, la neve con gli abeti.
+pub const SNOW: [Layer; 8] = [
+    Layer {
+        blur: 4,
+        ..layer(
+            "art/beach/clouds_far.svg",
+            Vec2::new(0.04, 0.08),
+            288.0,
+            6.0,
+            -80.0,
+            0.3,
+            0.12,
+        )
+    },
+    Layer {
+        blur: 4,
+        ..layer(
+            "art/snow/peaks.svg",
+            Vec2::new(0.1, HORIZON_RISE),
+            240.0,
+            HORIZON_Y - 0.6,
+            -70.0,
+            0.45,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/beach/clouds_near.svg",
+            Vec2::new(0.16, HORIZON_RISE),
+            224.0,
+            HORIZON_Y + 0.4,
+            -60.0,
+            0.2,
+            0.25,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/snow/slopes.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            HILLS_UNITS,
+            HORIZON_Y + 0.8 - HILLS_UNITS / UNITS_PER_TILE,
+            -50.0,
+            0.2,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/snow/pines_far.svg",
+            Vec2::new(0.35, 0.3),
+            HILLS_UNITS,
+            4.0 - HILLS_UNITS / UNITS_PER_TILE,
+            -45.0,
+            0.1,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/snow/snow_back.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -41.0,
+            0.05,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 1,
+        ..layer(
+            "art/snow/snow_front.svg",
+            Vec2::new(0.5, 0.5),
+            576.0,
+            -1.5,
+            -40.0,
+            0.05,
+            0.0,
+        )
+    },
+    Layer {
+        blur: 2,
+        ..layer(
+            "art/snow/front.svg",
+            Vec2::new(1.3, 1.3),
+            96.0,
+            -0.8,
+            5.0,
+            0.0,
+            0.0,
+        )
+    },
+];
+
+/// Altezza delle colline e dei boschi lontani, in unità: scendono dietro il prato.
+const HILLS_UNITS: f32 = 384.0;
+
 /// Altezza del mare, in unità: scende tanto da restare dietro le dune anche quando la telecamera
 /// sale in alto.
 const SEA_UNITS: f32 = 384.0;
@@ -242,8 +446,17 @@ pub fn layer_tint(layer: &Layer, progress: f32, darkness: f32) -> Color {
 /// Una copia di un piano dello sfondo.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Backdrop {
+    pub place: Place,
     pub layer: usize,
     pub copy: usize,
+}
+
+impl Backdrop {
+    /// Il piano di cui è una copia.
+    #[must_use]
+    pub fn spec(&self) -> &'static Layer {
+        &self.place.layers()[self.layer]
+    }
 }
 
 /// Disegna lo sfondo e lo fa scorrere.
@@ -251,19 +464,34 @@ pub struct ParallaxPlugin;
 
 impl Plugin for ParallaxPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_backdrop).add_systems(
-            PostUpdate,
-            (scroll_backdrop, tint_backdrop).before(TransformSystems::Propagate),
-        );
+        app.init_resource::<Place>()
+            .add_systems(Update, spawn_backdrop.run_if(resource_changed::<Place>))
+            .add_systems(
+                PostUpdate,
+                (scroll_backdrop, tint_backdrop).before(TransformSystems::Propagate),
+            );
     }
 }
 
-fn spawn_backdrop(mut commands: Commands, art: Res<Art>) {
-    for (index, layer) in BEACH.iter().enumerate() {
-        let image = art.layers.get(index).cloned().unwrap_or_default();
+/// Cambiato il posto cambia lo sfondo: via i piani di prima, dentro quelli nuovi.
+fn spawn_backdrop(
+    mut commands: Commands,
+    art: Res<Art>,
+    place: Res<Place>,
+    old: Query<Entity, With<Backdrop>>,
+) {
+    for backdrop in &old {
+        commands.entity(backdrop).despawn();
+    }
+    for (index, layer) in place.layers().iter().enumerate() {
+        let image = art.layer(*place, index);
         for copy in 0..copies(layer.size.x) {
             commands.spawn((
-                Backdrop { layer: index, copy },
+                Backdrop {
+                    place: *place,
+                    layer: index,
+                    copy,
+                },
                 Sprite {
                     image: image.clone(),
                     custom_size: Some(layer.size),
@@ -282,7 +510,7 @@ fn scroll_backdrop(
     mut copies: Query<(&Backdrop, &mut Transform)>,
 ) {
     for (backdrop, mut transform) in &mut copies {
-        let layer = BEACH[backdrop.layer];
+        let layer = backdrop.spec();
         transform.translation.x = copy_x(
             camera.translation.x,
             layer.factor.x,
@@ -297,7 +525,7 @@ fn scroll_backdrop(
 
 fn tint_backdrop(daylight: Res<Daylight>, mut copies: Query<(&Backdrop, &mut Sprite)>) {
     for (backdrop, mut sprite) in &mut copies {
-        sprite.color = layer_tint(&BEACH[backdrop.layer], daylight.progress, daylight.darkness);
+        sprite.color = layer_tint(backdrop.spec(), daylight.progress, daylight.darkness);
     }
 }
 

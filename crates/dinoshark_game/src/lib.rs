@@ -18,8 +18,8 @@ pub mod frame;
 pub mod input;
 pub mod level_asset;
 pub mod palette;
-pub mod palms;
 pub mod parallax;
+pub mod place;
 pub mod recap;
 pub mod shadow;
 pub mod shake;
@@ -27,7 +27,9 @@ pub mod sky;
 pub mod svg_asset;
 pub mod swallow;
 pub mod touch;
+pub mod trees;
 pub mod view;
+pub mod weather;
 pub mod window;
 
 /// Raccoglie tutti i plugin del gioco. Il binario lo aggiunge sopra a `DefaultPlugins`.
@@ -56,7 +58,8 @@ impl Plugin for GamePlugin {
             shadow::ShadowPlugin,
             frame::FramePlugin,
             swallow::SwallowPlugin,
-            palms::PalmsPlugin,
+            trees::TreesPlugin,
+            weather::WeatherPlugin,
             feedback::FeedbackPlugin,
             touch::TouchControlsPlugin,
             window::WindowModePlugin,

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il pinguino della neve tornato normale: sciarpa rossa, pancia bianca, guarda a destra. -->
+  <g stroke="#1d2540" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="44" cy="124" rx="14" ry="5" fill="#ff9d2e"/>
+    <ellipse cx="82" cy="124" rx="14" ry="5" fill="#ff9d2e"/>
+    <path d="M64 14 C92 14 104 42 104 70 C104 100 92 122 64 122 C36 122 24 100 24 70 C24 42 36 14 64 14 Z" fill="#33406b"/>
+    <path d="M70 40 C92 44 98 70 96 92 C94 112 82 120 66 120 C50 120 42 110 44 92 C46 66 52 40 70 40 Z" fill="#ffffff"/>
+    <path d="M30 64 C18 74 14 92 20 102 C28 96 34 84 36 72 Z" fill="#33406b"/>
+    <path d="M102 42 L124 50 L102 56 Z" fill="#ff9d2e"/>
+  </g>
+  <path d="M30 58 C50 68 80 68 102 58 L104 70 C82 80 48 80 28 70 Z" fill="#e8344e" stroke="#1d2540" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M40 70 L34 96 L46 96 L50 74 Z" fill="#e8344e" stroke="#1d2540" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="86" cy="36" r="6" fill="#ffffff"/>
+  <circle cx="88" cy="36" r="3.5" fill="#2b2b3a"/>
+  <circle cx="84" cy="88" r="6" fill="#ff4f7a" opacity="0.35"/>
+  <circle cx="48" cy="28" r="7" fill="#ffffff" opacity="0.25"/>
+</svg>

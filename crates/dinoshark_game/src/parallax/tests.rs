@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use crate::daylight::Daylight;
+use crate::place::Place;
 
 use super::*;
 
@@ -14,7 +15,7 @@ fn given_a_layer_narrower_than_the_widest_view_when_counting_copies_then_one_mor
 
 #[test]
 fn given_any_camera_position_when_placing_the_copies_then_the_widest_view_is_always_covered() {
-    for layer in BEACH {
+    for layer in every_layer() {
         let width = layer.size.x;
         for step in -200..200 {
             #[allow(clippy::cast_precision_loss)]
@@ -79,23 +80,25 @@ fn given_the_haze_of_a_layer_when_tinting_it_then_far_layers_take_the_color_of_t
 }
 
 #[test]
-fn given_the_beach_when_stacking_its_layers_then_far_ones_are_slower_and_behind() {
-    for pair in BEACH.windows(2) {
-        assert!(pair[0].factor.x <= pair[1].factor.x, "{pair:?}");
-        assert!(pair[0].factor.y <= pair[1].factor.y, "{pair:?}");
-        assert!(pair[0].z < pair[1].z, "{pair:?}");
+fn given_each_place_when_stacking_its_layers_then_far_ones_are_slower_and_behind() {
+    for place in Place::ALL {
+        for pair in place.layers().windows(2) {
+            assert!(pair[0].factor.x <= pair[1].factor.x, "{pair:?}");
+            assert!(pair[0].factor.y <= pair[1].factor.y, "{pair:?}");
+            assert!(pair[0].z < pair[1].z, "{pair:?}");
+        }
     }
-    assert!(
-        BEACH
-            .iter()
-            .all(|layer| layer.z < 0.0 || layer.factor.x > 1.0)
-    );
+    assert!(every_layer().all(|layer| layer.z < 0.0 || layer.factor.x > 1.0));
+}
+
+fn every_layer() -> impl Iterator<Item = &'static Layer> {
+    Place::ALL.into_iter().flat_map(Place::layers)
 }
 
 #[test]
-fn given_the_beach_drawings_when_reading_their_size_then_it_matches_the_layer_size() {
+fn given_the_drawings_of_every_place_when_reading_their_size_then_it_matches_the_layer_size() {
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-    for layer in BEACH {
+    for layer in every_layer() {
         let svg = std::fs::read_to_string(assets.join(layer.path)).unwrap();
         let view_box = format!(
             "viewBox=\"0 0 {} {}\"",
@@ -136,7 +139,11 @@ fn given_the_game_starting_when_the_backdrop_is_drawn_then_every_layer_has_its_c
         .iter()
         .enumerate()
         .flat_map(|(layer, spec)| {
-            (0..copies(spec.size.x)).map(move |copy| Backdrop { layer, copy })
+            (0..copies(spec.size.x)).map(move |copy| Backdrop {
+                place: Place::Beach,
+                layer,
+                copy,
+            })
         })
         .collect();
     assert_eq!(backdrops, expected);
@@ -154,7 +161,7 @@ fn given_a_frame_when_the_backdrop_is_drawn_then_each_copy_scrolls_and_takes_the
         .map(|(backdrop, transform, sprite)| (*backdrop, *transform, sprite.color))
         .collect();
     for (backdrop, transform, color) in copies {
-        let layer = BEACH[backdrop.layer];
+        let layer = *backdrop.spec();
         let drifted = layer.drift * elapsed;
         let x = copy_x(17.0, layer.factor.x, layer.size.x, backdrop.copy, drifted);
         assert!((transform.translation.x - x).abs() < 1e-4);
@@ -200,7 +207,11 @@ fn given_the_beach_when_blurring_its_layers_then_the_far_ones_are_softer_than_th
 
     assert!(blur("islands.svg") > blur("sea.svg"));
     assert!(blur("sea.svg") > blur("dunes.svg"));
-    assert!(BEACH.iter().all(|layer| layer.blur > 0));
+    assert!(every_layer().all(|layer| layer.blur > 0));
+    for place in [Place::Forest, Place::Snow] {
+        let layers = place.layers();
+        assert!(layers[1].blur > layers[3].blur && layers[3].blur > layers[5].blur);
+    }
 }
 
 #[test]
@@ -273,4 +284,46 @@ fn given_the_sea_when_time_goes_by_then_its_layers_swell_up_and_down_each_at_its
     };
     assert!(sea("sea_waves.svg") > sea("sea_glints.svg") && sea("sea_glints.svg") > sea("sea.svg"));
     assert!(sea("dunes.svg").abs() < f32::EPSILON);
+}
+
+#[test]
+fn given_the_camera_rising_in_the_mountains_when_drawing_them_then_hills_and_woods_end_behind_the_meadow()
+ {
+    // Il punto più basso del profilo del piano con gli alberi, sopra il suo bordo inferiore.
+    let lowest_back = 236.0 / UNITS_PER_TILE;
+    for place in [Place::Forest, Place::Snow] {
+        let layers = place.layers();
+        let back = layers[place.grove().layer];
+        for far in &layers[3..5] {
+            for step in 0..=32 {
+                #[allow(clippy::cast_precision_loss)]
+                let camera_y = REST_CAMERA_Y + step as f32 * 0.25;
+                let far_bottom = layer_y(far.bottom, camera_y, far.factor.y);
+                let back_top = layer_y(back.bottom + lowest_back, camera_y, back.factor.y);
+                assert!(far_bottom < back_top, "{place:?} {camera_y}: {far:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn given_a_new_place_when_the_day_moves_there_then_the_backdrop_is_drawn_again_with_its_layers() {
+    let mut app = app();
+
+    *app.world_mut().resource_mut::<Place>() = Place::Snow;
+    app.update();
+
+    let backdrops: Vec<Backdrop> = app
+        .world_mut()
+        .query::<&Backdrop>()
+        .iter(app.world())
+        .copied()
+        .collect();
+    let expected: usize = SNOW.iter().map(|layer| copies(layer.size.x)).sum();
+    assert_eq!(backdrops.len(), expected);
+    assert!(
+        backdrops
+            .iter()
+            .all(|backdrop| backdrop.place == Place::Snow)
+    );
 }

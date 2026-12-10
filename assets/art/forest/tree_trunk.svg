@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -200 80 200">
+  <!-- Il tronco di un albero del bosco: la base è al centro del bordo in basso, la chioma va in (0, -186). Generato da tools/worlds.py. -->
+  <defs>
+    <linearGradient id="bark" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#6b4528"/><stop offset="0.5" stop-color="#9a6a42"/><stop offset="1" stop-color="#6b4528"/>
+    </linearGradient>
+  </defs>
+  <path d="M-16 0 C-10 -40 -12 -120 -8 -196 L8 -196 C12 -120 10 -40 16 0 Z" fill="url(#bark)" stroke="#4a2e1a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M-10 -0 C-20 -4 -30 -2 -36 0 M10 0 C20 -4 30 -2 36 0" stroke="#4a2e1a" stroke-width="6" stroke-linecap="round"/>
+  <path d="M4 -110 C16 -126 24 -140 26 -160" fill="none" stroke="#7a5034" stroke-width="9" stroke-linecap="round"/>
+  <g stroke="#5a3a22" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
+    <path d="M-4 -40 V-56"/><path d="M3 -80 V-92"/><path d="M-3 -130 V-144"/>
+  </g>
+</svg>

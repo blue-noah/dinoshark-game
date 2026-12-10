@@ -17,6 +17,7 @@ use crate::critter::{CRITTER_DRAWING, CritterSprite};
 use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
+use crate::place::Place;
 
 /// Caselle visibili in altezza: il livello prototipo è alto 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
@@ -98,6 +99,7 @@ pub struct ViewPlugin;
 impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Daylight>()
+            .init_resource::<Place>()
             .add_systems(Startup, spawn_camera)
             .add_systems(
                 Update,
@@ -135,6 +137,7 @@ fn build_scenery(
     mut commands: Commands,
     day: Res<Day>,
     art: Res<Art>,
+    place: Res<Place>,
     old: Query<Entity, With<DayScenery>>,
 ) {
     for entity in &old {
@@ -143,7 +146,7 @@ fn build_scenery(
     let level = day.simulation.level();
     for (position, tile) in tiles(level) {
         let image = match tile {
-            TileArt::Ground(open) => art.ground(open),
+            TileArt::Ground(open) => art.ground(*place, open),
             TileArt::Bed => art.bed.clone(),
             TileArt::Bridge => art.bridge.clone(),
             TileArt::BridgeStart | TileArt::BridgeEnd => art.bridge_end.clone(),

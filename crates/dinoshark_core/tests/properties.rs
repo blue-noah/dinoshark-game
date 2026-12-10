@@ -3,7 +3,12 @@
 use dinoshark_core::{Horizontal, Intent, Level, Simulation, Tuning};
 use proptest::prelude::*;
 
-const PROTOTYPE: &str = include_str!("../../../assets/levels/prototipo.txt");
+/// I livelli del gioco: spiaggia, bosco e neve.
+const LEVELS: [&str; 3] = [
+    include_str!("../../../assets/levels/prototipo.txt"),
+    include_str!("../../../assets/levels/bosco.txt"),
+    include_str!("../../../assets/levels/neve.txt"),
+];
 
 fn intent() -> impl Strategy<Value = (Intent, usize)> {
     let horizontal = prop_oneof![
@@ -33,10 +38,11 @@ fn overlaps_solid(simulation: &Simulation, tuning: &Tuning) -> bool {
 proptest! {
     #[test]
     fn given_any_sequence_of_intents_when_playing_then_the_dinoshark_never_enters_a_solid_tile_nor_leaves_the_world(
-        intents in prop::collection::vec(intent(), 1..60)
+        intents in prop::collection::vec(intent(), 1..60),
+        which in 0..LEVELS.len()
     ) {
         let tuning = Tuning::default();
-        let level = Level::from_ascii(PROTOTYPE).unwrap();
+        let level = Level::from_ascii(LEVELS[which]).unwrap();
         let width = level.width();
         let mut simulation = Simulation::new(level, tuning);
 

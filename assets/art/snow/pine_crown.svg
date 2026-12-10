@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -155 220 290">
+  <!-- La chioma di un abete innevato: ruota intorno al centro del disegno. Generato da tools/worlds.py. -->
+  <path d="M0 -130 L52 -30 Q0 -16 -52 -30 Z" fill="#3c7a6a" stroke="#24524a" stroke-width="5" stroke-linejoin="round"/><path d="M0 -130 L26 -80 C10 -68 -5 -90 -26 -75 Z" fill="#ffffff"/><path d="M49 -32 Q0 -18 -49 -32 Q0 -28 49 -32 Z" fill="#ffffff"/><path d="M0 -80 L74 40 Q0 54 -74 40 Z" fill="#3c7a6a" stroke="#24524a" stroke-width="5" stroke-linejoin="round"/><path d="M0 -80 L37 -20 C15 -6 -7 -32 -37 -14 Z" fill="#ffffff"/><path d="M70 38 Q0 52 -70 38 Q0 42 70 38 Z" fill="#ffffff"/><path d="M0 -30 L96 110 Q0 124 -96 110 Z" fill="#3c7a6a" stroke="#24524a" stroke-width="5" stroke-linejoin="round"/><path d="M0 -30 L48 40 C19 57 -10 26 -48 47 Z" fill="#ffffff"/><path d="M91 108 Q0 122 -91 108 Q0 112 91 108 Z" fill="#ffffff"/>
+  <path d="M0 -150 L5 -138 L18 -138 L8 -130 L12 -118 L0 -126 L-12 -118 L-8 -130 L-18 -138 L-5 -138 Z" fill="#ffd23f" stroke="#c9902a" stroke-width="2"/>
+</svg>

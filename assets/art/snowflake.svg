@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32">
+  <!-- Un fiocco di neve. Generato da tools/worlds.py. -->
+  <g stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+    <path d="M0 -13 V13 M-11.3 -6.5 L11.3 6.5 M-11.3 6.5 L11.3 -6.5"/>
+    <path d="M-4 -10 L0 -6 L4 -10 M-4 10 L0 6 L4 10" stroke-width="2"/>
+  </g>
+  <circle r="3" fill="#ffffff"/>
+</svg>

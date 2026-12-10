@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il pinguino demoniaco: piume viola, sciarpa di fuoco, cornini, occhi rossi. -->
+  <defs>
+    <radialGradient id="aura" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0.45" stop-color="#9b4dff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#9b4dff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="64" cy="70" rx="64" ry="58" fill="url(#aura)"/>
+  <g stroke="#1e0b2e" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="44" cy="124" rx="14" ry="5" fill="#8a7a9e"/>
+    <ellipse cx="82" cy="124" rx="14" ry="5" fill="#8a7a9e"/>
+    <path d="M50 20 L44 4 L58 16 Z" fill="#e8344e"/>
+    <path d="M78 16 L88 2 L88 22 Z" fill="#e8344e"/>
+    <path d="M64 14 C92 14 104 42 104 70 C104 100 92 122 64 122 C36 122 24 100 24 70 C24 42 36 14 64 14 Z" fill="#4b1f73"/>
+    <path d="M70 40 C92 44 98 70 96 92 C94 112 82 120 66 120 C50 120 42 110 44 92 C46 66 52 40 70 40 Z" fill="#8a7a9e"/>
+    <path d="M30 64 C18 74 14 92 20 102 C28 96 34 84 36 72 Z" fill="#4b1f73"/>
+    <path d="M102 42 L124 50 L102 56 Z" fill="#8a7a9e"/>
+  </g>
+  <path d="M30 58 C50 68 80 68 102 58 L104 70 C82 80 48 80 28 70 Z" fill="#ff6a2b" stroke="#1e0b2e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M40 70 L34 96 L46 96 L50 74 Z" fill="#ff6a2b" stroke="#1e0b2e" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="86" cy="36" r="6.5" fill="#ffd23f"/>
+  <circle cx="87" cy="37" r="3.2" fill="#e8344e"/>
+  <path d="M70 98 L76 102 L81 97 L86 102" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

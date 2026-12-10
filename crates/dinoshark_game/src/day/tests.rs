@@ -118,7 +118,7 @@ fn app_with_level_asset(text: &str) -> (App, Handle<LevelSource>) {
         .world_mut()
         .resource_mut::<Assets<LevelSource>>()
         .add(LevelSource(text.to_owned()));
-    app.insert_resource(CurrentLevel(handle.clone()));
+    app.insert_resource(Levels(vec![handle.clone()]));
     (app, handle)
 }
 
@@ -178,15 +178,17 @@ fn given_another_level_asset_when_it_is_added_then_the_current_day_is_not_touche
 }
 
 #[test]
-fn given_the_level_asset_plugin_when_the_game_starts_then_the_prototype_level_is_requested() {
+fn given_the_level_asset_plugin_when_the_game_starts_then_the_level_of_every_place_is_requested() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), LevelAssetPlugin));
 
     app.update();
 
-    let current = app.world().resource::<CurrentLevel>();
-    let path = current.0.path().unwrap().to_string();
-    assert_eq!(path, crate::level_asset::PROTOTYPE_LEVEL_PATH);
+    let levels = app.world().resource::<Levels>();
+    for place in Place::ALL {
+        let path = levels.of(place).unwrap().path().unwrap().to_string();
+        assert_eq!(path, place.level_path());
+    }
 }
 
 fn sleep_through_the_night(app: &mut App) {
@@ -232,4 +234,60 @@ fn given_critters_when_a_fixed_step_runs_then_their_previous_places_are_remember
     assert_eq!(day.previous_critters.len(), 1);
     assert!(day.previous_critters[0].x < 5.5);
     assert!(day.simulation.critters()[0].position.x < day.previous_critters[0].x);
+}
+
+/// Un'App con un livello per posto, uno più largo dell'altro, e la giornata sulla spiaggia.
+fn app_with_places(count: usize) -> App {
+    let texts = ["SB\n##", "S.B\n###", "S..B\n####"];
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), DayPlugin))
+        .init_asset::<LevelSource>();
+    let handles: Vec<Handle<LevelSource>> = texts[..count]
+        .iter()
+        .map(|text| {
+            app.world_mut()
+                .resource_mut::<Assets<LevelSource>>()
+                .add(LevelSource((*text).to_owned()))
+        })
+        .collect();
+    app.insert_resource(Levels(handles));
+    settle(&mut app);
+    app.world_mut()
+        .resource_mut::<Messages<DayStarted>>()
+        .clear();
+    app
+}
+
+#[test]
+fn given_a_night_over_on_the_beach_when_the_next_day_starts_then_it_is_in_the_forest() {
+    let mut app = app_with_places(3);
+    assert_eq!(day(&app).simulation.level().width(), 2);
+
+    sleep_through_the_night(&mut app);
+
+    assert_eq!(*app.world().resource::<Place>(), Place::Forest);
+    assert_eq!(day(&app).simulation.level().width(), 3);
+    assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
+}
+
+#[test]
+fn given_no_level_for_the_next_place_when_the_night_is_over_then_the_day_starts_again_where_it_was()
+{
+    let mut app = app_with_places(1);
+
+    sleep_through_the_night(&mut app);
+
+    assert_eq!(*app.world().resource::<Place>(), Place::Beach);
+    assert_eq!(day(&app).simulation.level().width(), 2);
+    assert!(!day(&app).simulation.day_over());
+}
+
+#[test]
+fn given_no_level_for_the_current_place_when_level_assets_arrive_then_no_day_starts() {
+    let (mut app, _) = app_with_level_asset(FLAT);
+    app.insert_resource(Place::Snow);
+
+    settle(&mut app);
+
+    assert!(app.world().get_resource::<Day>().is_none());
 }

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il riccio demoniaco: aculei viola con le punte di fuoco, cornini, occhi rossi. -->
+  <defs>
+    <radialGradient id="aura" cx="0.5" cy="0.6" r="0.5">
+      <stop offset="0.45" stop-color="#9b4dff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#9b4dff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="64" cy="82" rx="64" ry="48" fill="url(#aura)"/>
+  <g stroke="#ff6a2b" stroke-width="7" stroke-linecap="round">
+    <path d="M4 100 L5 99"/><path d="M6 80 L7 80"/><path d="M14 62 L15 63"/><path d="M26 48 L27 49"/><path d="M44 38 L44 40"/><path d="M62 34 L62 36"/><path d="M80 40 L80 42"/>
+  </g>
+  <g stroke="#1e0b2e" stroke-width="5" stroke-linejoin="round">
+    <path d="M14 116 L4 100 L16 98 L6 80 L20 80 L14 62 L28 66 L26 48 L40 56 L44 38 L54 50 L62 34 L68 50 L80 40 L82 58 L94 54 L92 72 C108 76 122 92 122 106 C122 118 112 122 100 122 L22 122 C16 122 14 120 14 116 Z" fill="#4b1f73"/>
+    <path d="M86 70 C104 72 122 90 122 106 C122 118 112 122 100 122 L70 122 C66 100 70 80 86 70 Z" fill="#8a7a9e"/>
+    <path d="M90 66 L86 50 L100 62 Z" fill="#e8344e"/>
+    <path d="M108 74 L116 60 L118 78 Z" fill="#e8344e"/>
+  </g>
+  <circle cx="122" cy="104" r="6" fill="#1e0b2e"/>
+  <circle cx="98" cy="88" r="6" fill="#ffd23f"/>
+  <circle cx="99" cy="89" r="3" fill="#e8344e"/>
+  <path d="M100 112 L106 116 L111 111 L116 116" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#1e0b2e"><ellipse cx="38" cy="124" rx="9" ry="4"/><ellipse cx="90" cy="124" rx="9" ry="4"/></g>
+</svg>
