@@ -20,6 +20,12 @@ fn given_every_species_when_reading_its_symbol_back_then_the_same_species_comes_
     assert_eq!(Species::Snail.name(), "snail");
     assert_eq!(Species::Imp.name(), "imp");
     assert!(Species::Crab.speed() > Species::Snail.speed());
+    let names: Vec<&str> = Species::ALL.into_iter().map(Species::name).collect();
+    assert_eq!(names, ["crab", "snail", "imp", "hedgehog", "penguin"]);
+    let speeds: Vec<f32> = Species::ALL.into_iter().map(Species::speed).collect();
+    assert_eq!(speeds, [1.6, 0.7, 1.2, 1.1, 0.9]);
+    let flyers: Vec<Species> = Species::ALL.into_iter().filter(|s| s.flies()).collect();
+    assert_eq!(flyers, [Species::Imp]);
 }
 
 #[test]

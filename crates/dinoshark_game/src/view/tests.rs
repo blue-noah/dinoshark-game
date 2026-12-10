@@ -388,12 +388,11 @@ fn given_a_dinoshark_running_left_when_it_stops_then_it_keeps_looking_left() {
 fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_dirt_below() {
     let mut app = app_without_day();
     let art = Art {
-        grounds: (0..16)
-            .map(|n| Handle::Uuid(Uuid::from_u128(n + 1), PhantomData))
-            .collect(),
+        grounds: vec![Vec::new(), grounds(0)],
         ..Art::default()
     };
     app.insert_resource(art.clone());
+    app.insert_resource(Place::Forest);
     app.insert_resource(Day::new(level("S\n#\n#")));
     app.world_mut().write_message(DayStarted);
 
@@ -409,7 +408,10 @@ fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_di
     drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert_eq!(
         drawn,
-        vec![(0.5, art.ground(0)), (1.5, art.ground(OPEN_TOP))]
+        vec![
+            (0.5, art.ground(Place::Forest, 0)),
+            (1.5, art.ground(Place::Forest, OPEN_TOP))
+        ]
     );
 }
 
@@ -573,15 +575,27 @@ fn given_a_floating_platform_when_finding_its_open_sides_then_its_ends_and_under
 }
 
 #[test]
-fn given_the_drawings_when_asking_for_a_ground_tile_then_each_combination_has_its_own() {
+fn given_the_drawings_when_asking_for_a_ground_tile_then_each_place_and_combination_has_its_own() {
     let art = Art {
-        grounds: (0..16)
-            .map(|n| Handle::Uuid(Uuid::from_u128(n + 1), PhantomData))
-            .collect(),
+        grounds: vec![grounds(0), grounds(100)],
         ..Art::default()
     };
 
-    assert_eq!(art.ground(5), Handle::Uuid(Uuid::from_u128(6), PhantomData));
-    assert_eq!(art.ground(16), Handle::default());
-    assert_eq!(crate::art::ground_path(9), "art/ground/ground_09.svg");
+    assert_eq!(art.ground(Place::Beach, 5), uuid(6));
+    assert_eq!(art.ground(Place::Forest, 5), uuid(106));
+    assert_eq!(art.ground(Place::Beach, 16), Handle::default());
+    assert_eq!(art.ground(Place::Snow, 0), Handle::default());
+    assert_eq!(
+        crate::art::ground_path(Place::Snow, 9),
+        "art/ground/snow/ground_09.svg"
+    );
+}
+
+fn uuid(n: u128) -> Handle<Image> {
+    Handle::Uuid(Uuid::from_u128(n), PhantomData)
+}
+
+/// Sedici caselle di terra finte, numerate da `first + 1`.
+fn grounds(first: u128) -> Vec<Handle<Image>> {
+    (0..16).map(|n| uuid(first + n + 1)).collect()
 }

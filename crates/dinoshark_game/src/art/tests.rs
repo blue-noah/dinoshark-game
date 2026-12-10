@@ -33,8 +33,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.nightcap,
         art.shadow,
         art.frame_corner,
-        art.palm_trunk,
-        art.palm_crown,
+        art.leaf,
+        art.snowflake,
         art.blink,
         art.gnam,
         art.z,
@@ -52,8 +52,10 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.glitter,
     ];
     handles.extend(art.foods.iter().cloned());
-    handles.extend(art.grounds.iter().cloned());
-    handles.extend(art.layers.iter().cloned());
+    handles.extend(art.grounds.iter().flatten().cloned());
+    handles.extend(art.layers.iter().flatten().cloned());
+    handles.extend(art.trunks.iter().cloned());
+    handles.extend(art.crowns.iter().cloned());
     handles.extend(art.frames.iter().cloned());
     handles.extend(art.critters.iter().cloned());
     handles.extend(art.demons.iter().cloned());
@@ -84,7 +86,14 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        21 + 16 + Food::ALL.len() + BEACH.len() + Frame::ALL.len() + 2 * Species::ALL.len()
+        21 + Place::ALL.len() * (16 + 2)
+            + Place::ALL
+                .iter()
+                .map(|place| place.layers().len())
+                .sum::<usize>()
+            + Food::ALL.len()
+            + Frame::ALL.len()
+            + 2 * Species::ALL.len()
     );
 }
 

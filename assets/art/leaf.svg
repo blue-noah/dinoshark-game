@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32">
+  <!-- Una foglia che cade nel bosco. Generato da tools/worlds.py. -->
+  <path d="M-12 10 C-12 -6 0 -14 12 -12 C12 2 4 12 -12 10 Z" fill="#f2a03d" stroke="#b5652a" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M-12 10 L6 -6" stroke="#b5652a" stroke-width="2" stroke-linecap="round"/>
+</svg>

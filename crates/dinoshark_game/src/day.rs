@@ -3,7 +3,8 @@
 use bevy::prelude::*;
 use dinoshark_core::{Event, Intent, Level, Progress, Rainbow, Simulation, Tuning};
 
-use crate::level_asset::{CurrentLevel, LevelSource};
+use crate::level_asset::{LevelSource, Levels};
+use crate::place::Place;
 
 /// Passi di notte prima che il dinoshark si svegli per una nuova giornata: 7 secondi, il tempo
 /// del riepilogo della sera.
@@ -72,13 +73,14 @@ pub struct DayPlugin;
 impl Plugin for DayPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerIntent>()
+            .init_resource::<Place>()
             .init_resource::<Journey>()
             .add_message::<DayEvent>()
             .add_message::<PlateLit>()
             .add_message::<DayStarted>()
             .add_systems(
                 Update,
-                start_day_from_level.run_if(resource_exists::<CurrentLevel>),
+                start_day_from_level.run_if(resource_exists::<Levels>),
             )
             .add_systems(FixedUpdate, advance_day.run_if(resource_exists::<Day>));
     }
@@ -89,12 +91,16 @@ fn start_day_from_level(
     mut commands: Commands,
     mut asset_events: MessageReader<AssetEvent<LevelSource>>,
     sources: Res<Assets<LevelSource>>,
-    current: Res<CurrentLevel>,
+    levels: Res<Levels>,
+    place: Res<Place>,
     mut started: MessageWriter<DayStarted>,
 ) {
+    let Some(current) = levels.of(*place) else {
+        return;
+    };
     for event in asset_events.read() {
-        let changed = event.is_added(&current.0) || event.is_modified(&current.0);
-        let Some(source) = sources.get(&current.0).filter(|_| changed) else {
+        let changed = event.is_added(current) || event.is_modified(current);
+        let Some(source) = sources.get(current).filter(|_| changed) else {
             continue;
         };
         match Level::from_ascii(&source.0) {
@@ -108,8 +114,15 @@ fn start_day_from_level(
 }
 
 /// Un passo della giornata; di notte conta il tempo fino al risveglio, che completa la giornata.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "la notte porta al livello del posto dopo"
+)]
 fn advance_day(
     mut day: ResMut<Day>,
+    mut place: ResMut<Place>,
+    levels: Option<Res<Levels>>,
+    sources: Option<Res<Assets<LevelSource>>>,
     intent: Res<PlayerIntent>,
     mut journey: ResMut<Journey>,
     mut events: MessageWriter<DayEvent>,
@@ -122,7 +135,19 @@ fn advance_day(
             if let Some(color) = journey.0.complete_day() {
                 plates.write(PlateLit(color));
             }
-            *day = Day::new(day.simulation.level().clone());
+            let next = Place::of_day(journey.0.days_completed());
+            let level = levels
+                .as_deref()
+                .zip(sources.as_deref())
+                .and_then(|(levels, sources)| sources.get(levels.of(next)?))
+                .and_then(|source| Level::from_ascii(&source.0).ok());
+            // Se il livello del posto dopo non c'è, si resta dove si è.
+            if let Some(level) = level {
+                place.set_if_neq(next);
+                *day = Day::new(level);
+            } else {
+                *day = Day::new(day.simulation.level().clone());
+            }
             started.write(DayStarted);
         }
         return;

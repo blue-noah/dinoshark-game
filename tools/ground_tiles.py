@@ -1,10 +1,10 @@
-"""Genera assets/art/ground/ground_NN.svg: le 16 caselle di terra, una per ogni combinazione di lati
-liberi (cielo o vuoto) attorno alla casella.
+"""Genera assets/art/ground/<mondo>/ground_NN.svg: le 16 caselle di terra di ogni mondo, una per ogni
+combinazione di lati liberi (cielo o vuoto) attorno alla casella.
 
 NN è la maschera dei lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra. I lati liberi hanno
 il contorno e, dove due lati liberi si incontrano, l'angolo arrotondato; i lati chiusi escono dal
-disegno, così le caselle vicine si uniscono senza giunture. Sopra il cielo cresce l'erba, che
-ricade un po' sui lati liberi.
+disegno, così le caselle vicine si uniscono senza giunture. Sopra il cielo cresce l'erba, o si
+posa la neve, che ricade un po' sui lati liberi.
 """
 
 import sys
@@ -20,13 +20,22 @@ GRASS_DIP = 12
 GRASS_DRIP = 14
 SCALLOP = 16
 
-DIRT = "#b07a4f"
-DIRT_LINE = "#6e4426"
-PEBBLE = "#9a6640"
-PEBBLE_LIGHT = "#c4925f"
-GRASS = "#6cc04a"
-GRASS_LINE = "#3f8a32"
-GRASS_LIGHT = "#9be07a"
+PALETTES = {
+    "beach": dict(
+        dirt="#b07a4f", dirt_line="#6e4426", pebble="#9a6640", pebble_light="#c4925f",
+        grass="#6cc04a", grass_line="#3f8a32", grass_light="#9be07a", sun="#ffe2b0", shade="#4a2c18",
+    ),
+    "forest": dict(
+        dirt="#8c5b3b", dirt_line="#4e2f1c", pebble="#74472b", pebble_light="#a8744e",
+        grass="#4ea94a", grass_line="#2b6a33", grass_light="#8ad472", sun="#fff0c2", shade="#2e1a0e",
+    ),
+    "snow": dict(
+        dirt="#8ea2c0", dirt_line="#4b5b7a", pebble="#7a8dab", pebble_light="#b8c9df",
+        grass="#f6fbff", grass_line="#9fb8d6", grass_light="#ffffff", sun="#ffffff", shade="#24304a",
+        # La neve è più spessa dell'erba e scende a onde più larghe.
+        shape=(40, 16, 20, 26),
+    ),
+}
 
 
 def box(mask: int) -> tuple[float, float, float, float]:
@@ -72,34 +81,34 @@ def grass(mask: int) -> str:
     return path
 
 
-def pebbles(mask: int) -> str:
+def pebbles(mask: int, colors: dict) -> str:
     spots = [(30, 74, 11, 7), (92, 98, 9, 6), (64, 52, 6, 4), (104, 64, 5, 3), (40, 110, 8, 5)]
     if not mask & TOP:
         spots += [(36, 24, 10, 6), (96, 18, 6, 4)]
     out = []
     for x, y, rx, ry in spots:
-        out.append(f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="{PEBBLE}"/>')
-        out.append(f'<ellipse cx="{x - rx / 3:g}" cy="{y - ry / 3:g}" rx="{rx / 3:g}" ry="{ry / 4:g}" fill="{PEBBLE_LIGHT}"/>')
+        out.append(f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="{colors["pebble"]}"/>')
+        out.append(f'<ellipse cx="{x - rx / 3:g}" cy="{y - ry / 3:g}" rx="{rx / 3:g}" ry="{ry / 4:g}" fill="{colors["pebble_light"]}"/>')
     return "\n    ".join(out)
 
 
-def tile(mask: int) -> str:
+def tile(mask: int, colors: dict) -> str:
     x0, y0, x1, y1 = box(mask)
     body = rounded(x0, y0, x1, y1, *radii(mask))
     parts = [
-        f'<path d="{body}" fill="{DIRT}"/>',
-        pebbles(mask),
+        f'<path d="{body}" fill="{colors["dirt"]}"/>',
+        pebbles(mask, colors),
     ]
     if mask & TOP:
         parts.append('<rect x="-30" y="0" width="188" height="90" fill="url(#sun)" clip-path="url(#body)"/>')
     if mask & BOTTOM:
         parts.append('<rect x="-30" y="70" width="188" height="58" fill="url(#shade)" clip-path="url(#body)"/>')
-    parts.append(f'<path d="{body}" fill="none" stroke="{DIRT_LINE}" stroke-width="6"/>')
+    parts.append(f'<path d="{body}" fill="none" stroke="{colors["dirt_line"]}" stroke-width="6"/>')
     if mask & TOP:
         tl, tr = radii(mask)[:2]
-        parts.append(f'<path d="{grass(mask)}" fill="{GRASS}" stroke="{GRASS_LINE}" stroke-width="5" stroke-linejoin="round"/>')
+        parts.append(f'<path d="{grass(mask)}" fill="{colors["grass"]}" stroke="{colors["grass_line"]}" stroke-width="5" stroke-linejoin="round"/>')
         parts.append(
-            f'<path d="M{x0 + tl + 4:g} {y0 + 7:g} H{x1 - tr - 4:g}" stroke="{GRASS_LIGHT}" stroke-width="4" stroke-linecap="round"/>'
+            f'<path d="M{x0 + tl + 4:g} {y0 + 7:g} H{x1 - tr - 4:g}" stroke="{colors["grass_light"]}" stroke-width="4" stroke-linecap="round"/>'
         )
     inner = "\n    ".join(parts)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}">
@@ -108,10 +117,10 @@ def tile(mask: int) -> str:
     <clipPath id="tile"><rect width="{SIZE}" height="{SIZE}"/></clipPath>
     <clipPath id="body"><path d="{body}"/></clipPath>
     <linearGradient id="sun" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0.3" stop-color="#ffe2b0" stop-opacity="0.45"/><stop offset="1" stop-color="#ffe2b0" stop-opacity="0"/>
+      <stop offset="0.3" stop-color="{colors["sun"]}" stop-opacity="0.45"/><stop offset="1" stop-color="{colors["sun"]}" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#4a2c18" stop-opacity="0"/><stop offset="1" stop-color="#4a2c18" stop-opacity="0.3"/>
+      <stop offset="0" stop-color="{colors["shade"]}" stop-opacity="0"/><stop offset="1" stop-color="{colors["shade"]}" stop-opacity="0.3"/>
     </linearGradient>
   </defs>
   <g clip-path="url(#tile)">
@@ -122,10 +131,13 @@ def tile(mask: int) -> str:
 
 
 def main() -> None:
-    out = Path(sys.argv[1])
-    out.mkdir(parents=True, exist_ok=True)
-    for mask in range(16):
-        (out / f"ground_{mask:02}.svg").write_text(tile(mask))
+    for place, colors in PALETTES.items():
+        out = Path(sys.argv[1]) / place
+        out.mkdir(parents=True, exist_ok=True)
+        global GRASS_BASE, GRASS_DIP, GRASS_DRIP, SCALLOP
+        GRASS_BASE, GRASS_DIP, GRASS_DRIP, SCALLOP = colors.get("shape", (30, 12, 14, 16))
+        for mask in range(16):
+            (out / f"ground_{mask:02}.svg").write_text(tile(mask, colors))
 
 
 if __name__ == "__main__":

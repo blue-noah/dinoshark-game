@@ -20,3 +20,4 @@
 | [0016](0016-levetta-touch.md) | Levetta mobile e pulsante del salto |
 | [0017](0017-animaletti-demoniaci.md) | Animaletti demoniaci e testate |
 | [0018](0018-volume-e-scenario.md) | Volume, cornice e scenario vivo |
+| [0019](0019-ambientazioni.md) | Ambientazioni a turno |

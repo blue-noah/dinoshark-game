@@ -6,8 +6,7 @@ use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::prelude::*;
 
-/// Il livello giocato quando il gioco parte.
-pub const PROTOTYPE_LEVEL_PATH: &str = "levels/prototipo.txt";
+use crate::place::Place;
 
 /// Il testo di un livello disegnato a caratteri, così come sta nel file.
 #[derive(Asset, TypePath, Debug)]
@@ -41,21 +40,30 @@ impl AssetLoader for LevelSourceLoader {
     }
 }
 
-/// Il livello della giornata in corso.
-#[derive(Resource)]
-pub struct CurrentLevel(pub Handle<LevelSource>);
+/// I livelli di ogni posto, nello stesso ordine di [`Place::ALL`].
+#[derive(Resource, Debug, Clone, Default)]
+pub struct Levels(pub Vec<Handle<LevelSource>>);
 
-/// Registra il tipo di asset dei livelli e carica il livello prototipo.
+impl Levels {
+    /// Il livello del posto, se è stato chiesto.
+    #[must_use]
+    pub fn of(&self, place: Place) -> Option<&Handle<LevelSource>> {
+        self.0.get(place.index())
+    }
+}
+
+/// Registra il tipo di asset dei livelli e carica i livelli di tutti i posti.
 pub struct LevelAssetPlugin;
 
 impl Plugin for LevelAssetPlugin {
     fn build(&self, app: &mut App) {
         app.init_asset::<LevelSource>()
             .init_asset_loader::<LevelSourceLoader>()
-            .add_systems(Startup, load_prototype_level);
+            .add_systems(Startup, load_levels);
     }
 }
 
-fn load_prototype_level(mut commands: Commands, asset_server: Res<AssetServer>) {
-    commands.insert_resource(CurrentLevel(asset_server.load(PROTOTYPE_LEVEL_PATH)));
+fn load_levels(mut commands: Commands, asset_server: Res<AssetServer>) {
+    let handles = Place::ALL.map(|place| asset_server.load(place.level_path()));
+    commands.insert_resource(Levels(handles.to_vec()));
 }
