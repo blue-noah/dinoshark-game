@@ -1,7 +1,8 @@
 //! Le ambientazioni delle giornate (ADR 0019): spiaggia, bosco e neve, una dopo l'altra. Ognuna ha
-//! il suo livello, i suoi piani di sfondo, la sua terra, i suoi alberi e il suo tempo.
+//! il suo livello, i suoi cibi, i suoi piani di sfondo, la sua terra, i suoi alberi e il suo tempo.
 
 use bevy::prelude::*;
+use dinoshark_core::Food;
 
 use crate::parallax::{BEACH, FOREST, Layer, SNOW};
 use crate::trees::{BEACH_GROVE, FOREST_GROVE, Grove, SNOW_GROVE};
@@ -52,6 +53,23 @@ impl Place {
             Self::Beach => "levels/prototipo.txt",
             Self::Forest => "levels/bosco.txt",
             Self::Snow => "levels/neve.txt",
+        }
+    }
+
+    /// I cibi che crescono nel posto, gli unici che il suo livello può usare: la frutta dell'estate
+    /// al mare, quella del bosco e dell'orto nel bosco, gli agrumi e le zucche dell'inverno sulla neve.
+    #[must_use]
+    pub fn foods(self) -> &'static [Food] {
+        match self {
+            Self::Beach => &[
+                Food::Watermelon,
+                Food::Cherry,
+                Food::Tomato,
+                Food::RedPepper,
+                Food::Apricot,
+            ],
+            Self::Forest => &[Food::Strawberry, Food::RedApple, Food::Radish, Food::Carrot],
+            Self::Snow => &[Food::Orange, Food::Mandarin, Food::Pumpkin],
         }
     }
 

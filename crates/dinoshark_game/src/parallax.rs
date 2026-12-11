@@ -231,7 +231,7 @@ pub const FOREST: [Layer; 8] = [
         ..layer(
             "art/forest/treeline.svg",
             Vec2::new(0.35, 0.3),
-            HILLS_UNITS,
+            WOODS_UNITS,
             4.0 - HILLS_UNITS / UNITS_PER_TILE,
             -45.0,
             0.1,
@@ -331,7 +331,7 @@ pub const SNOW: [Layer; 8] = [
         ..layer(
             "art/snow/pines_far.svg",
             Vec2::new(0.35, 0.3),
-            HILLS_UNITS,
+            WOODS_UNITS,
             4.0 - HILLS_UNITS / UNITS_PER_TILE,
             -45.0,
             0.1,
@@ -378,6 +378,9 @@ pub const SNOW: [Layer; 8] = [
 
 /// Altezza delle colline e dei boschi lontani, in unità: scendono dietro il prato.
 const HILLS_UNITS: f32 = 384.0;
+/// Altezza dei boschi lontani, in unità: come le colline più un margine sopra le punte degli
+/// alberi, che altrimenti verrebbero tagliate. Poggiano dove poggiano le colline.
+const WOODS_UNITS: f32 = HILLS_UNITS + 64.0;
 
 /// Altezza del mare, in unità: scende tanto da restare dietro le dune anche quando la telecamera
 /// sale in alto.
