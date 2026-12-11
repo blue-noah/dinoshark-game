@@ -122,8 +122,14 @@ def hills() -> str:
     return svg(384, "Colline verdi con boschetti, all'orizzonte.", defs, body)
 
 
+# I boschi lontani sono più alti delle colline: le chiome e le punte degli abeti hanno un margine sopra
+# di sé, così non vengono tagliate dal bordo del disegno.
+WOODS_HEIGHT = 448
+WOODS_MARGIN = WOODS_HEIGHT - 384
+
+
 def treeline() -> str:
-    y = profile(46, [(3, 8, 1.1), (6, 5, 0.2)])
+    y = profile(46 + WOODS_MARGIN, [(3, 8, 1.1), (6, 5, 0.2)])
     rnd = random.Random(11)
     back, front, light = [], [], []
     x = 0.0
@@ -142,12 +148,12 @@ def treeline() -> str:
         x += r * 1.5
     defs = gradient("wood", "#4c9a5c", "#2f7046")
     body = (
-        f'  <path d="{ridge(y, 384)}" fill="url(#wood)"/>\n'
+        f'  <path d="{ridge(y, WOODS_HEIGHT)}" fill="url(#wood)"/>\n'
         f'  <g fill="#4c9a5c">{"".join(back)}</g>\n'
         f'  <g fill="#6cb874" opacity="0.6">{"".join(light)}</g>\n'
         f'  <g fill="#3f8a50">{"".join(front)}</g>'
     )
-    return svg(384, "Il bosco fitto lontano: chiome tonde una dietro l'altra.", defs, body)
+    return svg(WOODS_HEIGHT, "Il bosco fitto lontano: chiome tonde una dietro l'altra.", defs, body)
 
 
 def meadow_back():
@@ -278,7 +284,7 @@ def slopes() -> str:
 
 
 def pines_far() -> str:
-    y = profile(52, [(3, 8, 0.4), (7, 4, 1.6)])
+    y = profile(52 + WOODS_MARGIN, [(3, 8, 0.4), (7, 4, 1.6)])
     rnd = random.Random(17)
     trees = []
     x = 0.0
@@ -288,8 +294,8 @@ def pines_far() -> str:
             trees.append(pine(cx, y(x) + 10, h, rnd.choice(["#3f6f78", "#477a80", "#386570"]), rnd.random() < 0.5))
         x += rnd.uniform(26, 44)
     defs = gradient("snowfield", "#f0f6fd", "#dbe7f5")
-    body = f'  <g>{"".join(trees)}</g>\n  <path d="{ridge(y, 384)}" fill="url(#snowfield)"/>'
-    return svg(384, "Il bosco di abeti innevati lontano.", defs, body)
+    body = f'  <g>{"".join(trees)}</g>\n  <path d="{ridge(y, WOODS_HEIGHT)}" fill="url(#snowfield)"/>'
+    return svg(WOODS_HEIGHT, "Il bosco di abeti innevati lontano.", defs, body)
 
 
 def snow_back():
