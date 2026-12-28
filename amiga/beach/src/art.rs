@@ -1,9 +1,15 @@
 //! I disegni e i colori, a 24 bit: l'AGA ne ha 8 per rosso, verde e blu.
 //!
 //! I colori sono quelli dei disegni SVG del gioco. I disegni sono a caratteri, una cifra
-//! esadecimale per punto: il colore nella tavolozza, `.` per il trasparente o lo sfondo.
+//! esadecimale per punto: il colore nella tavolozza, `.` per il trasparente o lo sfondo. Quelli
+//! degli sprite vengono dagli SVG del gioco, ridotti da `make art` (ADR 0029); quelli delle caselle
+//! sono ancora fatti a mano.
 
-use dinoshark_core::{Level, Tile};
+use dinoshark_core::{Level, Species, Tile};
+
+mod drawings;
+
+pub use drawings::DINOSHARK_COLORS;
 
 use crate::SCREEN_HEIGHT;
 
@@ -26,12 +32,6 @@ pub const PALETTE: [u32; 16] = [
     0xF7_E8F0, // cuscino e lucido della frutta
     0xE8_344E, // frutta
 ];
-
-/// I tre colori del dinoshark, negli sprite 0 e 1: contorno, corpo e pancia.
-pub const DINOSHARK_COLORS: [u32; 3] = [0x3D_5A80, 0x8F_B3D9, 0xEA_F2F8];
-/// Gli animaletti demoniaci, negli sprite 2 e 3, e quelli tornati normali, nei 4 e 5.
-pub const DEMONIC_COLORS: [u32; 3] = [0x1E_0B2E, 0xE8_344E, 0xFF_F1D6];
-pub const CALM_COLORS: [u32; 3] = [0x1E_0B2E, 0xFF_D23F, 0xFF_FFFF];
 
 /// Il colore del cielo in cima allo schermo, all'orizzonte e in fondo.
 const SKY_TOP: u32 = 0x4A_7FC1;
@@ -204,41 +204,80 @@ pub fn pixel(look: Look, x: usize, y: usize) -> u8 {
     digit(row.as_bytes()[x])
 }
 
-/// Il dinoshark, girato a destra: 1 contorno, 2 corpo, 3 pancia e denti.
-pub const DINOSHARK: [&str; 16] = [
-    "................",
-    ".....1..........",
-    ".....11.........",
-    "....1221........",
-    "...122221111....",
-    "..12222222221...",
-    ".1222222221221..",
-    "1122222222222221",
-    "1222223333333331",
-    ".122231313131311",
-    "..12233333333331",
-    "...1222222222211",
-    "....1222222221..",
-    "....12211221....",
-    "....111.111.....",
-    "................",
-];
+/// Le pose del dinoshark, come nel gioco.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pose {
+    Stand,
+    Breathe,
+    Walk0,
+    Walk1,
+    Walk2,
+    Walk3,
+    Jump,
+    Fall,
+}
 
-/// Un animaletto: 1 contorno, 2 corpo, 3 occhi.
-pub const CRITTER: [&str; 12] = [
-    "................",
-    ".11..........11.",
-    "1221........1221",
-    ".12211111111221.",
-    "..122222222221..",
-    ".12232222223221.",
-    ".12222222222221.",
-    "..122222222221..",
-    "...1111111111...",
-    "..1.1.1..1.1.1..",
-    ".1.1.1....1.1.1.",
-    "................",
-];
+impl Pose {
+    pub const ALL: [Self; 8] = [
+        Self::Stand,
+        Self::Breathe,
+        Self::Walk0,
+        Self::Walk1,
+        Self::Walk2,
+        Self::Walk3,
+        Self::Jump,
+        Self::Fall,
+    ];
+    /// I quattro passi, in ordine.
+    pub const WALK: [Self; 4] = [Self::Walk0, Self::Walk1, Self::Walk2, Self::Walk3];
+
+    /// Il disegno del dinoshark in questa posa, girato a destra: 21 × 16 punti, con i colori di
+    /// [`DINOSHARK_COLORS`].
+    #[must_use]
+    pub fn drawing(self) -> &'static [&'static str; 16] {
+        match self {
+            Self::Stand => &drawings::DINOSHARK_STAND,
+            Self::Breathe => &drawings::DINOSHARK_BREATHE,
+            Self::Walk0 => &drawings::DINOSHARK_WALK_0,
+            Self::Walk1 => &drawings::DINOSHARK_WALK_1,
+            Self::Walk2 => &drawings::DINOSHARK_WALK_2,
+            Self::Walk3 => &drawings::DINOSHARK_WALK_3,
+            Self::Jump => &drawings::DINOSHARK_JUMP,
+            Self::Fall => &drawings::DINOSHARK_FALL,
+        }
+    }
+}
+
+/// Il disegno di un animaletto, girato a destra, con i suoi tre colori.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CritterArt {
+    pub colours: [u32; 3],
+    pub rows: &'static [&'static str; 16],
+}
+
+/// Il disegno di un animaletto di quella specie, demoniaco o tornato normale.
+#[must_use]
+pub fn critter(species: Species, demonic: bool) -> CritterArt {
+    use drawings::{
+        CRAB, CRAB_COLORS, CRAB_DEMON, CRAB_DEMON_COLORS, HEDGEHOG, HEDGEHOG_COLORS,
+        HEDGEHOG_DEMON, HEDGEHOG_DEMON_COLORS, IMP, IMP_COLORS, IMP_DEMON, IMP_DEMON_COLORS,
+        PENGUIN, PENGUIN_COLORS, PENGUIN_DEMON, PENGUIN_DEMON_COLORS, SNAIL, SNAIL_COLORS,
+        SNAIL_DEMON, SNAIL_DEMON_COLORS,
+    };
+    let (colours, rows) = match (species, demonic) {
+        (Species::Crab, false) => (CRAB_COLORS, &CRAB),
+        (Species::Crab, true) => (CRAB_DEMON_COLORS, &CRAB_DEMON),
+        (Species::Snail, false) => (SNAIL_COLORS, &SNAIL),
+        (Species::Snail, true) => (SNAIL_DEMON_COLORS, &SNAIL_DEMON),
+        (Species::Imp, false) => (IMP_COLORS, &IMP),
+        (Species::Imp, true) => (IMP_DEMON_COLORS, &IMP_DEMON),
+        (Species::Hedgehog, false) => (HEDGEHOG_COLORS, &HEDGEHOG),
+        (Species::Hedgehog, true) => (HEDGEHOG_DEMON_COLORS, &HEDGEHOG_DEMON),
+        (Species::Penguin, false) => (PENGUIN_COLORS, &PENGUIN),
+        (Species::Penguin, true) => (PENGUIN_DEMON_COLORS, &PENGUIN_DEMON),
+    };
+    CritterArt { colours, rows }
+}
 
 /// Il valore di una cifra esadecimale di un disegno; `.` e ogni altro carattere valgono 0.
 #[must_use]

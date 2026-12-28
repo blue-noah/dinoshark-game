@@ -10,11 +10,14 @@ use alloc::vec;
 use core::ptr::{read_volatile, write_volatile};
 
 use dinoshark_amiga_rt::{frames, print};
-use dinoshark_core::{Critter, Level, Simulation, Tuning};
+use dinoshark_core::{Level, Simulation, Tuning};
 
 use crate::LEVEL;
-use crate::art::{CRITTER, DINOSHARK, Look};
+use crate::art::{Look, critter};
+use crate::cast::{Kind, Shown, cast};
 use crate::copper;
+use crate::gait::Gait;
+use crate::gallery::{Gallery, ROWS};
 use crate::pilot::Pilot;
 use crate::planes::{Geometry, paint_level, paint_tile};
 use crate::sprite;
@@ -65,9 +68,6 @@ const FIELD_LINES: u32 = 313;
 const SLEEP_FRAMES: u32 = 150;
 /// Se il letto non arriva, il programma finisce comunque dopo due minuti.
 const MOST_FRAMES: u32 = 50 * 120;
-/// Gli sprite degli animaletti: due per quelli demoniaci (sprite 2 e 3), due per quelli normali
-/// (sprite 4 e 5), perché ogni coppia ha i suoi colori.
-const CRITTER_SPRITES: usize = 4;
 
 /// Chiama una funzione di sistema.
 ///
@@ -90,10 +90,18 @@ fn write_custom(register: u32, value: u16) {
 }
 
 /// La riga in cui è il pennello elettronico.
+///
+/// Il nono bit e gli altri otto stanno in due registri, letti uno dopo l'altro: se in mezzo il
+/// pennello passa dalla riga 255 alla 256, o dalla 312 alla 0, i due pezzi sono di righe diverse.
+/// Si rilegge finché il nono bit non è lo stesso prima e dopo.
 fn beam_line() -> u32 {
-    let high = u32::from(read_custom(VPOSR) & 1);
-    let low = u32::from(read_custom(VHPOSR) >> 8);
-    high << 8 | low
+    loop {
+        let high = read_custom(VPOSR) & 1;
+        let low = read_custom(VHPOSR) >> 8;
+        if read_custom(VPOSR) & 1 == high {
+            return u32::from(high) << 8 | u32::from(low);
+        }
+    }
 }
 
 /// Aspetta che il pennello arrivi sotto lo schermo, una volta per quadro.
@@ -140,45 +148,25 @@ impl Drop for Chip {
     }
 }
 
-/// Le parole degli sprite in Chip: il dinoshark, i quattro animaletti e quello vuoto.
+/// Le parole degli otto sprite in Chip, uno dopo l'altro: da 0 a 3 i pezzi del dinoshark, da 4 a 7
+/// gli animaletti.
 struct Sprites {
     chip: Chip,
 }
 
 impl Sprites {
-    const DINOSHARK: usize = sprite::words(DINOSHARK.len());
-    const CRITTER: usize = sprite::words(CRITTER.len());
-    const EMPTY: usize = sprite::words(0);
-    const WORDS: usize = Self::DINOSHARK + CRITTER_SPRITES * Self::CRITTER + Self::EMPTY;
+    const EACH: usize = sprite::words(ROWS);
+    const WORDS: usize = 8 * Self::EACH;
 
-    fn critter_start(slot: usize) -> usize {
-        Self::DINOSHARK + slot * Self::CRITTER
-    }
-
-    /// Gli indirizzi degli otto sprite: 0 il dinoshark, da 2 a 5 gli animaletti, gli altri vuoti.
+    /// Gli indirizzi degli otto sprite.
     fn pointers(&self) -> [u32; 8] {
-        let at = |word: usize| self.chip.address + u32::try_from(2 * word).unwrap_or(0);
-        let empty = at(Self::WORDS - Self::EMPTY);
-        let critter = |slot| at(Self::critter_start(slot));
-        [
-            at(0),
-            empty,
-            critter(0),
-            critter(1),
-            critter(2),
-            critter(3),
-            empty,
-            empty,
-        ]
+        core::array::from_fn(|index| {
+            self.chip.address + u32::try_from(2 * index * Self::EACH).unwrap_or(0)
+        })
     }
 
-    fn dinoshark(&mut self) -> &mut [u16] {
-        &mut self.chip.words()[..Self::DINOSHARK]
-    }
-
-    fn critter(&mut self, slot: usize) -> &mut [u16] {
-        let start = Self::critter_start(slot);
-        &mut self.chip.words()[start..start + Self::CRITTER]
+    fn sprite(&mut self, index: usize) -> &mut [u16] {
+        &mut self.chip.words()[index * Self::EACH..(index + 1) * Self::EACH]
     }
 }
 
@@ -293,6 +281,8 @@ struct Day {
     /// I cibi già cancellati dai bitplane.
     erased: alloc::vec::Vec<bool>,
     facing_right: bool,
+    gait: Gait,
+    gallery: Gallery,
     frames: u32,
     ticks: u32,
 }
@@ -306,6 +296,8 @@ impl Day {
             pacer: Pacer::default(),
             erased,
             facing_right: true,
+            gait: Gait::default(),
+            gallery: Gallery::new(),
             frames: 0,
             ticks: 0,
         }
@@ -370,43 +362,53 @@ impl Day {
             planes.address,
             Fetch::new(scroll),
         );
-        // Il dinoshark poggia i piedi, la riga 14 del disegno, sulla riga sopra `feet`.
-        sprite::draw(
-            sprites.dinoshark(),
-            &DINOSHARK,
-            self.facing_right,
-            x - scroll - 8,
-            feet - 15,
-        );
-
-        let mut free = [0, 2];
-        for critter in self.simulation.critters() {
-            let pair = usize::from(!critter.demonic);
-            if free[pair] >= 2 * pair + 2 || !Self::on_screen(critter, scroll) {
-                continue;
-            }
-            let (x, feet) = screen_point(critter.position);
-            let slot = free[pair];
-            free[pair] += 1;
-            // L'animaletto poggia i piedi, la riga 10 del disegno, sulla riga sopra `feet`.
-            sprite::draw(
-                sprites.critter(slot),
-                &CRITTER,
-                critter.direction > 0,
-                x - scroll - 8,
-                feet - 11,
+        // Il dinoshark, 21 punti centrati su `x`, poggia l'ultima riga del disegno sulla riga sopra
+        // `feet`: quattro sprite, due coppie agganciate affiancate.
+        let pose = self.gait.pose(dinoshark);
+        let pieces = self.gallery.dinoshark(pose, self.facing_right);
+        let (left, top) = (x - scroll - 10, feet - 16);
+        for (index, piece) in pieces.into_iter().enumerate() {
+            let offset = if index < 2 { 0 } else { 16 };
+            sprite::place(
+                sprites.sprite(index),
+                piece,
+                left + offset,
+                top,
+                index % 2 == 1,
             );
         }
-        for (pair, first_unused) in free.into_iter().enumerate() {
-            for slot in first_unused..2 * pair + 2 {
-                sprite::hide(sprites.critter(slot));
+
+        let shown = self.simulation.critters().iter().filter_map(|critter| {
+            let (x, feet) = screen_point(critter.position);
+            let x = x - scroll;
+            (-8..crate::SCREEN_WIDTH + 8).contains(&x).then_some(Shown {
+                kind: Kind {
+                    species: critter.species,
+                    demonic: critter.demonic,
+                },
+                x: x - 8,
+                y: feet - 16,
+                facing_right: critter.direction >= 0,
+            })
+        });
+        let pairs = cast(shown);
+        let colours = pairs.map(|pair| {
+            pair.kind
+                .map_or([0; 3], |kind| critter(kind.species, kind.demonic).colours)
+        });
+        copper::paint_critters(copper.words(), layout, colours);
+        for (index, pair) in pairs.iter().enumerate() {
+            for (slot, shown) in pair.shown.iter().enumerate() {
+                let buffer = sprites.sprite(4 + 2 * index + slot);
+                match shown {
+                    Some(shown) => {
+                        let data = self.gallery.critter(shown.kind, shown.facing_right);
+                        sprite::place(buffer, data, shown.x, shown.y, false);
+                    }
+                    None => sprite::hide(buffer),
+                }
             }
         }
-    }
-
-    fn on_screen(critter: &Critter, scroll: i32) -> bool {
-        let x = screen_point(critter.position).0 - scroll;
-        (-8..crate::SCREEN_WIDTH + 8).contains(&x)
     }
 
     /// Cancella dai bitplane i cibi mangiati da poco.

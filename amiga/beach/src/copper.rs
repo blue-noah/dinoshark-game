@@ -9,7 +9,7 @@
 use alloc::vec::Vec;
 
 use crate::SCREEN_HEIGHT;
-use crate::art::{CALM_COLORS, DEMONIC_COLORS, DINOSHARK_COLORS, PALETTE, halves, sky};
+use crate::art::{DINOSHARK_COLORS, PALETTE, halves, sky};
 use crate::planes::{Geometry, PLANES};
 use crate::view::{FETCH_BYTES, Fetch};
 
@@ -53,7 +53,14 @@ pub struct Layout {
     scroll: usize,
     /// Il valore di `BPL1PTH`; gli altri puntatori seguono, due parole di valore ogni quattro.
     planes: usize,
+    /// La metà alta del primo colore degli animaletti; ogni colore occupa [`COLOUR_WORDS`] parole.
+    critters: usize,
 }
+
+/// I primi colori delle due coppie di sprite degli animaletti: 4 e 5 usano 25–27, 6 e 7 29–31.
+const CRITTER_COLOURS: [usize; 2] = [25, 29];
+/// Le parole di un colore nella lista: quattro `MOVE`, vedi [`List::colour`].
+const COLOUR_WORDS: usize = 8;
 
 /// La lista per i bitplane di `geometry`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
 /// scorrimento e i bitplane si puntano poi con [`aim`].
@@ -81,18 +88,37 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     for (index, colour) in PALETTE.iter().enumerate().skip(1) {
         list.colour(index, *colour);
     }
-    for (first, colours) in [
-        (17, DINOSHARK_COLORS),
-        (21, DEMONIC_COLORS),
-        (25, CALM_COLORS),
-    ] {
-        for (index, colour) in colours.into_iter().enumerate() {
-            list.colour(first + index, colour);
+    // Il dinoshark, negli sprite agganciati da 0 a 3, usa i colori da 17 in poi; gli ultimi sette
+    // della tavolozza degli sprite restano agli animaletti.
+    for (index, colour) in DINOSHARK_COLORS.into_iter().enumerate() {
+        list.colour(17 + index, colour);
+    }
+    let critters = list.0.len() + 1;
+    for first in CRITTER_COLOURS {
+        for index in first..first + 3 {
+            list.colour(index, 0);
         }
     }
     list.sky();
     list.0.extend(END);
-    (list.0, Layout { scroll, planes })
+    (
+        list.0,
+        Layout {
+            scroll,
+            planes,
+            critters,
+        },
+    )
+}
+
+/// Dà alle due coppie di sprite degli animaletti, 4 e 5 poi 6 e 7, i loro tre colori.
+pub fn paint_critters(words: &mut [u16], layout: Layout, colours: [[u32; 3]; 2]) {
+    for (index, colour) in colours.into_iter().flatten().enumerate() {
+        let (high, low) = halves(colour);
+        let at = layout.critters + COLOUR_WORDS * index;
+        words[at] = high;
+        words[at + 4] = low;
+    }
 }
 
 /// Punta la lista `words` sui bitplane all'indirizzo di Chip `planes`, con la lettura `fetch`.

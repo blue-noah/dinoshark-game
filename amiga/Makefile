@@ -4,6 +4,7 @@
 #   make probe-stock    la stessa partita sull'A1200 di serie, 68EC020 a 14 MHz
 #   make beach          la prima immagine: la spiaggia, in una finestra di Copperline
 #   make beach-shot     la stessa, senza finestra: una schermata e un'animazione in build/beach
+#   make art            rifà beach/src/art/drawings.rs dagli SVG del gioco (serve ImageMagick)
 #
 # Servono, come per HiraHira:
 # - la nightly fissata in rust-toolchain.toml, con rust-src;
@@ -50,7 +51,7 @@ beach-build: ASSEMBLY := beach/src/call.s
 OUT = $(BUILD)/$(NAME)
 RELEASE = $(OUT)/target/$(TARGET)/release
 
-.PHONY: probe probe-stock probe-build beach beach-stock beach-shot beach-build clean
+.PHONY: probe probe-stock probe-build beach beach-stock beach-shot beach-build art clean
 
 probe: probe-build
 	$(RUN) --run $(BUILD)/probe/dinoshark-probe \
@@ -91,6 +92,12 @@ probe-build beach-build:
 			$(OUT)/program.o $(OUT)/builtins.o $(patsubst %.s,$(OUT)/%.o,$(notdir $(ASSEMBLY)))'
 	$(CONTAINER) run --rm --platform linux/amd64 $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work \
 		$(VLINK_IMAGE) vlink -bamigahunk -Bstatic -s -o $(OUT)/dinoshark-$(NAME) $(OUT)/program.elf
+
+# I disegni degli sprite, ridotti dagli SVG del gioco (ADR 0029). Il file generato sta nel
+# repository: la spiaggia si compila anche senza ImageMagick.
+art:
+	cargo run --quiet --release --manifest-path artgen/Cargo.toml -- ../assets/art beach/src/art/drawings.rs
+	cargo fmt --manifest-path beach/Cargo.toml
 
 clean:
 	rm -rf $(BUILD)

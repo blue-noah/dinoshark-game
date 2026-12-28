@@ -1,0 +1,18 @@
+# Riduce i disegni SVG del gioco a sprite per l'Amiga (ADR 0029): li fa rasterizzare a ImageMagick
+# e scrive i punti, con i colori dichiarati nell'SVG, in un file Rust per `amiga/beach`. Gira sul Mac
+# con `make art` dalla cartella amiga/; il file generato sta nel repository.
+[package]
+name = "dinoshark_amiga_artgen"
+description = "Riduce i disegni SVG di Dinoshark a sprite per l'Amiga"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[workspace]
