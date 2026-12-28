@@ -1,0 +1,6 @@
+# m68k-unknown-none-elf è un target di livello 3: serve una nightly fissata, con i sorgenti di core
+# e alloc per -Z build-std (ADR 0026).
+[toolchain]
+channel = "nightly-2026-12-14"
+components = ["rust-src", "clippy", "rustfmt"]
+profile = "minimal"

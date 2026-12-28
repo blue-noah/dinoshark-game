@@ -35,7 +35,9 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "wayland",
 ] }
 # Stessa versione di glam usata da Bevy: core e shell condividono Vec2 (ADR 0002).
-glam = "0.33.2"
+# Senza std: il core gira anche dove non c'è sistema (l'Amiga, ADR 0026). Fuori dal core, Bevy
+# riattiva std e la matematica di sistema; senza std la fa libm.
+glam = { version = "0.33.2", default-features = false, features = ["i32", "nostd-libm"] }
 toml = "1.2"
 proptest = "1.12"
 serde = { version = "1.0.229", features = ["derive"] }

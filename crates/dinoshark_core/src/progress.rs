@@ -2,7 +2,8 @@
 //! suo colore sulla cresta del dinoshark. Dalla mappa si può andare in qualunque mondo, e le
 //! placche già accese restano accese. La progressione si salva in poche righe di testo.
 
-use std::fmt;
+use alloc::{format, string::String, vec::Vec};
+use core::fmt;
 
 use crate::food::Rainbow;
 
@@ -184,7 +185,7 @@ impl fmt::Display for SaveError {
     }
 }
 
-impl std::error::Error for SaveError {}
+impl core::error::Error for SaveError {}
 
 #[cfg(test)]
 mod tests {
