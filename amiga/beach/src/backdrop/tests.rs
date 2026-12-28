@@ -38,12 +38,14 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
         line: 0,
         speed: 64,
         drift: 0,
+        haze: 0,
     };
     assert_eq!(scroll(slow, 400, 0), 100);
     let windy = Band {
         line: 0,
         speed: 0,
         drift: 512,
+        haze: 0,
     };
     assert_eq!(scroll(windy, 0, 10), 20);
     // Si ripete ogni 768 punti, anche all'indietro.
@@ -52,6 +54,7 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
         line: 0,
         speed: 0,
         drift: -256,
+        haze: 0,
     };
     assert_eq!(scroll(back, 0, 1), 767);
     assert_eq!(fetches(0, 0).len(), BANDS.len());

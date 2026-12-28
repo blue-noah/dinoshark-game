@@ -3,7 +3,7 @@
 //! Un carattere per punto: `.` è trasparente, `1`, `2`, ... il colore in quella posizione
 //! della tavolozza del disegno.
 
-use super::Band;
+use super::{Band, Moment};
 
 /// I colori del dinoshark, nella coppia di sprite agganciati 0 e 1.
 pub const DINOSHARK_COLORS: [u32; 7] = [
@@ -1733,36 +1733,309 @@ pub const FOODS: [&[&str; 16]; 31] = [
     &FOOD_PURPLE_CABBAGE,
 ];
 
-/// I colori dello sfondo, dal 17 in poi: il secondo playfield.
-pub const BACKGROUND_COLORS: [u32; 15] = [
-    0x6F_C3DF, 0x7E_B062, 0x8F_D3E7, 0xA6_C8DE, 0xAD_D9EA, 0xB0_C385, 0xC3_CBE8, 0xC4_E1F0,
-    0xC8_D5C1, 0xCC_B5C1, 0xDE_E5F5, 0xE3_C083, 0xE9_C98F, 0xED_F4FC, 0xF1_DEB3,
-];
-
 /// La larghezza dello sfondo, in punti: si ripete.
 pub const BACKGROUND_WIDTH: usize = 768;
 
-/// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno e
-/// quanto va da sola, in punti ogni 256 quadri.
+/// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno,
+/// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in
+/// 256esimi.
 pub const BANDS: [Band; 4] = [
     Band {
         line: 0,
         speed: 10,
         drift: 15,
+        haze: 77,
     }, // clouds_far
     Band {
         line: 78,
         speed: 26,
         drift: 0,
+        haze: 81,
     }, // clouds_near
     Band {
         line: 155,
         speed: 56,
         drift: 0,
+        haze: 37,
     }, // sea
     Band {
         line: 192,
         speed: 128,
         drift: 0,
+        haze: 14,
     }, // dunes_back
+];
+
+/// I colori di ogni fascia dello sfondo, come nel disegno: la luce li tinge sull'Amiga.
+pub const BACKGROUND_COLORS: [[u32; 15]; 4] = [
+    [
+        0xA6_CCE8, 0xAE_D0EA, 0xB4_D4EC, 0xB9_D9EF, 0xBC_D6ED, 0xC1_DBEF, 0xC6_DEF1, 0xCC_E1F2,
+        0xD4_E8F5, 0xD5_E3F3, 0xDD_EDF7, 0xDE_E6F4, 0xE4_EAF6, 0xE6_EEF7, 0xE7_F1F9,
+    ],
+    [
+        0x89_ACC8, 0x98_B7D0, 0xA4_C1D7, 0xB0_CADE, 0xB6_C6BC, 0xBD_D2E4, 0xC9_C2E2, 0xCE_DFEC,
+        0xD7_B1B8, 0xDF_7575, 0xE1_9091, 0xE7_E2F4, 0xF0_EDF9, 0xF3_ECB4, 0xFB_F9FD,
+    ],
+    [
+        0x5B_BAD9, 0x5C_B1B0, 0x65_AD85, 0x69_C3DE, 0x7A_CBE2, 0x8D_D4E6, 0x92_C7CB, 0x9C_DAE9,
+        0xAD_E1ED, 0xB9_D2C3, 0xBA_E7F0, 0xCE_EEF5, 0xDB_DABB, 0xEF_FCFE, 0xF6_E1B4,
+    ],
+    [
+        0x53_B2D3, 0x6B_B193, 0x70_BBD0, 0x74_AA54, 0x85_C8DF, 0x8B_B364, 0x9F_C6C3, 0xA8_BF78,
+        0xC9_CC90, 0xCB_D3B9, 0xE5_BC7C, 0xE9_C384, 0xED_C98C, 0xEF_D49E, 0xF4_DEAF,
+    ],
+];
+
+/// La riga dell'orizzonte e quella di metà cielo.
+pub const HORIZON_LINE: i32 = 155;
+pub const MIDDLE_LINE: i32 = 93;
+
+/// La luce della giornata del gioco: 33 passi dal mattino al tramonto, poi 8 di notte.
+pub const MOMENTS: [Moment; 41] = [
+    Moment {
+        zenith: 0x61_97CD,
+        middle: 0xCE_B0E5,
+        horizon: 0xFF_C3C7,
+        light: 0xFF_EDF8,
+    },
+    Moment {
+        zenith: 0x5C_95CD,
+        middle: 0xC6_B2E5,
+        horizon: 0xFF_C8CC,
+        light: 0xFF_EFF9,
+    },
+    Moment {
+        zenith: 0x58_93CC,
+        middle: 0xBF_B4E5,
+        horizon: 0xFD_CDD1,
+        light: 0xFF_F1F9,
+    },
+    Moment {
+        zenith: 0x53_92CC,
+        middle: 0xB7_B6E6,
+        horizon: 0xF8_D2D6,
+        light: 0xFF_F3FA,
+    },
+    Moment {
+        zenith: 0x4E_90CB,
+        middle: 0xAF_B8E6,
+        horizon: 0xF2_D6DB,
+        light: 0xFF_F5FB,
+    },
+    Moment {
+        zenith: 0x49_8ECB,
+        middle: 0xA7_BAE6,
+        horizon: 0xEB_DBE0,
+        light: 0xFF_F7FC,
+    },
+    Moment {
+        zenith: 0x43_8DCA,
+        middle: 0x9E_BCE6,
+        horizon: 0xE5_E0E5,
+        light: 0xFF_F8FC,
+    },
+    Moment {
+        zenith: 0x3D_8BCA,
+        middle: 0x95_BEE7,
+        horizon: 0xDE_E4EA,
+        light: 0xFF_FAFD,
+    },
+    Moment {
+        zenith: 0x37_89C9,
+        middle: 0x8B_BFE7,
+        horizon: 0xD7_E9EF,
+        light: 0xFF_FCFE,
+    },
+    Moment {
+        zenith: 0x31_87C8,
+        middle: 0x80_C1E7,
+        horizon: 0xCF_EDF4,
+        light: 0xFF_FEFF,
+    },
+    Moment {
+        zenith: 0x2E_86C8,
+        middle: 0x7A_C2E7,
+        horizon: 0xCC_EFF4,
+        light: 0xFF_FFFE,
+    },
+    Moment {
+        zenith: 0x31_85C7,
+        middle: 0x7C_C3E7,
+        horizon: 0xD2_EEED,
+        light: 0xFF_FEFB,
+    },
+    Moment {
+        zenith: 0x33_84C6,
+        middle: 0x7E_C3E6,
+        horizon: 0xD7_EDE5,
+        light: 0xFF_FDF7,
+    },
+    Moment {
+        zenith: 0x36_83C6,
+        middle: 0x80_C3E6,
+        horizon: 0xDC_ECDE,
+        light: 0xFF_FDF4,
+    },
+    Moment {
+        zenith: 0x38_82C5,
+        middle: 0x82_C4E5,
+        horizon: 0xE1_EBD6,
+        light: 0xFF_FCF1,
+    },
+    Moment {
+        zenith: 0x3B_81C4,
+        middle: 0x84_C4E5,
+        horizon: 0xE6_E9CE,
+        light: 0xFF_FBEE,
+    },
+    Moment {
+        zenith: 0x3D_80C3,
+        middle: 0x86_C5E5,
+        horizon: 0xEA_E8C7,
+        light: 0xFF_FBEA,
+    },
+    Moment {
+        zenith: 0x3F_7FC3,
+        middle: 0x88_C5E4,
+        horizon: 0xEF_E7BF,
+        light: 0xFF_FAE7,
+    },
+    Moment {
+        zenith: 0x41_7EC2,
+        middle: 0x8A_C6E4,
+        horizon: 0xF4_E5B7,
+        light: 0xFF_F9E4,
+    },
+    Moment {
+        zenith: 0x42_7EC1,
+        middle: 0x8B_C6E3,
+        horizon: 0xF8_E4AE,
+        light: 0xFF_F8E1,
+    },
+    Moment {
+        zenith: 0x44_7DC0,
+        middle: 0x8D_C6E3,
+        horizon: 0xFD_E2A6,
+        light: 0xFF_F8DD,
+    },
+    Moment {
+        zenith: 0x46_7ABF,
+        middle: 0x92_C5E0,
+        horizon: 0xFF_DF9D,
+        light: 0xFF_F6D9,
+    },
+    Moment {
+        zenith: 0x49_73B9,
+        middle: 0xA3_BAD2,
+        horizon: 0xFF_D994,
+        light: 0xFF_F1D2,
+    },
+    Moment {
+        zenith: 0x4B_6CB3,
+        middle: 0xB1_B0C4,
+        horizon: 0xFF_D28B,
+        light: 0xFF_EBCB,
+    },
+    Moment {
+        zenith: 0x4D_66AD,
+        middle: 0xBD_A5B6,
+        horizon: 0xFF_CB82,
+        light: 0xFF_E6C3,
+    },
+    Moment {
+        zenith: 0x4E_5FA7,
+        middle: 0xC7_99A8,
+        horizon: 0xFF_C479,
+        light: 0xFF_E0BC,
+    },
+    Moment {
+        zenith: 0x4F_58A1,
+        middle: 0xD0_8D9A,
+        horizon: 0xFF_BD6F,
+        light: 0xFF_DBB5,
+    },
+    Moment {
+        zenith: 0x50_519B,
+        middle: 0xD9_818C,
+        horizon: 0xFF_B665,
+        light: 0xFF_D5AD,
+    },
+    Moment {
+        zenith: 0x50_4A95,
+        middle: 0xE0_737E,
+        horizon: 0xFF_AF5A,
+        light: 0xFF_D0A6,
+    },
+    Moment {
+        zenith: 0x49_428A,
+        middle: 0xCD_6780,
+        horizon: 0xFF_A158,
+        light: 0xFF_C5A5,
+    },
+    Moment {
+        zenith: 0x41_3A7E,
+        middle: 0xB6_5C83,
+        horizon: 0xFA_9158,
+        light: 0xFB_BAA4,
+    },
+    Moment {
+        zenith: 0x39_3271,
+        middle: 0xA0_5085,
+        horizon: 0xF0_8157,
+        light: 0xF0_AEA3,
+    },
+    Moment {
+        zenith: 0x32_2B66,
+        middle: 0x8B_4486,
+        horizon: 0xE5_7255,
+        light: 0xE6_A3A2,
+    },
+    Moment {
+        zenith: 0x2C_275D,
+        middle: 0x7B_3F7C,
+        horizon: 0xCC_6A5A,
+        light: 0xD5_9DA2,
+    },
+    Moment {
+        zenith: 0x27_2355,
+        middle: 0x6B_3A73,
+        horizon: 0xB4_625C,
+        light: 0xC5_97A2,
+    },
+    Moment {
+        zenith: 0x21_1F4C,
+        middle: 0x5C_346A,
+        horizon: 0x9D_5A5E,
+        light: 0xB4_91A1,
+    },
+    Moment {
+        zenith: 0x1C_1B44,
+        middle: 0x4D_2F61,
+        horizon: 0x86_515F,
+        light: 0xA4_8AA0,
+    },
+    Moment {
+        zenith: 0x17_183C,
+        middle: 0x3E_2A58,
+        horizon: 0x6F_495F,
+        light: 0x93_849F,
+    },
+    Moment {
+        zenith: 0x11_1434,
+        middle: 0x30_244F,
+        horizon: 0x59_405E,
+        light: 0x83_7D9E,
+    },
+    Moment {
+        zenith: 0x0C_112C,
+        middle: 0x21_1F46,
+        horizon: 0x44_365C,
+        light: 0x72_779D,
+    },
+    Moment {
+        zenith: 0x07_0D25,
+        middle: 0x12_193D,
+        horizon: 0x2F_2B59,
+        light: 0x61_709B,
+    },
 ];
