@@ -23,6 +23,8 @@ pub const DEAD_ZONE: f32 = 12.0;
 pub const STICK_SIZE: f32 = 136.0;
 pub const KNOB_SIZE: f32 = 64.0;
 pub const JUMP_SIZE: f32 = 104.0;
+/// Diametro del pulsante della mappa dei mondi.
+pub const MAP_BUTTON_SIZE: f32 = 80.0;
 /// Distanza dei comandi a riposo dai bordi sicuri dello schermo.
 pub const EDGE: f32 = 28.0;
 /// Il pulsante del salto premuto si abbassa un po'.
@@ -81,6 +83,18 @@ impl Screen {
             self.size.x - self.safe.right - EDGE - JUMP_SIZE / 2.0,
             self.size.y - self.safe.bottom - EDGE - JUMP_SIZE / 2.0,
         )
+    }
+
+    /// Dove sta il pulsante della mappa dei mondi: in alto a sinistra, lontano dai pollici.
+    #[must_use]
+    pub fn map_button(&self) -> Vec2 {
+        Vec2::splat(EDGE + MAP_BUTTON_SIZE / 2.0) + Vec2::new(self.safe.left, self.safe.top)
+    }
+
+    /// Il punto cade sul pulsante della mappa.
+    #[must_use]
+    pub fn on_map_button(&self, point: Vec2) -> bool {
+        point.distance(self.map_button()) <= MAP_BUTTON_SIZE / 2.0
     }
 
     /// Da punti dello schermo a caselle, rispetto al centro della telecamera.
@@ -155,13 +169,28 @@ pub struct TouchControls {
     pub jump: bool,
     /// I comandi si vedono: dopo un tocco, finché non si usa la tastiera o un gamepad.
     pub shown: bool,
+    /// I comandi sono spenti: mentre la mappa è aperta, e dopo finché tutte le dita non si alzano,
+    /// così il tocco che sceglie un mondo non fa camminare né saltare il dinoshark.
+    pub held_off: bool,
 }
 
 impl TouchControls {
     /// Segue le dita sullo schermo. La levetta resta al pollice che la tiene; se è libera la prende
     /// il primo dito appoggiato a sinistra, con il centro dove si è appoggiato. Ogni dito appoggiato
-    /// a destra tiene premuto il salto, così il salto è alto finché non si alza.
+    /// a destra tiene premuto il salto, così il salto è alto finché non si alza. Le dita appoggiate
+    /// sul pulsante della mappa non contano.
     pub fn follow(&mut self, fingers: &[Finger], screen: &Screen) {
+        if self.held_off {
+            self.stick = None;
+            self.jump = false;
+            self.held_off = !fingers.is_empty();
+            return;
+        }
+        let fingers: Vec<Finger> = fingers
+            .iter()
+            .filter(|finger| !screen.on_map_button(finger.start))
+            .copied()
+            .collect();
         let held = self.stick.and_then(|stick| {
             fingers
                 .iter()
@@ -350,7 +379,7 @@ fn draw_controls(
     mut root: Single<&mut Visibility, With<TouchRoot>>,
     mut parts: Query<(&Part, &mut Sprite, &mut Transform)>,
 ) {
-    **root = if controls.shown {
+    **root = if controls.shown && !controls.held_off {
         Visibility::Inherited
     } else {
         Visibility::Hidden

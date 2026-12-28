@@ -1,14 +1,9 @@
-use std::sync::Mutex;
-
 use bevy::asset::AssetPlugin;
-use bevy::ecs::schedule::SingleThreadedExecutor;
-use bevy::log::tracing;
-use bevy::log::tracing_subscriber;
-use bevy::log::tracing_subscriber::fmt::MakeWriter;
 use dinoshark_core::{DAYS_PER_WORLD, Horizontal};
 
 use super::*;
 use crate::level_asset::LevelAssetPlugin;
+use crate::tests::{logged, single_threaded};
 
 const BED_NEXT_DOOR: &str = "SB\n##";
 const FLAT: &str = "S....\n#####";
@@ -163,21 +158,12 @@ fn given_a_day_under_way_when_the_level_file_changes_then_a_new_day_starts_on_th
 #[test]
 fn given_an_invalid_level_asset_when_it_is_added_then_no_day_starts_and_the_error_is_logged() {
     let (mut app, _) = app_with_level_asset("#####");
-    // Su un solo thread, il sistema scrive nel log di questo test.
-    app.edit_schedule(Update, |schedule| {
-        schedule.set_executor(SingleThreadedExecutor::new());
-    });
-    let logged: &'static Mutex<Vec<u8>> = Box::leak(Box::default());
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(|| logged.make_writer())
-        .with_ansi(false)
-        .finish();
+    single_threaded(&mut app, Update);
 
-    tracing::subscriber::with_default(subscriber, || settle(&mut app));
+    let log = logged(|| settle(&mut app));
 
     assert!(app.world().get_resource::<Day>().is_none());
-    let logged = String::from_utf8(logged.lock().unwrap().clone()).unwrap();
-    assert!(logged.contains("livello non valido"), "{logged}");
+    assert!(log.contains("livello non valido"), "{log}");
 }
 
 #[test]
@@ -307,4 +293,62 @@ fn given_no_level_for_the_current_place_when_level_assets_arrive_then_no_day_sta
     settle(&mut app);
 
     assert!(app.world().get_resource::<Day>().is_none());
+}
+
+#[test]
+fn given_the_day_paused_when_fixed_steps_run_then_nothing_moves_until_it_goes_on() {
+    let mut app = app_with_day(FLAT);
+    app.insert_resource(Paused(true));
+
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+    assert_eq!(day(&app).simulation.tick(), 0);
+
+    app.insert_resource(Paused(false));
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+    assert_eq!(day(&app).simulation.tick(), 5);
+}
+
+#[test]
+fn given_a_day_under_way_when_a_world_is_chosen_then_it_starts_again_there_in_the_same_place() {
+    let mut app = app_with_places(3);
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+    app.world_mut()
+        .resource_mut::<Place>()
+        .set_if_neq(Place::Forest);
+
+    app.world_mut().write_message(WorldChosen(4));
+    app.update();
+
+    assert_eq!(app.world().resource::<Journey>().0.world(), 4);
+    assert_eq!(day(&app).simulation.tick(), 0);
+    assert_eq!(day(&app).simulation.level().width(), 3);
+    assert_eq!(*app.world().resource::<Place>(), Place::Forest);
+    assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
+}
+
+#[test]
+fn given_no_level_for_the_place_when_a_world_is_chosen_then_the_day_starts_again_on_the_same_level()
+{
+    let mut app = app_with_day(BED_NEXT_DOOR);
+    advance(&mut app, Intent::default(), 3);
+
+    app.world_mut().write_message(WorldChosen(2));
+    app.update();
+
+    assert_eq!(app.world().resource::<Journey>().0.world(), 2);
+    assert_eq!(day(&app).simulation.tick(), 0);
+    assert_eq!(day(&app).simulation.level(), &level(BED_NEXT_DOOR));
+}
+
+#[test]
+fn given_no_day_yet_when_a_world_is_chosen_then_the_journey_moves_and_no_day_starts() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, DayPlugin));
+
+    app.world_mut().write_message(WorldChosen(5));
+    app.update();
+
+    assert_eq!(app.world().resource::<Journey>().0.world(), 5);
+    assert!(app.world().get_resource::<Day>().is_none());
+    assert_eq!(written::<DayStarted>(&app), vec![]);
 }

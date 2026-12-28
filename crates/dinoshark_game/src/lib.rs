@@ -17,10 +17,12 @@ pub mod feedback;
 pub mod frame;
 pub mod input;
 pub mod level_asset;
+pub mod map;
 pub mod palette;
 pub mod parallax;
 pub mod place;
 pub mod recap;
+pub mod save;
 pub mod shadow;
 pub mod shake;
 pub mod sky;
@@ -42,6 +44,7 @@ impl Plugin for GamePlugin {
             art::ArtPlugin,
             level_asset::LevelAssetPlugin,
             day::DayPlugin,
+            save::SavePlugin,
             input::InputPlugin,
             view::ViewPlugin,
             daylight::DaylightPlugin,
@@ -62,6 +65,7 @@ impl Plugin for GamePlugin {
             weather::WeatherPlugin,
             feedback::FeedbackPlugin,
             touch::TouchControlsPlugin,
+            map::WorldMapPlugin,
             window::WindowModePlugin,
         ));
     }

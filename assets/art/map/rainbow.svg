@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">
+  <!-- L'isola del mondo arcobaleno, l'ultimo: con l'arcobaleno sopra. -->
+  <path d="M10 78 C10 52 44 40 80 40 C116 40 150 52 150 78 C150 100 116 112 80 112 C44 112 10 100 10 78 Z" fill="#fff7fb" stroke="#6f7790" stroke-width="5"/>
+  <g fill="none" stroke-width="7" stroke-linecap="round">
+    <path d="M28 66 A52 52 0 0 1 132 66" stroke="#f0606b"/>
+    <path d="M35 66 A45 45 0 0 1 125 66" stroke="#f08a3c"/>
+    <path d="M42 66 A38 38 0 0 1 118 66" stroke="#d9b62a"/>
+    <path d="M49 66 A31 31 0 0 1 111 66" stroke="#4fb86a"/>
+    <path d="M56 66 A24 24 0 0 1 104 66" stroke="#4a9be8"/>
+    <path d="M63 66 A17 17 0 0 1 97 66" stroke="#b072e0"/>
+  </g>
+</svg>

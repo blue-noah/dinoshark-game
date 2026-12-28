@@ -1,6 +1,11 @@
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use bevy::asset::AssetPlugin;
+use bevy::ecs::schedule::{ScheduleLabel, SingleThreadedExecutor};
+use bevy::log::tracing;
+use bevy::log::tracing_subscriber;
+use bevy::log::tracing_subscriber::fmt::MakeWriter;
 
 use super::*;
 use crate::day::Day;
@@ -11,6 +16,25 @@ pub(crate) fn headless_app() -> App {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()))
         .init_asset::<Image>();
     app
+}
+
+/// Fa girare i sistemi della schedule su un solo thread, quello del test: così scrivono nel log
+/// raccolto da [`logged`].
+pub(crate) fn single_threaded(app: &mut App, schedule: impl ScheduleLabel) {
+    app.edit_schedule(schedule, |schedule| {
+        schedule.set_executor(SingleThreadedExecutor::new());
+    });
+}
+
+/// Fa girare `run` e restituisce quello che ha scritto nel log del thread del test.
+pub(crate) fn logged(run: impl FnOnce()) -> String {
+    let written: &'static Mutex<Vec<u8>> = Box::leak(Box::default());
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(|| written.make_writer())
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, run);
+    String::from_utf8(written.lock().unwrap().clone()).unwrap()
 }
 
 #[test]

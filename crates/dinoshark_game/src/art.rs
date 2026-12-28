@@ -35,6 +35,12 @@ pub struct Art {
     pub touch_stick: Handle<Image>,
     pub touch_knob: Handle<Image>,
     pub touch_jump: Handle<Image>,
+    /// Il pulsante della mappa dei mondi, l'isola da colorare, quella arcobaleno e un passo del
+    /// sentiero.
+    pub map_button: Handle<Image>,
+    pub map_island: Handle<Image>,
+    pub map_rainbow: Handle<Image>,
+    pub map_dot: Handle<Image>,
     pub bed: Handle<Image>,
     pub sun: Handle<Image>,
     pub moon: Handle<Image>,
@@ -175,6 +181,10 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         touch_stick: assets.load("art/touch_stick.svg"),
         touch_knob: assets.load("art/touch_knob.svg"),
         touch_jump: assets.load("art/touch_jump.svg"),
+        map_button: assets.load("art/map/button.svg"),
+        map_island: rounded(&assets, "art/map/island.svg"),
+        map_rainbow: rounded(&assets, "art/map/rainbow.svg"),
+        map_dot: assets.load("art/map/dot.svg"),
         bed: rounded(&assets, "art/bed.svg"),
         sun: assets.load("art/sun.svg"),
         moon: assets.load("art/moon.svg"),

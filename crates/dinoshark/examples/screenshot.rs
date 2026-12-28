@@ -1,7 +1,8 @@
 //! Il gioco vero, in finestra, con la freccia destra tenuta premuta: dopo alcuni secondi salva
-//! una schermata e chiude. Serve a guardare il risultato senza giocare.
+//! una schermata e chiude. Serve a guardare il risultato senza giocare. Con `mappa` apre la mappa
+//! dei mondi un secondo prima della schermata.
 //!
-//! `cargo run -p dinoshark --example screenshot -- <secondi> <file.png> [larghezza] [altezza]`
+//! `cargo run -p dinoshark --example screenshot -- <secondi> <file.png> [larghezza] [altezza] [mappa]`
 #![allow(
     clippy::needless_pass_by_value,
     reason = "i sistemi Bevy ricevono le risorse per valore"
@@ -12,11 +13,15 @@ use std::time::Duration;
 use bevy::app::AppExit;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use dinoshark_core::Intent;
 use dinoshark_game::GamePlugin;
+use dinoshark_game::day::Journey;
+use dinoshark_game::map::WorldMap;
 
 #[derive(Resource)]
 struct Plan {
     shoot_at: Duration,
+    open_map: bool,
     path: String,
     shot: bool,
 }
@@ -50,16 +55,24 @@ fn main() {
         ))
         .insert_resource(Plan {
             shoot_at: Duration::from_secs_f32(seconds),
+            open_map: arguments.get(4).is_some_and(|word| word == "mappa"),
             path,
             shot: false,
         })
         .add_systems(PreUpdate, walk_right)
-        .add_systems(Update, shoot)
+        .add_systems(Update, (open_map, shoot))
         .run();
 }
 
 fn walk_right(mut keys: ResMut<ButtonInput<KeyCode>>) {
     keys.press(KeyCode::ArrowRight);
+}
+
+fn open_map(time: Res<Time>, plan: Res<Plan>, journey: Res<Journey>, mut map: ResMut<WorldMap>) {
+    let map_at = plan.shoot_at.saturating_sub(Duration::from_secs(1));
+    if plan.open_map && !map.open && time.elapsed() >= map_at {
+        map.open_on(journey.0.world(), Intent::default());
+    }
 }
 
 fn shoot(mut commands: Commands, time: Res<Time>, mut plan: ResMut<Plan>) {
