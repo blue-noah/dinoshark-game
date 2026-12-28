@@ -72,10 +72,7 @@ pub fn intent_from_gamepad(gamepad: &Gamepad) -> Intent {
 #[must_use]
 pub fn combine(first: Intent, second: Intent) -> Intent {
     let sign = first.horizontal.sign() + second.horizontal.sign();
-    Intent::new(
-        horizontal(sign < 0.0, sign > 0.0),
-        first.jump || second.jump,
-    )
+    Intent::new(horizontal(sign < 0, sign > 0), first.jump || second.jump)
 }
 
 fn horizontal(left: bool, right: bool) -> Horizontal {

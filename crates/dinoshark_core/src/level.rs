@@ -3,7 +3,9 @@
 use alloc::{vec, vec::Vec};
 use core::fmt;
 
-use glam::{IVec2, Vec2};
+use glam::IVec2;
+
+use crate::fixed::{Fixed, FixedVec2};
 
 use crate::critter::Species;
 use crate::food::Food;
@@ -32,10 +34,10 @@ pub struct Level {
     width: i32,
     height: i32,
     tiles: Vec<Tile>,
-    start: Vec2,
+    start: FixedVec2,
     foods: Vec<(IVec2, Food)>,
     critters: Vec<(IVec2, Species)>,
-    bed: Option<Vec2>,
+    bed: Option<FixedVec2>,
 }
 
 /// Perché un testo non descrive un livello valido.
@@ -144,7 +146,8 @@ impl Level {
             width: to_i32(width),
             height: to_i32(height),
             tiles,
-            start: Vec2::new(to_f32(start_x) + 0.5, to_f32(start_y)),
+            start: FixedVec2::from_tile(IVec2::new(to_i32(start_x), to_i32(start_y)))
+                + FixedVec2::new(Fixed::HALF, Fixed::ZERO),
             foods,
             critters,
             bed: None,
@@ -165,23 +168,25 @@ impl Level {
 
     /// Il punto di partenza: il centro della base della casella `S`.
     #[must_use]
-    pub fn start(&self) -> Vec2 {
+    pub fn start(&self) -> FixedVec2 {
         self.start
     }
 
     /// Il centro della base del primo letto disegnato, leggendo dall'alto a sinistra.
     #[must_use]
-    pub fn bed(&self) -> Option<Vec2> {
+    pub fn bed(&self) -> Option<FixedVec2> {
         self.bed
     }
 
-    fn find_bed(&self) -> Option<Vec2> {
+    fn find_bed(&self) -> Option<FixedVec2> {
         let mut tiles = (0..self.height)
             .rev()
             .flat_map(|y| (0..self.width).map(move |x| (x, y)));
         tiles
             .find(|(x, y)| self.tile(*x, *y) == Tile::Bed)
-            .map(|(x, y)| IVec2::new(x, y).as_vec2() + Vec2::new(0.5, 0.0))
+            .map(|(x, y)| {
+                FixedVec2::from_tile(IVec2::new(x, y)) + FixedVec2::new(Fixed::HALF, Fixed::ZERO)
+            })
     }
 
     /// I cibi da mangiare e la casella in cui si trovano, nell'ordine in cui sono disegnati. Appena
@@ -267,12 +272,6 @@ fn to_i32(value: usize) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
 
-/// Le coordinate di un livello sono piccole: la conversione è esatta.
-#[allow(clippy::cast_precision_loss)]
-fn to_f32(value: usize) -> f32 {
-    value as f32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,7 +288,10 @@ mod tests {
 
         assert_eq!(level.width(), 5);
         assert_eq!(level.height(), 3);
-        assert_eq!(level.start(), Vec2::new(1.5, 1.0));
+        assert_eq!(
+            level.start(),
+            FixedVec2::new(Fixed::ratio(3, 2), Fixed::ONE)
+        );
         assert_eq!(level.tile(0, 0), Tile::Solid);
         assert_eq!(level.tile(2, 0), Tile::Empty);
         assert_eq!(level.tile(1, 1), Tile::Empty);
@@ -359,7 +361,10 @@ mod tests {
     fn given_a_level_with_beds_when_looking_for_the_bed_then_the_first_one_drawn_is_found() {
         let level = Level::from_ascii("B...\nS..B\n####").unwrap();
 
-        assert_eq!(level.bed(), Some(Vec2::new(0.5, 2.0)));
+        assert_eq!(
+            level.bed(),
+            Some(FixedVec2::new(Fixed::HALF, Fixed::from_int(2)))
+        );
     }
 
     #[test]
@@ -393,7 +398,7 @@ mod tests {
         let level = Level::from_ascii("\n\n  \nS\n#\n\n").unwrap();
 
         assert_eq!(level.height(), 2);
-        assert_eq!(level.start(), Vec2::new(0.5, 1.0));
+        assert_eq!(level.start(), FixedVec2::new(Fixed::HALF, Fixed::ONE));
     }
 
     #[test]

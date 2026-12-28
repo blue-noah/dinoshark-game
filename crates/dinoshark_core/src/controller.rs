@@ -3,16 +3,16 @@
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
-use glam::{IVec2, Vec2};
+use glam::IVec2;
 
-use crate::TICK_SECONDS;
+use crate::fixed::{Fixed, FixedVec2};
 use crate::food::Food;
 use crate::intent::Intent;
 use crate::level::{Level, Tile};
 use crate::tuning::Tuning;
 
-/// Margine che separa "toccare" una casella da "entrarci".
-const EPSILON: f32 = 1e-4;
+/// Margine che separa "toccare" una casella da "entrarci": circa un decimillesimo di casella.
+const EPSILON: Fixed = Fixed::from_raw(7);
 
 /// Ciò che è successo in un passo: lo shell lo trasforma in animazioni e suoni.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,26 +36,26 @@ pub enum Event {
 
 /// Lo stato fisico del dinoshark.
 ///
-/// `position` è il centro della base del corpo, in caselle.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// `position` è il centro della base del corpo, in caselle; `velocity` è in caselle al secondo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Dinoshark {
-    pub position: Vec2,
-    pub velocity: Vec2,
+    pub position: FixedVec2,
+    pub velocity: FixedVec2,
     pub grounded: bool,
     ticks_since_grounded: u32,
     ticks_since_jump_pressed: Option<u32>,
     jump_held: bool,
-    last_safe_position: Vec2,
+    last_safe_position: FixedVec2,
     ticks_since_pushed: Option<u32>,
 }
 
 impl Dinoshark {
     /// Un dinoshark fermo in `position`, ancora da appoggiare: lo fa il primo passo.
     #[must_use]
-    pub fn new(position: Vec2) -> Self {
+    pub fn new(position: FixedVec2) -> Self {
         Self {
             position,
-            velocity: Vec2::ZERO,
+            velocity: FixedVec2::ZERO,
             grounded: false,
             ticks_since_grounded: u32::MAX,
             ticks_since_jump_pressed: None,
@@ -80,15 +80,15 @@ impl Dinoshark {
 
     /// Rimbalza verso l'alto a `speed`, come un salto: tenendo premuto il salto il rimbalzo resta
     /// alto.
-    pub(crate) fn bounce(&mut self, speed: f32) {
+    pub(crate) fn bounce(&mut self, speed: Fixed) {
         self.velocity.y = speed;
         self.grounded = false;
         self.ticks_since_grounded = u32::MAX;
     }
 
     /// Spinto via verso `direction` (+1 destra, -1 sinistra) con un saltello.
-    pub(crate) fn push(&mut self, direction: f32, tuning: &Tuning) {
-        self.velocity = Vec2::new(direction * tuning.push_speed, tuning.push_hop_speed);
+    pub(crate) fn push(&mut self, direction: i32, tuning: &Tuning) {
+        self.velocity = FixedVec2::new(tuning.push_speed * direction, tuning.push_hop_speed);
         self.grounded = false;
         self.ticks_since_grounded = u32::MAX;
         self.ticks_since_pushed = Some(0);
@@ -122,19 +122,19 @@ impl Dinoshark {
 
     /// Il centro del corpo.
     #[must_use]
-    pub fn center(&self, body: Vec2) -> Vec2 {
-        self.position + Vec2::new(0.0, body.y / 2.0)
+    pub fn center(&self, body: FixedVec2) -> FixedVec2 {
+        self.position + FixedVec2::new(Fixed::ZERO, body.y.half())
     }
 
     /// Il centro del corpo è sopra una casella di questo tipo.
-    fn is_over(&self, tile: Tile, level: &Level, body: Vec2) -> bool {
+    fn is_over(&self, tile: Tile, level: &Level, body: FixedVec2) -> bool {
         let center = self.center(body);
         level.tile(tile_of(center.x), tile_of(center.y)) == tile
     }
 
     fn rescue_from_pit(&mut self) {
         self.position = self.last_safe_position;
-        self.velocity = Vec2::ZERO;
+        self.velocity = FixedVec2::ZERO;
         self.grounded = true;
         self.ticks_since_grounded = 0;
         self.ticks_since_jump_pressed = None;
@@ -164,9 +164,9 @@ pub fn step(
     };
     if !out_of_control {
         // Vicino al letto il dinoshark rallenta: la giornata finisce con calma.
-        let near_bed = level
-            .bed()
-            .is_some_and(|bed| bed.distance(current.position) < tuning.bed_slow_distance);
+        let near_bed = level.bed().is_some_and(|bed| {
+            bed.distance_squared(current.position) < tuning.bed_slow_distance.squared()
+        });
         let top_speed = if near_bed {
             tuning.bed_walk_speed
         } else {
@@ -179,8 +179,8 @@ pub fn step(
         };
         next.velocity.x = approach(
             next.velocity.x,
-            intent.horizontal.sign() * top_speed,
-            acceleration * TICK_SECONDS,
+            top_speed * intent.horizontal.sign(),
+            acceleration.per_tick(),
         );
     }
 
@@ -204,7 +204,7 @@ pub fn step(
     } else {
         tuning.gravity
     };
-    next.velocity.y = (next.velocity.y - gravity * TICK_SECONDS).max(-tuning.max_fall_speed);
+    next.velocity.y = (next.velocity.y - gravity.per_tick()).max(-tuning.max_fall_speed);
 
     move_horizontally(&mut next, level, tuning.body_size);
     if let Some(tile) = move_vertically(&mut next, level, tuning.body_size) {
@@ -234,46 +234,38 @@ pub fn step(
 }
 
 /// Avvicina `value` a `target` di al più `max_delta`.
-fn approach(value: f32, target: f32, max_delta: f32) -> f32 {
+fn approach(value: Fixed, target: Fixed, max_delta: Fixed) -> Fixed {
     value + (target - value).clamp(-max_delta, max_delta)
 }
 
 /// Le caselle coperte dall'intervallo `[min, max]`, escluse quelle appena toccate sul bordo.
-fn tiles_between(min: f32, max: f32) -> RangeInclusive<i32> {
+fn tiles_between(min: Fixed, max: Fixed) -> RangeInclusive<i32> {
     tile_of(min + EPSILON)..=tile_of(max - EPSILON)
 }
 
-/// La casella che contiene la coordinata: la sua parte intera per difetto. Senza `std` non c'è
-/// `f32::floor`, quindi si tronca verso lo zero e, sotto lo zero, si scende di una casella.
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-pub(crate) fn tile_of(coordinate: f32) -> i32 {
-    let truncated = coordinate as i32;
-    if truncated as f32 > coordinate {
-        truncated.saturating_sub(1)
-    } else {
-        truncated
-    }
+/// La casella che contiene la coordinata.
+pub(crate) const fn tile_of(coordinate: Fixed) -> i32 {
+    coordinate.floor()
 }
 
-#[allow(clippy::cast_precision_loss)]
-fn edge_of(tile: i32) -> f32 {
-    tile as f32
+/// Il bordo di una casella dal lato da cui arriva chi va verso `ahead` (+1 o -1): quello sinistro
+/// o in basso andando avanti, quello destro o in alto tornando indietro.
+fn near_edge(tile: i32, ahead: i32) -> Fixed {
+    Fixed::from_int(tile) + Fixed::HALF * (1 - ahead)
 }
 
 /// Sposta il dinoshark in orizzontale e lo ferma contro il primo blocco solido davanti a sé.
-fn move_horizontally(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) {
-    let dx = dinoshark.velocity.x * TICK_SECONDS;
+fn move_horizontally(dinoshark: &mut Dinoshark, level: &Level, body: FixedVec2) {
+    let dx = dinoshark.velocity.x.per_tick();
     dinoshark.position.x += dx;
     // +1 verso destra, -1 verso sinistra.
-    let ahead = dx.signum();
-    let half_width = body.x / 2.0;
-    let column = tile_of(dinoshark.position.x + ahead * half_width);
+    let ahead = dx.direction();
+    let half_width = body.x.half();
+    let column = tile_of(dinoshark.position.x + half_width * ahead);
     let rows = tiles_between(dinoshark.position.y, dinoshark.position.y + body.y);
     if rows.into_iter().any(|row| level.is_solid(column, row)) {
-        // Il bordo della casella dal lato da cui arriva il dinoshark.
-        let tile_edge = edge_of(column) + 0.5 - ahead * 0.5;
-        dinoshark.position.x = tile_edge - ahead * half_width;
-        dinoshark.velocity.x = 0.0;
+        dinoshark.position.x = near_edge(column, ahead) - half_width * ahead;
+        dinoshark.velocity.x = Fixed::ZERO;
     }
 }
 
@@ -282,20 +274,22 @@ fn move_horizontally(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) {
 ///
 /// Restituisce la casella colpita con la testa, se salendo ha urtato un soffitto: la più vicina al
 /// centro del dinoshark.
-fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) -> Option<IVec2> {
+fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: FixedVec2) -> Option<IVec2> {
     let before = dinoshark.position.y;
-    let dy = dinoshark.velocity.y * TICK_SECONDS;
+    let dy = dinoshark.velocity.y.per_tick();
     dinoshark.position.y += dy;
     // +1 verso l'alto, -1 verso il basso.
-    let ahead = dy.signum();
-    let reach = body.y * (0.5 + ahead * 0.5);
+    let ahead = dy.direction();
+    let rising = ahead == 1;
+    // Salendo conta la testa, scendendo i piedi.
+    let reach = if rising { body.y } else { Fixed::ZERO };
     let row = tile_of(dinoshark.position.y + reach);
-    let half_width = body.x / 2.0;
+    let half_width = body.x.half();
     let columns = tiles_between(
         dinoshark.position.x - half_width,
         dinoshark.position.x + half_width,
     );
-    let from_above = ahead.is_sign_negative() && before >= edge_of(row + 1) - EPSILON;
+    let from_above = !rising && before >= Fixed::from_int(row + 1) - EPSILON;
     let stops = |column| {
         level.is_solid(column, row) || from_above && level.tile(column, row) == Tile::Bridge
     };
@@ -303,19 +297,17 @@ fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: Vec2) -> Opti
     let x = dinoshark.position.x;
     let hit = columns
         .filter(|column| stops(*column))
-        .min_by(|a, b| distance(*a, x).total_cmp(&distance(*b, x)))?;
-    // Il bordo della casella dal lato da cui arriva il dinoshark.
-    let tile_edge = edge_of(row) + 0.5 - ahead * 0.5;
-    dinoshark.position.y = tile_edge - reach;
-    dinoshark.velocity.y = 0.0;
-    dinoshark.grounded = ahead.is_sign_negative();
+        .min_by_key(|column| distance(*column, x))?;
+    dinoshark.position.y = near_edge(row, ahead) - reach;
+    dinoshark.velocity.y = Fixed::ZERO;
+    dinoshark.grounded = !rising;
     // Si colpisce da sotto solo salendo: chi sale non atterra.
     (!dinoshark.grounded).then_some(IVec2::new(hit, row))
 }
 
 /// Distanza orizzontale tra il centro di una colonna e `x`.
-fn distance(column: i32, x: f32) -> f32 {
-    (edge_of(column) + 0.5 - x).abs()
+fn distance(column: i32, x: Fixed) -> Fixed {
+    (Fixed::from_int(column) + Fixed::HALF - x).abs()
 }
 
 #[cfg(test)]

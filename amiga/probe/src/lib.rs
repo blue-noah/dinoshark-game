@@ -1,10 +1,10 @@
 //! La partita di riferimento del core di Dinoshark, giocata anche su un Amiga (ADR 0026).
 //!
-//! Il core gira così com'è, con i suoi `f32`: sul 68020 e sul 68030 senza FPU ogni operazione passa
-//! dalle funzioni in software di `compiler_builtins`. La sonda risponde a due domande:
+//! Il core fa i conti a virgola fissa (ADR 0027): solo interi, che il 68020 sa fare da sé. La sonda
+//! risponde a due domande:
 //!
-//! - **Uguale?** L'impronta della partita deve essere la stessa del Mac. Somme, prodotti e quozienti
-//!   in virgola mobile sono arrotondati allo stesso modo ovunque, quindi deve coincidere al bit.
+//! - **Uguale?** L'impronta della partita deve essere la stessa del Mac. I conti fra interi danno lo
+//!   stesso risultato ovunque, quindi deve coincidere al bit.
 //! - **Quanto veloce?** I passi della simulazione che l'Amiga fa in un secondo. Il gioco ne chiede 60.
 //!
 //! Sul Mac, `cargo test` gioca la stessa partita e controlla l'impronta attesa. Sull'Amiga il
@@ -17,7 +17,7 @@ extern crate alloc;
 
 use alloc::vec::Vec;
 
-use dinoshark_core::{Event, Horizontal, Intent, Level, Simulation, Tuning};
+use dinoshark_core::{Event, Fixed, Horizontal, Intent, Level, Simulation, Tuning};
 
 /// Il livello della partita: il primo della spiaggia.
 pub const LEVEL: &str = include_str!("../../../assets/levels/spiaggia-1.txt");
@@ -28,7 +28,7 @@ pub const SEED: u32 = 11;
 /// Ogni quanti passi il giocatore finto cambia tasti.
 pub const HOLD_TICKS: u32 = 12;
 /// L'impronta della partita giocata dal core sul Mac: l'Amiga deve ritrovarla.
-pub const EXPECTED: u32 = 0x0A3D_6497;
+pub const EXPECTED: u32 = 0xE704_3148;
 
 /// FNV-1a a 32 bit: lo stesso numero su ogni macchina, perché ogni valore entra come byte in
 /// little-endian, qualunque sia l'ordine dei byte del processore.
@@ -52,9 +52,10 @@ impl Fingerprint {
         }
     }
 
-    /// Aggiunge un `f32` bit per bit: due partite uguali hanno gli stessi bit, non solo valori vicini.
-    pub fn mix_f32(&mut self, value: f32) {
-        self.mix(value.to_bits());
+    /// Aggiunge un numero a virgola fissa bit per bit: due partite uguali hanno gli stessi bit, non
+    /// solo valori vicini.
+    pub fn mix_fixed(&mut self, value: Fixed) {
+        self.mix(value.raw().cast_unsigned());
     }
 
     /// Il valore dell'impronta.
@@ -157,13 +158,13 @@ pub fn play(level: &str, ticks: u32) -> Result<Outcome, dinoshark_core::LevelErr
         }
         let dinoshark = simulation.dinoshark();
         for value in [dinoshark.position, dinoshark.velocity] {
-            fingerprint.mix_f32(value.x);
-            fingerprint.mix_f32(value.y);
+            fingerprint.mix_fixed(value.x);
+            fingerprint.mix_fixed(value.y);
         }
         fingerprint.mix(u32::from(dinoshark.grounded));
         for critter in simulation.critters() {
-            fingerprint.mix_f32(critter.position.x);
-            fingerprint.mix_f32(critter.position.y);
+            fingerprint.mix_fixed(critter.position.x);
+            fingerprint.mix_fixed(critter.position.y);
         }
     }
     Ok(Outcome {

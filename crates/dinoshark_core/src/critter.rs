@@ -7,14 +7,14 @@
 //! I demonietti sono diavoletti che volano avanti e indietro intorno a casa loro. Tornati normali
 //! diventano angioletti e salgono in cielo, senza più toccare nessuno.
 
-use glam::{IVec2, Vec2};
+use glam::IVec2;
 
-use crate::TICK_SECONDS;
 use crate::controller::tile_of;
+use crate::fixed::{Fixed, FixedVec2};
 use crate::level::{Level, Tile};
 
 /// Larghezza e altezza del corpo di un animaletto, in caselle.
-pub const CRITTER_SIZE: Vec2 = Vec2::new(0.8, 0.6);
+pub const CRITTER_SIZE: FixedVec2 = FixedVec2::new(Fixed::ratio(4, 5), Fixed::ratio(3, 5));
 
 /// Le specie di animaletti.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -71,13 +71,13 @@ impl Species {
     /// Velocità da demoniaco, in caselle al secondo: il granchio corre, la lumaca no, il pinguino
     /// zampetta.
     #[must_use]
-    pub fn speed(self) -> f32 {
+    pub fn speed(self) -> Fixed {
         match self {
-            Self::Crab => 1.6,
-            Self::Snail => 0.7,
-            Self::Imp => 1.2,
-            Self::Hedgehog => 1.1,
-            Self::Penguin => 0.9,
+            Self::Crab => Fixed::ratio(8, 5),
+            Self::Snail => Fixed::ratio(7, 10),
+            Self::Imp => Fixed::ratio(6, 5),
+            Self::Hedgehog => Fixed::ratio(11, 10),
+            Self::Penguin => Fixed::ratio(9, 10),
         }
     }
 
@@ -89,27 +89,27 @@ impl Species {
 }
 
 /// Quanto lontano da casa vola un demonietto, in caselle.
-pub const PATROL: f32 = 2.5;
+pub const PATROL: Fixed = Fixed::ratio(5, 2);
 /// Un demonietto vola un po' sopra il fondo della casella in cui è disegnato.
-pub const HOVER: f32 = 0.2;
+pub const HOVER: Fixed = Fixed::ratio(1, 5);
 /// Da angioletto sale in cielo a questa velocità, in caselle al secondo.
-pub const RISE_SPEED: f32 = 1.5;
+pub const RISE_SPEED: Fixed = Fixed::ratio(3, 2);
 
-/// Da normale un animaletto passeggia più piano.
-pub const CALM_SPEED_FACTOR: f32 = 0.5;
+/// Da normale un animaletto passeggia più piano: a metà velocità.
+pub const CALM_SPEED_FACTOR: Fixed = Fixed::HALF;
 
 /// Un animaletto sulla spiaggia.
 ///
 /// `position` è il centro della base del corpo, in caselle, sempre appoggiato su una riga.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Critter {
     pub species: Species,
-    pub position: Vec2,
+    pub position: FixedVec2,
     /// +1 verso destra, -1 verso sinistra.
-    pub direction: f32,
+    pub direction: i32,
     pub demonic: bool,
     /// Dove è nato: un demonietto non se ne allontana più di [`PATROL`].
-    pub home: Vec2,
+    pub home: FixedVec2,
 }
 
 impl Critter {
@@ -117,12 +117,12 @@ impl Critter {
     /// che arriva da lì.
     #[must_use]
     pub fn new(species: Species, tile: IVec2) -> Self {
-        let hover = if species.flies() { HOVER } else { 0.0 };
-        let position = tile.as_vec2() + Vec2::new(0.5, hover);
+        let hover = if species.flies() { HOVER } else { Fixed::ZERO };
+        let position = FixedVec2::from_tile(tile) + FixedVec2::new(Fixed::HALF, hover);
         Self {
             species,
             position,
-            direction: -1.0,
+            direction: -1,
             demonic: true,
             home: position,
         }
@@ -130,7 +130,7 @@ impl Critter {
 
     /// Velocità attuale, in caselle al secondo.
     #[must_use]
-    pub fn speed(&self) -> f32 {
+    pub fn speed(&self) -> Fixed {
         if self.demonic {
             self.species.speed()
         } else {
@@ -144,10 +144,10 @@ impl Critter {
     pub fn step(&self, level: &Level) -> Self {
         let mut next = *self;
         if self.species.flies() && !self.demonic {
-            next.position.y += RISE_SPEED * TICK_SECONDS;
+            next.position.y += RISE_SPEED.per_tick();
             return next;
         }
-        let x = self.position.x + self.direction * self.speed() * TICK_SECONDS;
+        let x = self.position.x + self.speed().per_tick() * self.direction;
         let free = if self.species.flies() {
             self.can_fly(x, self.direction, level)
         } else {
@@ -163,9 +163,9 @@ impl Critter {
 
     /// Spostato di `dx` da chi lo spinge, l'animaletto si allontana in quella direzione; se lì
     /// c'è un muro o il vuoto resta dov'è. Restituisce se si è spostato.
-    pub(crate) fn shove(&mut self, dx: f32, level: &Level) -> bool {
+    pub(crate) fn shove(&mut self, dx: Fixed, level: &Level) -> bool {
         let x = self.position.x + dx;
-        let direction = dx.signum();
+        let direction = dx.direction();
         let moved = self.can_stand(x, direction, level);
         if moved {
             self.position.x = x;
@@ -175,22 +175,22 @@ impl Critter {
     }
 
     /// Con il centro in `x`, il lato verso `direction` non entra in un muro e ha terra sotto.
-    fn can_stand(&self, x: f32, direction: f32, level: &Level) -> bool {
-        let column = tile_of(x + direction * CRITTER_SIZE.x / 2.0);
+    fn can_stand(&self, x: Fixed, direction: i32, level: &Level) -> bool {
+        let column = tile_of(x + CRITTER_SIZE.x.half() * direction);
         let row = self.row();
         let floor = level.tile(column, row - 1);
         !level.is_solid(column, row) && matches!(floor, Tile::Solid | Tile::Bridge)
     }
 
     /// Con il centro in `x`, il lato verso `direction` non entra in un muro e casa è vicina.
-    fn can_fly(&self, x: f32, direction: f32, level: &Level) -> bool {
-        let column = tile_of(x + direction * CRITTER_SIZE.x / 2.0);
+    fn can_fly(&self, x: Fixed, direction: i32, level: &Level) -> bool {
+        let column = tile_of(x + CRITTER_SIZE.x.half() * direction);
         !level.is_solid(column, self.row()) && (x - self.home.x).abs() <= PATROL
     }
 
     /// La riga in cui sta il corpo.
     fn row(&self) -> i32 {
-        tile_of(self.position.y + 0.5)
+        tile_of(self.position.y + Fixed::HALF)
     }
 
     /// Il potere demoniaco se ne va: da ora l'animaletto è normale.
@@ -206,11 +206,11 @@ impl Critter {
 
     /// Il rettangolo del corpo: angolo in basso a sinistra e in alto a destra.
     #[must_use]
-    pub fn bounds(&self) -> (Vec2, Vec2) {
-        let half = Vec2::new(CRITTER_SIZE.x / 2.0, 0.0);
+    pub fn bounds(&self) -> (FixedVec2, FixedVec2) {
+        let half = FixedVec2::new(CRITTER_SIZE.x.half(), Fixed::ZERO);
         (
             self.position - half,
-            self.position + half + Vec2::new(0.0, CRITTER_SIZE.y),
+            self.position + half + FixedVec2::new(Fixed::ZERO, CRITTER_SIZE.y),
         )
     }
 }

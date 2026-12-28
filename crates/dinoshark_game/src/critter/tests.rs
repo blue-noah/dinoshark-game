@@ -93,9 +93,9 @@ fn given_critters_when_a_frame_is_drawn_then_each_sprite_is_placed_turned_and_dr
         let transform = world.get::<Transform>(entity).unwrap();
         let sprite = world.get::<Sprite>(entity).unwrap();
         let previous = day.previous_critters[index];
-        assert!(transform.translation.x >= critter.position.x.min(previous.x) - 1e-5);
-        assert!(transform.translation.x <= critter.position.x.max(previous.x) + 1e-5);
-        assert!((transform.translation.y - critter.position.y).abs() < 1e-5);
+        assert!(transform.translation.x >= critter.position.to_vec2().x.min(previous.x) - 1e-5);
+        assert!(transform.translation.x <= critter.position.to_vec2().x.max(previous.x) + 1e-5);
+        assert!((transform.translation.y - critter.position.to_vec2().y).abs() < 1e-5);
         assert!(sprite.flip_x);
         assert_eq!(sprite.image, image);
     }
@@ -131,9 +131,9 @@ fn given_a_purified_critter_when_a_frame_is_drawn_then_it_looks_normal_and_faces
     assert!(!critter.demonic);
     let sprite = app.world().get::<Sprite>(crab).unwrap();
     assert_eq!(sprite.image, handle(1));
-    assert_eq!(sprite.flip_x, critter.direction < 0.0);
+    assert_eq!(sprite.flip_x, critter.direction < 0);
     let transform = app.world().get::<Transform>(crab).unwrap();
-    assert!(transform.translation.y >= critter.position.y);
+    assert!(transform.translation.y >= critter.position.to_vec2().y);
     assert_eq!(transform.rotation, Quat::IDENTITY);
 }
 
@@ -201,6 +201,9 @@ fn given_an_imp_when_a_frame_is_drawn_then_it_flies_at_its_height_bobbing() {
     let critter = world.resource::<Day>().simulation.critters()[0];
     let seconds = world.resource::<Time>().elapsed_secs();
     let transform = world.get::<Transform>(imp).unwrap();
-    assert!((transform.translation.y - critter.position.y - hover(seconds, phase(0))).abs() < 1e-5);
+    assert!(
+        (transform.translation.y - critter.position.to_vec2().y - hover(seconds, phase(0))).abs()
+            < 1e-5
+    );
     assert_eq!(world.get::<Sprite>(imp).unwrap().image, handle(13));
 }

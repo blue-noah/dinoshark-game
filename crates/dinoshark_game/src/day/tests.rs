@@ -42,7 +42,10 @@ fn given_a_level_when_a_day_begins_then_the_dinoshark_is_at_the_start_and_awake(
     let day = Day::new(level(FLAT));
 
     assert_eq!(day.previous_position, Vec2::new(0.5, 1.0));
-    assert_eq!(day.simulation.dinoshark().position, Vec2::new(0.5, 1.0));
+    assert_eq!(
+        day.simulation.dinoshark().position.to_vec2(),
+        Vec2::new(0.5, 1.0)
+    );
     assert_eq!(day.night_ticks, 0);
 }
 
@@ -50,12 +53,12 @@ fn given_a_level_when_a_day_begins_then_the_dinoshark_is_at_the_start_and_awake(
 fn given_a_player_going_right_when_a_fixed_step_runs_then_the_dinoshark_moves_right() {
     let mut app = app_with_day(FLAT);
     advance(&mut app, Intent::default(), 1);
-    let before = day(&app).simulation.dinoshark().position;
+    let before = day(&app).simulation.dinoshark().position.to_vec2();
 
     advance(&mut app, Intent::new(Horizontal::Right, false), 1);
 
     assert_eq!(day(&app).previous_position, before);
-    assert!(day(&app).simulation.dinoshark().position.x > before.x);
+    assert!(day(&app).simulation.dinoshark().position.to_vec2().x > before.x);
 }
 
 #[test]
@@ -105,7 +108,7 @@ fn given_a_dinoshark_in_bed_when_the_night_is_over_then_a_new_day_starts_at_the_
     assert!(!day(&app).simulation.day_over());
     assert_eq!(day(&app).night_ticks, 0);
     assert_eq!(
-        day(&app).simulation.dinoshark().position,
+        day(&app).simulation.dinoshark().position.to_vec2(),
         Vec2::new(0.5, 1.0)
     );
     assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
@@ -257,7 +260,7 @@ fn given_critters_when_a_fixed_step_runs_then_their_previous_places_are_remember
     let day = day(&app);
     assert_eq!(day.previous_critters.len(), 1);
     assert!(day.previous_critters[0].x < 5.5);
-    assert!(day.simulation.critters()[0].position.x < day.previous_critters[0].x);
+    assert!(day.simulation.critters()[0].position.to_vec2().x < day.previous_critters[0].x);
 }
 
 /// Un'App con un livello per posto, uno più largo dell'altro, e la giornata sulla spiaggia.

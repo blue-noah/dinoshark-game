@@ -168,11 +168,11 @@ fn given_a_dinoshark_that_moved_when_a_frame_is_drawn_then_the_sprite_and_the_ca
     let mut app = app();
     let mut day = app.world_mut().resource_mut::<Day>();
     for _ in 0..30 {
-        day.previous_position = day.simulation.dinoshark().position;
+        day.previous_position = day.simulation.dinoshark().position.to_vec2();
         day.simulation
             .step(Intent::new(dinoshark_core::Horizontal::Right, false));
     }
-    let moved_to = day.simulation.dinoshark().position;
+    let moved_to = day.simulation.dinoshark().position.to_vec2();
 
     app.update();
 
@@ -486,7 +486,7 @@ fn given_a_dinoshark_jumping_when_frames_go_by_then_the_camera_rises_after_it_wi
     let start = camera_translation(&mut app).y;
     let mut day = app.world_mut().resource_mut::<Day>();
     for _ in 0..20 {
-        day.previous_position = day.simulation.dinoshark().position;
+        day.previous_position = day.simulation.dinoshark().position.to_vec2();
         day.simulation
             .step(Intent::new(dinoshark_core::Horizontal::Still, true));
     }

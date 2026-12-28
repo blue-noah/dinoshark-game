@@ -35,6 +35,11 @@ pub mod view;
 pub mod weather;
 pub mod window;
 
+/// Durata di un passo della simulazione, in secondi, per le animazioni dello shell: il core conta
+/// in passi interi (ADR 0003, ADR 0027).
+#[allow(clippy::cast_precision_loss)]
+pub const TICK_SECONDS: f32 = 1.0 / dinoshark_core::TICKS_PER_SECOND as f32;
+
 /// Raccoglie tutti i plugin del gioco. Il binario lo aggiunge sopra a `DefaultPlugins`.
 pub struct GamePlugin;
 
