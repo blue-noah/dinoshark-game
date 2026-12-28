@@ -63,8 +63,12 @@ pub struct Layout {
 const ODD_SPRITE_COLOURS: usize = 64;
 const EVEN_SPRITE_COLOURS: usize = 80;
 const BPLCON4: u16 = 0x0054;
-/// `FMODE`: sprite larghi 32 punti, letti a parole lunghe; i bitplane come sull'OCS.
-const FMODE: u16 = 0x0004;
+/// `FMODE`: sprite larghi 32 punti, letti a parole lunghe; bitplane letti a 64 bit, che lasciano
+/// liberi molti più cicli della memoria Chip al processore e al copper.
+const FMODE: u16 = 0x0007;
+/// L'inizio e la fine della lettura dei bitplane: sei blocchi da 64 punti, il primo prima del bordo.
+const DDFSTRT: u16 = 0x0018;
+const DDFSTOP: u16 = 0x00B8;
 
 /// Il primo dei tre colori dello sprite `sprite`, da solo: ogni coppia ha quattro colori nel banco
 /// del pari e quattro in quello del dispari, e il primo è il trasparente.
@@ -86,9 +90,9 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     let mut list = List(Vec::new());
     list.mov(register::DIWSTRT, 0x2C81);
     list.mov(register::DIWSTOP, 0x2CC1);
-    // Una parola prima del bordo sinistro, per lo scorrimento fine: vedi `Fetch`.
-    list.mov(register::DDFSTRT, 0x0030);
-    list.mov(register::DDFSTOP, 0x00D0);
+    // Sei blocchi da 64 punti, uno prima del bordo sinistro per lo scorrimento fine: vedi `Fetch`.
+    list.mov(register::DDFSTRT, DDFSTRT);
+    list.mov(register::DDFSTOP, DDFSTOP);
     // Sei bitplane a colori; gli sprite davanti ai bitplane e 64 colori veri invece dell'Extra
     // Half-Brite (`KILLEHB`); i valori AGA di base, con gli sprite larghi 32 punti nei colori da 64
     // a 95.

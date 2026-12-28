@@ -4,7 +4,7 @@ use dinoshark_core::Food;
 
 /// Il colore del punto `(x, y)` dei bitplane, con `x` dal bordo sinistro del livello.
 fn colour_at(planes: &[u8], geometry: Geometry, x: i32, y: usize) -> u8 {
-    let bit = usize::try_from(x + 16).unwrap();
+    let bit = usize::try_from(x + crate::view::BLOCK).unwrap();
     let byte = y * geometry.row_bytes + bit / 8;
     (0..PLANES).fold(0, |colour, plane| {
         let value = planes[plane * geometry.plane_bytes() + byte] >> (7 - bit % 8) & 1;
@@ -20,17 +20,17 @@ fn stamp_colour(stamp: Stamp, x: usize, y: usize) -> u8 {
 }
 
 #[test]
-fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_word_more() {
+fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_block_more() {
     let geometry = Geometry::new(72);
 
-    // La parola vuota, 72 caselle da 24 punti (108 parole) e una parola in più.
-    assert_eq!(geometry.row_bytes, 220);
-    assert_eq!(geometry.plane_bytes(), 220 * 256);
-    assert_eq!(geometry.bytes(), 220 * 256 * 6);
-    // Almeno quanto lo schermo: 14 caselle.
-    assert_eq!(Geometry::new(-3).row_bytes, 46);
-    assert_eq!(Geometry::new(14).row_bytes, 46);
-    assert_eq!(Geometry::new(15).row_bytes, 50);
+    // Il margine di 64 punti, 72 caselle da 24 punti (27 blocchi da 64) e un blocco in più.
+    assert_eq!(geometry.row_bytes, 232);
+    assert_eq!(geometry.plane_bytes(), 232 * 256);
+    assert_eq!(geometry.bytes(), 232 * 256 * 6);
+    // Almeno quanto lo schermo, 14 caselle, e sempre a blocchi interi di 8 byte.
+    assert_eq!(Geometry::new(-3).row_bytes, 64);
+    assert_eq!(Geometry::new(16).row_bytes, 64);
+    assert_eq!(Geometry::new(17).row_bytes, 72);
     assert_eq!(SCENERY_COLORS.len() + 1, 1 << PLANES);
 }
 
@@ -69,7 +69,7 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
     }
     // Il cielo e la parola vuota a sinistra restano colore 0.
     assert_eq!(colour_at(&planes, geometry, 0, 100), 0);
-    assert!((-16..0).all(|x| colour_at(&planes, geometry, x, 250) == 0));
+    assert!((-64..0).all(|x| colour_at(&planes, geometry, x, 250) == 0));
 }
 
 /// Un disegno di prova, con le sue parole per le caselle pari e dispari, che vive per tutto il test.

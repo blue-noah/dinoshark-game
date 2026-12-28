@@ -80,13 +80,13 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     assert_eq!(words.len() % 2, 0);
     assert_eq!(words[words.len() - 2..], END);
     assert_eq!(moved(&words, register::DIWSTRT), Some(0x2C81));
-    assert_eq!(moved(&words, register::DDFSTRT), Some(0x0030));
+    assert_eq!(moved(&words, register::DDFSTRT), Some(DDFSTRT));
     assert_eq!(moved(&words, register::BPLCON0), Some(BPLCON0));
     assert_eq!(moved(&words, register::BPLCON3), Some(BPLCON3));
     assert_eq!(moved(&words, register::FMODE), Some(FMODE));
     assert_eq!(moved(&words, register::BPLCON4), Some(BPLCON4));
-    assert_eq!(moved(&words, register::BPL1MOD), Some(220 - 42));
-    assert_eq!(moved(&words, register::BPL2MOD), Some(220 - 42));
+    assert_eq!(moved(&words, register::BPL1MOD), Some(232 - 48));
+    assert_eq!(moved(&words, register::BPL2MOD), Some(232 - 48));
     assert_eq!(moved(&words, register::SPR0PTH), Some(0x0001));
     assert_eq!(moved(&words, register::SPR0PTH + 2), Some(0x2340));
     assert_eq!(moved(&words, register::SPR0PTH + 28), Some(0x0005));
@@ -154,7 +154,7 @@ fn given_a_scroll_when_aiming_the_list_then_scroll_and_plane_pointers_follow() {
     };
     for index in 0..4 {
         let offset = u32::try_from(fetch.offset).unwrap();
-        let expected = 0x0002_0000 + u32::from(index) * 220 * 256 + offset;
+        let expected = 0x0002_0000 + u32::from(index) * 232 * 256 + offset;
         assert_eq!(plane(index), expected, "piano {index}");
     }
 }
