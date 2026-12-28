@@ -9,7 +9,7 @@ use bevy::image::Image;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use resvg::tiny_skia::{Pixmap, Transform};
-use resvg::usvg::{Options, Tree};
+use resvg::usvg::{Options, Resolvers, Tree};
 use serde::{Deserialize, Serialize};
 
 /// Pixel per unità del `viewBox`: i disegni usano 128 unità per casella, quindi una casella
@@ -79,13 +79,18 @@ impl AssetLoader for SvgLoader {
     }
 }
 
+/// Legge un SVG con le opzioni di base: niente immagini esterne né caratteri.
+fn parse(svg: &[u8]) -> Result<Tree, SvgError> {
+    Tree::from_data(svg, &Options::default(), &Resolvers::default()).map_err(SvgError::Svg)
+}
+
 /// Disegna un SVG in un'immagine, `scale` pixel per unità del `viewBox`.
 ///
 /// # Errors
 ///
 /// [`SvgError::Svg`] se il testo non è un SVG valido.
 pub fn rasterize(svg: &[u8], scale: f32) -> Result<Image, SvgError> {
-    let tree = Tree::from_data(svg, &Options::default()).map_err(SvgError::Svg);
+    let tree = parse(svg);
     tree.map(|tree| image(&draw(&tree, scale)))
 }
 
@@ -95,7 +100,7 @@ pub fn rasterize(svg: &[u8], scale: f32) -> Result<Image, SvgError> {
 ///
 /// [`SvgError::Svg`] se il testo non è un SVG valido.
 pub fn rasterize_blurred(svg: &[u8], blur: u8) -> Result<Image, SvgError> {
-    let tree = Tree::from_data(svg, &Options::default()).map_err(SvgError::Svg);
+    let tree = parse(svg);
     tree.map(|tree| {
         let mut pixmap = draw(&tree, BLURRED_PIXELS_PER_UNIT);
         let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
@@ -114,7 +119,7 @@ pub const VOLUME_STRENGTH: f32 = 0.55;
 ///
 /// [`SvgError::Svg`] se il testo non è un SVG valido.
 pub fn rasterize_with_volume(svg: &[u8]) -> Result<Image, SvgError> {
-    let tree = Tree::from_data(svg, &Options::default()).map_err(SvgError::Svg);
+    let tree = parse(svg);
     tree.map(|tree| {
         let mut pixmap = draw(&tree, PIXELS_PER_UNIT);
         let size = (pixmap.width() as usize, pixmap.height() as usize);
