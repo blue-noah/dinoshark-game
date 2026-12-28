@@ -1,0 +1,35 @@
+# La sonda di Dinoshark sull'Amiga (ADR 0026): un eseguibile tutto in Rust, senza libnix, che gioca
+# la partita di riferimento con il core così com'è, numeri a virgola mobile compresi, e dice se finisce
+# come sul Mac e quanto ci mette. Fuori dal workspace: si compila con `make probe` dalla cartella
+# amiga/, si prova sul Mac con `cargo test`.
+[package]
+name = "dinoshark_amiga_probe"
+description = "La partita di riferimento del core di Dinoshark, su un Amiga emulato"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+dinoshark_core = { path = "../../crates/dinoshark_core" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.dev]
+panic = "abort"
+
+[workspace]

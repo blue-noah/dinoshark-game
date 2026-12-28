@@ -1,6 +1,12 @@
 //! Regole del gioco come funzioni pure su dati (ADR 0002).
 //!
-//! Niente I/O, niente orologio, niente caso non controllato, niente Bevy.
+//! Niente I/O, niente orologio, niente caso non controllato, niente Bevy. E niente sistema
+//! operativo: solo `core` e `alloc`, così le stesse regole girano anche sull'Amiga (ADR 0026).
+//! I test usano `std`.
+
+#![cfg_attr(not(test), no_std)]
+
+extern crate alloc;
 
 pub mod controller;
 pub mod critter;

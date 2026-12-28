@@ -1,5 +1,6 @@
 //! La simulazione di una giornata: lo stesso oggetto usato dal gioco e dagli agenti (ADR 0003, ADR 0008).
 
+use alloc::{string::String, vec, vec::Vec};
 use glam::{IVec2, Vec2};
 
 use crate::controller::{Dinoshark, Event, step, tile_of};

@@ -26,3 +26,4 @@
 | [0022](0022-suoni-sintetizzati.md) | Suoni sintetizzati |
 | [0023](0023-cinque-livelli-per-posto.md) | Cinque livelli per posto |
 | [0024](0024-gioco-web-piu-leggero.md) | Un gioco web più leggero |
+| [0026](0026-amiga.md) | Amiga 1200: il core in Rust così com'è, misurato da una sonda |

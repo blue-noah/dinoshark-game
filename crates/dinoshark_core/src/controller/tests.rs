@@ -98,7 +98,7 @@ fn step_until(
 }
 
 fn repeat(intent: Intent, ticks: usize) -> impl Iterator<Item = Intent> {
-    std::iter::repeat_n(intent, ticks)
+    core::iter::repeat_n(intent, ticks)
 }
 
 fn count(events: &[Vec<Event>], wanted: Event) -> usize {
@@ -866,4 +866,24 @@ fn given_two_tiles_above_when_the_head_hits_both_then_the_one_nearest_the_middle
 
     assert_eq!(count(&events, Event::Bumped(IVec2::new(2, 3))), 1);
     assert_eq!(count(&events, Event::Bumped(IVec2::new(3, 3))), 0);
+}
+
+#[test]
+fn given_coordinates_when_finding_their_tile_then_it_rounds_down_like_floor() {
+    let cases = [
+        (0.0, 0),
+        (0.75, 0),
+        (1.0, 1),
+        (2.5, 2),
+        (-0.25, -1),
+        (-1.0, -1),
+        (-1.5, -2),
+        (-1.0e10, i32::MIN),
+        (1.0e10, i32::MAX),
+        (f32::NAN, 0),
+    ];
+
+    for (coordinate, tile) in cases {
+        assert_eq!(tile_of(coordinate), tile, "casella di {coordinate}");
+    }
 }

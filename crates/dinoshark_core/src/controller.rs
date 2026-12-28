@@ -1,6 +1,7 @@
 //! Il controller cinematico del dinoshark: un passo di movimento come funzione pura (ADR 0003, ADR 0004).
 
-use std::ops::RangeInclusive;
+use alloc::vec::Vec;
+use core::ops::RangeInclusive;
 
 use glam::{IVec2, Vec2};
 
@@ -238,15 +239,20 @@ fn approach(value: f32, target: f32, max_delta: f32) -> f32 {
 }
 
 /// Le caselle coperte dall'intervallo `[min, max]`, escluse quelle appena toccate sul bordo.
-#[allow(clippy::cast_possible_truncation)]
 fn tiles_between(min: f32, max: f32) -> RangeInclusive<i32> {
-    ((min + EPSILON).floor() as i32)..=((max - EPSILON).floor() as i32)
+    tile_of(min + EPSILON)..=tile_of(max - EPSILON)
 }
 
-/// La casella che contiene la coordinata.
-#[allow(clippy::cast_possible_truncation)]
+/// La casella che contiene la coordinata: la sua parte intera per difetto. Senza `std` non c'è
+/// `f32::floor`, quindi si tronca verso lo zero e, sotto lo zero, si scende di una casella.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 pub(crate) fn tile_of(coordinate: f32) -> i32 {
-    coordinate.floor() as i32
+    let truncated = coordinate as i32;
+    if truncated as f32 > coordinate {
+        truncated.saturating_sub(1)
+    } else {
+        truncated
+    }
 }
 
 #[allow(clippy::cast_precision_loss)]

@@ -1,6 +1,7 @@
 //! Il livello: una griglia di caselle in unità di casella, con l'asse y verso l'alto.
 
-use std::fmt;
+use alloc::{vec, vec::Vec};
+use core::fmt;
 
 use glam::{IVec2, Vec2};
 
@@ -69,7 +70,7 @@ impl fmt::Display for LevelError {
     }
 }
 
-impl std::error::Error for LevelError {}
+impl core::error::Error for LevelError {}
 
 impl Level {
     /// Legge un livello disegnato a caratteri, dall'alto in basso.
@@ -220,7 +221,7 @@ impl Level {
                 continue;
             };
             // Ogni casella si guarda una volta sola, solida o no.
-            if std::mem::replace(&mut seen[index], true) {
+            if core::mem::replace(&mut seen[index], true) {
                 continue;
             }
             if self.tiles[index] != Tile::Solid {
