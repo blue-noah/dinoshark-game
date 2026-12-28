@@ -388,7 +388,7 @@ const SEA_UNITS: f32 = 384.0;
 /// Altezza dei luccichii, in unità: solo la parte alta del mare.
 const GLINTS_UNITS: f32 = 208.0;
 
-/// L'altezza della telecamera per cui sono disegnati i piani: il livello prototipo con il
+/// L'altezza della telecamera per cui sono disegnati i piani: il primo livello della spiaggia con il
 /// dinoshark a terra.
 pub const REST_CAMERA_Y: f32 = 4.5;
 /// Quanto scorre in verticale l'orizzonte: mare, isole, sole e sfumatura del cielo lo seguono

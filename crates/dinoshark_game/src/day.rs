@@ -118,7 +118,8 @@ fn start_day_from_level(
     journey: Res<Journey>,
     mut started: MessageWriter<DayStarted>,
 ) {
-    let Some(current) = levels.of(*place) else {
+    let variant = Place::variant_of_day(journey.0.days_completed());
+    let Some(current) = levels.of(*place, variant) else {
         return;
     };
     for event in asset_events.read() {
@@ -141,15 +142,16 @@ fn serve(level: Level, place: Place, progress: &Progress) -> Level {
     level.serve(&place.menu(progress.world()))
 }
 
-/// Il livello di un posto, se è già caricato e valido.
+/// Il livello numero `variant` di un posto, se è già caricato e valido.
 fn level_of(
     place: Place,
+    variant: usize,
     levels: Option<&Levels>,
     sources: Option<&Assets<LevelSource>>,
 ) -> Option<Level> {
     levels
         .zip(sources)
-        .and_then(|(levels, sources)| sources.get(levels.of(place)?))
+        .and_then(|(levels, sources)| sources.get(levels.of(place, variant)?))
         .and_then(|source| Level::from_ascii(&source.0).ok())
 }
 
@@ -168,7 +170,8 @@ fn start_chosen_world(
         journey.0.go_to_world(*world);
     }
     if let Some(mut day) = day {
-        let level = level_of(*place, levels.as_deref(), sources.as_deref())
+        let variant = Place::variant_of_day(journey.0.days_completed());
+        let level = level_of(*place, variant, levels.as_deref(), sources.as_deref())
             .unwrap_or_else(|| day.simulation.level().clone());
         *day = Day::new(serve(level, *place, &journey.0));
         started.write(DayStarted);
@@ -197,8 +200,10 @@ fn advance_day(
             if let Some(color) = journey.0.complete_day() {
                 plates.write(PlateLit(color));
             }
-            let next = Place::of_day(journey.0.days_completed());
-            let level = level_of(next, levels.as_deref(), sources.as_deref());
+            let days = journey.0.days_completed();
+            let next = Place::of_day(days);
+            let variant = Place::variant_of_day(days);
+            let level = level_of(next, variant, levels.as_deref(), sources.as_deref());
             // Se il livello del posto dopo non c'è, si resta dove si è.
             if let Some(level) = level {
                 place.set_if_neq(next);

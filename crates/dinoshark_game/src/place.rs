@@ -8,6 +8,9 @@ use crate::parallax::{BEACH, FOREST, Layer, SNOW};
 use crate::trees::{BEACH_GROVE, FOREST_GROVE, Grove, SNOW_GROVE};
 use crate::weather::Weather;
 
+/// Quanti livelli ha ogni posto: uno per giornata di un mondo.
+pub const LEVELS_PER_PLACE: usize = 5;
+
 /// Dove si svolge la giornata in corso.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Place {
@@ -46,14 +49,22 @@ impl Place {
         }
     }
 
-    /// Il livello, dentro `assets`.
+    /// Il livello numero `variant` del posto, contando da 0, dentro `assets`.
     #[must_use]
-    pub fn level_path(self) -> &'static str {
-        match self {
-            Self::Beach => "levels/prototipo.txt",
-            Self::Forest => "levels/bosco.txt",
-            Self::Snow => "levels/neve.txt",
-        }
+    pub fn level_path(self, variant: usize) -> String {
+        let name = match self {
+            Self::Beach => "spiaggia",
+            Self::Forest => "bosco",
+            Self::Snow => "neve",
+        };
+        format!("levels/{name}-{}.txt", variant + 1)
+    }
+
+    /// Quale livello del suo posto si gioca dopo `days_completed` giornate: ogni posto li fa a
+    /// turno, uno ogni volta che ci si torna, così in quindici giornate si vedono tutti.
+    #[must_use]
+    pub fn variant_of_day(days_completed: u32) -> usize {
+        (days_completed / 3) as usize % LEVELS_PER_PLACE
     }
 
     /// I cibi di un colore che crescono nel posto: la frutta dell'estate al mare, quella del bosco

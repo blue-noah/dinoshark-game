@@ -3,7 +3,7 @@
 //! Protocollo JSON Lines: una richiesta per riga su stdin, una risposta per riga su stdout.
 //!
 //! ```text
-//! {"cmd":"reset"}                                            nuova giornata sul livello prototipo
+//! {"cmd":"reset"}                                            nuova giornata sul primo livello della spiaggia
 //! {"cmd":"reset","level":"S..B\n####"}                       nuova giornata su un livello a caratteri
 //! {"cmd":"step","horizontal":"right","jump":true,"ticks":30} tiene l'intent per 30 passi
 //! {"cmd":"observe"}                                          stato attuale, senza avanzare
@@ -25,7 +25,7 @@ pub const MAX_TICKS_PER_STEP: u32 = 3600;
 /// Colonne di livello mostrate nella vista, centrate sul dinoshark.
 pub const VIEW_COLUMNS: i32 = 40;
 
-const PROTOTYPE_LEVEL: &str = include_str!("../../../assets/levels/prototipo.txt");
+const FIRST_LEVEL: &str = include_str!("../../../assets/levels/spiaggia-1.txt");
 
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
@@ -150,9 +150,10 @@ pub struct Session {
 }
 
 impl Default for Session {
-    /// Una giornata sul livello prototipo.
+    /// Una giornata sul primo livello della spiaggia.
     fn default() -> Self {
-        let level = Level::from_ascii(PROTOTYPE_LEVEL).expect("il livello prototipo è valido");
+        let level =
+            Level::from_ascii(FIRST_LEVEL).expect("il primo livello della spiaggia è valido");
         Self {
             simulation: Simulation::new(level, Tuning::default()),
         }
@@ -175,7 +176,7 @@ impl Session {
     }
 
     fn reset(&mut self, level: Option<&str>) -> String {
-        match Level::from_ascii(level.unwrap_or(PROTOTYPE_LEVEL)) {
+        match Level::from_ascii(level.unwrap_or(FIRST_LEVEL)) {
             Err(error) => failure(format!("livello non valido: {error}")),
             Ok(level) => {
                 self.simulation = Simulation::new(level, Tuning::default());
