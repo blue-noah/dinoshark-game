@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use dinoshark_core::{Food, Level};
+use dinoshark_core::{Food, Level, RAINBOW_WORLD};
 
 use super::*;
 
@@ -54,24 +54,63 @@ fn given_the_level_of_every_place_when_reading_it_then_it_is_a_valid_level_as_ta
 }
 
 #[test]
-fn given_the_level_of_every_place_when_looking_at_its_foods_then_it_has_all_and_only_those_of_the_place()
- {
+fn given_the_level_of_every_place_when_looking_at_it_then_it_has_room_for_several_foods() {
     for place in Place::ALL {
-        let found: HashSet<Food> = level(place).foods().iter().map(|(_, food)| *food).collect();
-        let expected: HashSet<Food> = place.foods().iter().copied().collect();
-
-        assert_eq!(found, expected, "{place:?}");
+        assert!(level(place).foods().len() >= 3, "{place:?}");
     }
 }
 
 #[test]
-fn given_every_place_when_sharing_out_the_foods_then_each_food_grows_in_exactly_one_place() {
-    for food in Food::ALL {
-        let places = Place::ALL
-            .into_iter()
-            .filter(|place| place.foods().contains(&food))
-            .count();
+fn given_every_place_and_color_when_listing_its_foods_then_there_is_at_least_one_and_all_of_that_color()
+ {
+    for place in Place::ALL {
+        for color in Rainbow::ALL {
+            let foods = place.foods(color);
 
-        assert_eq!(places, 1, "{food:?}");
+            assert!(!foods.is_empty(), "{place:?} {color:?}");
+            assert!(
+                foods.iter().all(|food| food.color() == color),
+                "{place:?} {color:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn given_every_food_when_looking_for_where_it_grows_then_it_grows_somewhere() {
+    for food in Food::ALL {
+        let grows = Place::ALL
+            .into_iter()
+            .any(|place| place.foods(food.color()).contains(&food));
+
+        assert!(grows, "{food:?}");
+    }
+}
+
+#[test]
+fn given_a_colored_world_when_setting_the_menu_then_only_foods_of_its_color_are_served() {
+    for place in Place::ALL {
+        for world in 0..RAINBOW_WORLD {
+            let color = Progress::color_of(world).unwrap();
+
+            assert_eq!(place.menu(world), place.foods(color), "{place:?} {world}");
+        }
+    }
+}
+
+#[test]
+fn given_the_rainbow_world_when_setting_the_menu_then_every_food_of_the_place_is_served_one_color_after_another()
+ {
+    for place in Place::ALL {
+        let menu = place.menu(RAINBOW_WORLD);
+        let colors: Vec<Rainbow> = menu.iter().map(|food| food.color()).collect();
+        let all: HashSet<Food> = Rainbow::ALL
+            .into_iter()
+            .flat_map(|color| place.foods(color).iter().copied())
+            .collect();
+
+        assert_eq!(colors[..6], Rainbow::ALL, "{place:?}");
+        assert_eq!(menu.iter().copied().collect::<HashSet<Food>>(), all);
+        assert_eq!(menu.len(), all.len());
     }
 }

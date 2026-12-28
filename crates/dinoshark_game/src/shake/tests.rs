@@ -6,11 +6,11 @@ use crate::art::Art;
 
 /// Una piattaforma di tre caselle con una fragola sopra, un cibo in aria e uno a terra.
 const PLATFORM: &str = "\
-...c..
-.f....
+...*..
+.*....
 .###..
 ......
-S...t.
+S...*.
 ######
 ";
 
@@ -78,8 +78,8 @@ fn given_a_platform_bumped_from_below_when_frames_go_by_then_it_shakes_with_its_
     let middle = tile(&mut app, IVec2::new(2, 3));
     let edge = tile(&mut app, IVec2::new(3, 3));
     let ground = tile(&mut app, IVec2::new(0, 0));
-    let strawberry = food(&mut app, 1);
-    let cherry = food(&mut app, 0);
+    let on_platform = food(&mut app, 1);
+    let in_the_air = food(&mut app, 0);
     app.world_mut().write_message(DayEvent(Event::Jumped));
     app.world_mut()
         .write_message(DayEvent(Event::Bumped(IVec2::new(2, 3))));
@@ -88,22 +88,22 @@ fn given_a_platform_bumped_from_below_when_frames_go_by_then_it_shakes_with_its_
     app.world_mut().run_schedule(FixedPostUpdate);
     app.update();
 
-    for entity in [middle, edge, strawberry] {
+    for entity in [middle, edge, on_platform] {
         assert!(shaking(&app, entity));
     }
-    assert!(!shaking(&app, ground) && !shaking(&app, cherry));
+    assert!(!shaking(&app, ground) && !shaking(&app, in_the_air));
     let lift = shake_offset(app.world().get::<Shake>(middle).unwrap().ticks);
     assert!((y(&app, middle) - (3.5 + lift)).abs() < 1e-5);
     let elapsed = app.world().resource::<Time>().elapsed_secs();
     let floating = 4.5 + crate::anim::food_bob(elapsed, 1);
-    assert!((y(&app, strawberry) - (floating + lift)).abs() < 1e-5);
+    assert!((y(&app, on_platform) - (floating + lift)).abs() < 1e-5);
 
     for _ in 0..SHAKE_TICKS {
         app.world_mut().run_schedule(FixedPostUpdate);
     }
     app.update();
 
-    assert!(!shaking(&app, middle) && !shaking(&app, strawberry));
+    assert!(!shaking(&app, middle) && !shaking(&app, on_platform));
     assert!((y(&app, middle) - 3.5).abs() < f32::EPSILON);
     assert!((y(&app, edge) - 3.5).abs() < f32::EPSILON);
 }

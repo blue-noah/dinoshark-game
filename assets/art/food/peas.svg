@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Piselli -->
+  <path d="M12 72 Q40 36 116 52 Q96 100 12 72 Z" fill="#4fb848" stroke="#22722a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#8be35a" stroke="#3a8a2a" stroke-width="4"><circle cx="38" cy="66" r="11"/><circle cx="62" cy="64" r="11"/><circle cx="86" cy="62" r="11"/></g>
+  <path d="M116 52 Q122 40 116 30" fill="none" stroke="#22722a" stroke-width="5" stroke-linecap="round"/>
+</svg>

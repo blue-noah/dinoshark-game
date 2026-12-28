@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Cavolo viola -->
+  <circle cx="64" cy="68" r="50" fill="#8e3fc4" stroke="#4f1c78" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="none" stroke="#c79ae6" stroke-width="5" stroke-linecap="round"><path d="M64 30 Q40 50 44 96"/><path d="M64 30 Q88 50 84 96"/><path d="M64 30 V106"/></g>
+  <path d="M24 56 Q40 26 64 22 Q88 26 104 56 Q84 40 64 42 Q44 40 24 56 Z" fill="#a65ad8" stroke="#4f1c78" stroke-width="4" stroke-linejoin="round"/>
+</svg>

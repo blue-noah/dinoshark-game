@@ -7,6 +7,10 @@ use glam::{IVec2, Vec2};
 use crate::critter::Species;
 use crate::food::Food;
 
+/// Il carattere di un cibo nei livelli disegnati a caratteri: il livello dice dove, il mondo
+/// sceglie quale con [`Level::serve`].
+pub const FOOD_SYMBOL: char = '*';
+
 /// Una casella del livello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tile {
@@ -113,7 +117,8 @@ impl Level {
                         }
                         Tile::Empty
                     }
-                    _ if let Some(food) = Food::from_symbol(symbol) => {
+                    FOOD_SYMBOL => {
+                        let food = Food::ALL[foods.len() % Food::ALL.len()];
                         foods.push((IVec2::new(to_i32(x), to_i32(y)), food));
                         Tile::Empty
                     }
@@ -178,10 +183,21 @@ impl Level {
             .map(|(x, y)| IVec2::new(x, y).as_vec2() + Vec2::new(0.5, 0.0))
     }
 
-    /// I cibi da mangiare e la casella in cui si trovano, nell'ordine in cui sono disegnati.
+    /// I cibi da mangiare e la casella in cui si trovano, nell'ordine in cui sono disegnati. Appena
+    /// letto, un livello offre tutti i cibi a turno.
     #[must_use]
     pub fn foods(&self) -> &[(IVec2, Food)] {
         &self.foods
+    }
+
+    /// Lo stesso livello con i cibi del `menu`, a turno nell'ordine in cui sono disegnati. Con un
+    /// menu vuoto i cibi restano quelli che erano.
+    #[must_use]
+    pub fn serve(mut self, menu: &[Food]) -> Self {
+        for (food, served) in self.foods.iter_mut().zip(menu.iter().cycle()) {
+            food.1 = *served;
+        }
+        self
     }
 
     /// Gli animaletti demoniaci e la casella in cui si trovano, nell'ordine in cui sono disegnati.
@@ -289,18 +305,46 @@ mod tests {
     }
 
     #[test]
-    fn given_foods_drawn_in_a_level_when_parsing_then_each_food_is_where_it_was_drawn() {
-        let level = Level::from_ascii("..c\nSf.\n###").unwrap();
+    fn given_foods_drawn_in_a_level_when_parsing_then_each_is_where_it_was_drawn_offering_every_food_in_turn()
+     {
+        let level = Level::from_ascii("..*\nS*.\n###").unwrap();
 
         assert_eq!(
             level.foods(),
             &[
-                (IVec2::new(2, 2), Food::Cherry),
-                (IVec2::new(1, 1), Food::Strawberry),
+                (IVec2::new(2, 2), Food::ALL[0]),
+                (IVec2::new(1, 1), Food::ALL[1]),
             ]
         );
         assert_eq!(level.tile(1, 1), Tile::Empty);
         assert_eq!(level.tile(2, 2), Tile::Empty);
+    }
+
+    #[test]
+    fn given_more_foods_than_there_are_kinds_when_parsing_then_they_start_again_from_the_first() {
+        let row = "*".repeat(Food::ALL.len() + 1);
+        let level = Level::from_ascii(&format!(
+            ".{row}\nS{}\n{}",
+            ".".repeat(row.len()),
+            "#".repeat(row.len() + 1)
+        ))
+        .unwrap();
+
+        assert_eq!(level.foods().last().unwrap().1, Food::ALL[0]);
+    }
+
+    #[test]
+    fn given_a_menu_when_serving_a_level_then_its_foods_take_turns_where_they_were() {
+        let level = Level::from_ascii("***\nS..\n###").unwrap();
+
+        let served = level.clone().serve(&[Food::Banana, Food::Lemon]);
+
+        let foods: Vec<Food> = served.foods().iter().map(|(_, food)| *food).collect();
+        assert_eq!(foods, [Food::Banana, Food::Lemon, Food::Banana]);
+        let tiles: Vec<IVec2> = served.foods().iter().map(|(tile, _)| *tile).collect();
+        let drawn: Vec<IVec2> = level.foods().iter().map(|(tile, _)| *tile).collect();
+        assert_eq!(tiles, drawn);
+        assert_eq!(level.clone().serve(&[]), level);
     }
 
     #[test]

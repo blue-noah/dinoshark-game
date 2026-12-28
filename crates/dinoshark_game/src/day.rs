@@ -115,6 +115,7 @@ fn start_day_from_level(
     sources: Res<Assets<LevelSource>>,
     levels: Res<Levels>,
     place: Res<Place>,
+    journey: Res<Journey>,
     mut started: MessageWriter<DayStarted>,
 ) {
     let Some(current) = levels.of(*place) else {
@@ -127,12 +128,17 @@ fn start_day_from_level(
         };
         match Level::from_ascii(&source.0) {
             Ok(level) => {
-                commands.insert_resource(Day::new(level));
+                commands.insert_resource(Day::new(serve(level, *place, &journey.0)));
                 started.write(DayStarted);
             }
             Err(error) => error!("livello non valido: {error}"),
         }
     }
+}
+
+/// Il livello apparecchiato con i cibi del posto nel mondo in corso.
+fn serve(level: Level, place: Place, progress: &Progress) -> Level {
+    level.serve(&place.menu(progress.world()))
 }
 
 /// Il livello di un posto, se è già caricato e valido.
@@ -164,7 +170,7 @@ fn start_chosen_world(
     if let Some(mut day) = day {
         let level = level_of(*place, levels.as_deref(), sources.as_deref())
             .unwrap_or_else(|| day.simulation.level().clone());
-        *day = Day::new(level);
+        *day = Day::new(serve(level, *place, &journey.0));
         started.write(DayStarted);
     }
 }
@@ -196,9 +202,9 @@ fn advance_day(
             // Se il livello del posto dopo non c'è, si resta dove si è.
             if let Some(level) = level {
                 place.set_if_neq(next);
-                *day = Day::new(level);
+                *day = Day::new(serve(level, next, &journey.0));
             } else {
-                *day = Day::new(day.simulation.level().clone());
+                *day = Day::new(serve(day.simulation.level().clone(), *place, &journey.0));
             }
             started.write(DayStarted);
         }

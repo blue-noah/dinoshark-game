@@ -48,7 +48,7 @@ impl Rainbow {
     }
 }
 
-/// Un cibo sano. Per ora quelli dei primi due mondi, rosso e arancione.
+/// Un cibo sano, di uno dei colori dell'arcobaleno.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Food {
     Strawberry,
@@ -58,16 +58,35 @@ pub enum Food {
     Tomato,
     RedPepper,
     Radish,
+    Pomegranate,
     Orange,
     Apricot,
     Mandarin,
     Carrot,
     Pumpkin,
+    Banana,
+    Pineapple,
+    Lemon,
+    Corn,
+    Pear,
+    Kiwi,
+    Broccoli,
+    Peas,
+    GreenApple,
+    Cucumber,
+    Lime,
+    Blueberry,
+    Plum,
+    Grapes,
+    Eggplant,
+    Fig,
+    Blackberry,
+    PurpleCabbage,
 }
 
 impl Food {
-    /// Tutti i cibi.
-    pub const ALL: [Self; 12] = [
+    /// Tutti i cibi, colore per colore.
+    pub const ALL: [Self; 31] = [
         Self::Strawberry,
         Self::Cherry,
         Self::Watermelon,
@@ -75,14 +94,33 @@ impl Food {
         Self::Tomato,
         Self::RedPepper,
         Self::Radish,
+        Self::Pomegranate,
         Self::Orange,
         Self::Apricot,
         Self::Mandarin,
         Self::Carrot,
         Self::Pumpkin,
+        Self::Banana,
+        Self::Pineapple,
+        Self::Lemon,
+        Self::Corn,
+        Self::Pear,
+        Self::Kiwi,
+        Self::Broccoli,
+        Self::Peas,
+        Self::GreenApple,
+        Self::Cucumber,
+        Self::Lime,
+        Self::Blueberry,
+        Self::Plum,
+        Self::Grapes,
+        Self::Eggplant,
+        Self::Fig,
+        Self::Blackberry,
+        Self::PurpleCabbage,
     ];
 
-    /// Il colore del cibo: decide le scintille quando viene mangiato.
+    /// Il colore del cibo: decide in quale mondo cresce e le scintille quando viene mangiato.
     #[must_use]
     pub fn color(self) -> Rainbow {
         match self {
@@ -92,37 +130,25 @@ impl Food {
             | Self::RedApple
             | Self::Tomato
             | Self::RedPepper
-            | Self::Radish => Rainbow::Red,
+            | Self::Radish
+            | Self::Pomegranate => Rainbow::Red,
             Self::Orange | Self::Apricot | Self::Mandarin | Self::Carrot | Self::Pumpkin => {
                 Rainbow::Orange
             }
+            Self::Banana | Self::Pineapple | Self::Lemon | Self::Corn | Self::Pear => {
+                Rainbow::Yellow
+            }
+            Self::Kiwi
+            | Self::Broccoli
+            | Self::Peas
+            | Self::GreenApple
+            | Self::Cucumber
+            | Self::Lime => Rainbow::Green,
+            Self::Blueberry | Self::Plum => Rainbow::Blue,
+            Self::Grapes | Self::Eggplant | Self::Fig | Self::Blackberry | Self::PurpleCabbage => {
+                Rainbow::Violet
+            }
         }
-    }
-
-    /// Il carattere che lo rappresenta nei livelli disegnati a caratteri: l'iniziale italiana,
-    /// o una lettera del nome quando l'iniziale è già presa.
-    #[must_use]
-    pub fn symbol(self) -> char {
-        match self {
-            Self::Strawberry => 'f',
-            Self::Cherry => 'c',
-            Self::Watermelon => 'a',
-            Self::RedApple => 'm',
-            Self::Tomato => 'p',
-            Self::RedPepper => 'e',
-            Self::Radish => 'r',
-            Self::Orange => 'o',
-            Self::Apricot => 'l',
-            Self::Mandarin => 'n',
-            Self::Carrot => 't',
-            Self::Pumpkin => 'z',
-        }
-    }
-
-    /// Il cibo rappresentato da un carattere, se ce n'è uno.
-    #[must_use]
-    pub fn from_symbol(symbol: char) -> Option<Self> {
-        Self::ALL.into_iter().find(|food| food.symbol() == symbol)
     }
 
     /// Il nome usato dagli agenti e nei file.
@@ -136,11 +162,30 @@ impl Food {
             Self::Tomato => "tomato",
             Self::RedPepper => "red_pepper",
             Self::Radish => "radish",
+            Self::Pomegranate => "pomegranate",
             Self::Orange => "orange",
             Self::Apricot => "apricot",
             Self::Mandarin => "mandarin",
             Self::Carrot => "carrot",
             Self::Pumpkin => "pumpkin",
+            Self::Banana => "banana",
+            Self::Pineapple => "pineapple",
+            Self::Lemon => "lemon",
+            Self::Corn => "corn",
+            Self::Pear => "pear",
+            Self::Kiwi => "kiwi",
+            Self::Broccoli => "broccoli",
+            Self::Peas => "peas",
+            Self::GreenApple => "green_apple",
+            Self::Cucumber => "cucumber",
+            Self::Lime => "lime",
+            Self::Blueberry => "blueberry",
+            Self::Plum => "plum",
+            Self::Grapes => "grapes",
+            Self::Eggplant => "eggplant",
+            Self::Fig => "fig",
+            Self::Blackberry => "blackberry",
+            Self::PurpleCabbage => "purple_cabbage",
         }
     }
 }
@@ -176,59 +221,50 @@ mod tests {
     }
 
     #[test]
-    fn given_every_food_when_reading_its_symbol_back_then_the_same_food_comes_out() {
-        for food in Food::ALL {
-            assert_eq!(Food::from_symbol(food.symbol()), Some(food), "{food:?}");
-        }
-    }
-
-    #[test]
-    fn given_the_level_symbols_when_looking_for_a_food_then_none_is_found() {
-        for symbol in ['#', '.', ' ', 'S', 'B', 'x'] {
-            assert_eq!(Food::from_symbol(symbol), None, "{symbol:?}");
-        }
-    }
-
-    #[test]
-    fn given_every_food_when_naming_it_then_names_and_symbols_are_all_different() {
+    fn given_every_food_when_naming_it_then_every_name_is_different() {
         let names: HashSet<&str> = Food::ALL.into_iter().map(Food::name).collect();
-        let symbols: HashSet<char> = Food::ALL.into_iter().map(Food::symbol).collect();
 
         assert_eq!(names.len(), Food::ALL.len());
-        assert_eq!(symbols.len(), Food::ALL.len());
     }
 
     #[test]
-    fn given_the_foods_of_the_first_worlds_when_reading_their_color_then_they_match_the_design() {
-        let red = [
-            Food::Strawberry,
-            Food::Cherry,
-            Food::Watermelon,
-            Food::RedApple,
-            Food::Tomato,
-            Food::RedPepper,
-            Food::Radish,
-        ];
-        let orange = [
-            Food::Orange,
-            Food::Apricot,
-            Food::Mandarin,
-            Food::Carrot,
-            Food::Pumpkin,
+    fn given_every_color_when_looking_for_its_foods_then_there_are_some_and_they_come_in_rainbow_order()
+     {
+        let colors: Vec<Rainbow> = Food::ALL.into_iter().map(Food::color).collect();
+
+        assert!(colors.is_sorted_by_key(|color| color.index()));
+        for color in Rainbow::ALL {
+            assert!(colors.contains(&color), "{color:?}");
+        }
+    }
+
+    #[test]
+    fn given_some_foods_when_reading_their_color_then_they_match_the_design() {
+        let expected = [
+            (Food::Strawberry, Rainbow::Red),
+            (Food::Pomegranate, Rainbow::Red),
+            (Food::Orange, Rainbow::Orange),
+            (Food::Pumpkin, Rainbow::Orange),
+            (Food::Banana, Rainbow::Yellow),
+            (Food::Pear, Rainbow::Yellow),
+            (Food::Kiwi, Rainbow::Green),
+            (Food::Lime, Rainbow::Green),
+            (Food::Blueberry, Rainbow::Blue),
+            (Food::Plum, Rainbow::Blue),
+            (Food::Grapes, Rainbow::Violet),
+            (Food::PurpleCabbage, Rainbow::Violet),
         ];
 
-        assert!(red.into_iter().all(|food| food.color() == Rainbow::Red));
-        assert!(
-            orange
-                .into_iter()
-                .all(|food| food.color() == Rainbow::Orange)
-        );
+        for (food, color) in expected {
+            assert_eq!(food.color(), color, "{food:?}");
+        }
     }
 
     #[test]
     fn given_some_foods_when_naming_them_then_the_names_are_the_english_ones() {
         assert_eq!(Food::Strawberry.name(), "strawberry");
         assert_eq!(Food::RedApple.name(), "red_apple");
-        assert_eq!(Food::Pumpkin.name(), "pumpkin");
+        assert_eq!(Food::PurpleCabbage.name(), "purple_cabbage");
+        assert_eq!(Food::Lime.name(), "lime");
     }
 }

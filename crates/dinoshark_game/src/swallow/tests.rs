@@ -30,7 +30,7 @@ fn meal(step: std::time::Duration, facing: f32) -> Meal {
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(step))
         .init_resource::<Art>()
         .insert_resource(crate::day::Day::new(
-            Level::from_ascii("Sf..c\n#####").unwrap(),
+            Level::from_ascii("S*..*\n#####").unwrap(),
         ));
     app.world_mut()
         .spawn((DinosharkSprite, Transform::from_xyz(1.0, 1.0, 1.0)))

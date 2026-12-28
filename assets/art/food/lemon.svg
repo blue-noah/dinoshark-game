@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Limone -->
+  <path d="M14 66 Q22 60 30 58 Q48 28 82 34 Q104 40 110 58 Q116 62 116 68 Q110 72 104 74 Q90 104 56 100 Q30 96 24 76 Q16 74 14 66 Z" fill="#ffe23d" stroke="#b9a00f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M70 34 Q74 20 88 16 Q84 30 70 34 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="52" cy="56" rx="12" ry="6" fill="#ffffff" opacity="0.5"/>
+</svg>
