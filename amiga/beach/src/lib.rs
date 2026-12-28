@@ -4,7 +4,9 @@
 //!
 //! - **il cielo** è una sfumatura del copper, che cambia il colore di fondo riga per riga;
 //! - **lo sfondo** è il secondo playfield: la spiaggia del gioco a fasce, che il copper fa
-//!   scorrere ognuna alla sua velocità (ADR 0033);
+//!   scorrere ognuna alla sua velocità e con i suoi colori (ADR 0033, 0034);
+//! - **la luce** va dal mattino alla notte con la strada verso il letto, e tinge cielo, sfondo,
+//!   livello e sprite come nel gioco (ADR 0034);
 //! - **il livello** è il primo playfield, disegnato una volta sola in quattro bitplane larghi
 //!   quanto tutto il livello, e scorre spostando i puntatori dei bitplane e il ritardo fine di
 //!   `BPLCON1`;
@@ -26,6 +28,7 @@ pub mod copper;
 pub mod gait;
 pub mod gallery;
 pub mod joystick;
+pub mod light;
 pub mod pilot;
 pub mod planes;
 pub mod sprite;

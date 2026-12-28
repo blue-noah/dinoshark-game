@@ -14,13 +14,14 @@ use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
 use crate::TILE;
-use crate::art::{critter, food_stamp};
+use crate::art::{MOMENTS, critter, food_stamp};
 use crate::backdrop;
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
 use crate::gallery::{Gallery, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
+use crate::light;
 use crate::pilot::Pilot;
 use crate::planes::{Geometry, erase_stamp, paint_level};
 use crate::sprite;
@@ -339,7 +340,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
 
     let mut day = Day::new(level, play);
     day.background = background.address;
-    day.draw(&mut copper_chip, layout, geometry, &planes, &mut sprites);
+    day.draw(&mut copper_chip, &layout, geometry, &planes, &mut sprites);
 
     // SAFETY: Forbid di exec.library.
     unsafe { call(exec, FORBID, 0, 0, 0, 0) };
@@ -351,7 +352,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     let prepared = started.wrapping_sub(preparing) & 0x00FF_FFFF;
     let busiest = day.play(
         &mut copper_chip,
-        layout,
+        &layout,
         geometry,
         &mut planes,
         &mut sprites,
@@ -397,6 +398,12 @@ struct Day {
     frames: u32,
     /// I bitplane dello sfondo, in Chip.
     background: u32,
+    /// I quadri passati dalla fine della giornata, che fanno scendere la notte.
+    night: u32,
+    /// Il momento della giornata che mostrano i colori della lista, come indice in `MOMENTS`.
+    moment: Option<usize>,
+    /// Il momento verso cui stanno andando i colori, e la prossima parte da cambiare.
+    lighting: Option<(usize, usize)>,
     ticks: u32,
 }
 
@@ -415,6 +422,9 @@ impl Day {
             gallery: Gallery,
             frames: 0,
             background: 0,
+            night: 0,
+            moment: None,
+            lighting: None,
             ticks: 0,
         }
     }
@@ -428,15 +438,14 @@ impl Day {
     fn play(
         &mut self,
         copper: &mut Chip,
-        layout: copper::Layout,
+        layout: &copper::Layout,
         geometry: Geometry,
         planes: &mut Chip,
         sprites: &mut Sprites,
     ) -> u32 {
         let mut busiest = 0;
-        let mut asleep = 0;
         let mut keyboard = Keyboard::new(read_cia(CIA_A_SDR));
-        while asleep < SLEEP_FRAMES && self.frames < MOST_FRAMES {
+        while self.night < SLEEP_FRAMES && self.frames < MOST_FRAMES {
             wait_watching(&mut keyboard);
             self.draw(copper, layout, geometry, planes, sprites);
             // Il joystick si legge una volta per quadro, la tastiera mentre si aspetta: dal primo
@@ -462,7 +471,7 @@ impl Day {
             busiest = busiest.max(lines);
             self.frames += 1;
             if self.simulation.day_over() {
-                asleep += 1;
+                self.night += 1;
             }
         }
         busiest
@@ -473,7 +482,7 @@ impl Day {
     fn draw(
         &mut self,
         copper: &mut Chip,
-        layout: copper::Layout,
+        layout: &copper::Layout,
         geometry: Geometry,
         planes: &Chip,
         sprites: &mut Sprites,
@@ -526,7 +535,9 @@ impl Day {
                 critter(shown.kind.species, shown.kind.demonic).colours
             })
         });
-        copper::paint_critters(copper.words(), layout, colours);
+        let moment = light::moment(self.simulation.day_progress(), self.night);
+        self.light(copper, layout, moment);
+        copper::paint_critters(copper.words(), layout, colours, MOMENTS[moment].light);
         for (sprite, slot) in SPRITES.into_iter().zip(slots) {
             match slot {
                 Some(shown) => {
@@ -539,6 +550,28 @@ impl Day {
     }
 
     /// Cancella dai bitplane i cibi mangiati da poco.
+    /// Porta i colori della lista verso il momento `moment`: la prima volta tutti insieme, poi una
+    /// parte per quadro, perché tutti insieme non entrano in un quadro dell'A1200 di serie.
+    fn light(&mut self, copper: &mut Chip, layout: &copper::Layout, moment: usize) {
+        match self.lighting {
+            None if self.moment.is_none() => {
+                copper::light(copper.words(), layout, MOMENTS[moment]);
+                self.moment = Some(moment);
+            }
+            None if self.moment != Some(moment) => self.lighting = Some((moment, 0)),
+            None => {}
+            Some((target, part)) => {
+                copper::light_part(copper.words(), layout, MOMENTS[target], part);
+                if part + 1 < copper::LIGHT_PARTS {
+                    self.lighting = Some((target, part + 1));
+                } else {
+                    self.lighting = None;
+                    self.moment = Some(target);
+                }
+            }
+        }
+    }
+
     fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Chip) {
         for (index, (tile, food)) in self.simulation.level().foods().iter().enumerate() {
             if self.simulation.is_eaten(index) && !self.erased[index] {

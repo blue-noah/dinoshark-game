@@ -10,9 +10,10 @@
 use alloc::vec::Vec;
 
 use crate::SCREEN_HEIGHT;
-use crate::art::{BACKGROUND_COLORS, BANDS, DINOSHARK_COLORS, SCENERY_COLORS, halves, sky};
+use crate::art::{BACKGROUND_COLORS, BANDS, DINOSHARK_COLORS, Moment, SCENERY_COLORS, halves};
 use crate::backdrop;
 use crate::cast::{SLOTS, SPRITES};
+use crate::light::{hazy, sky_lines, tint};
 use crate::planes::{Geometry, PLANES};
 use crate::view::{FETCH_BYTES, Fetch};
 
@@ -45,14 +46,18 @@ const TOP: i32 = 0x2C;
 /// playfield dal 16 in poi (`PF2OF` = 4), e il bit che fa scrivere nei registri dei colori i 4 bit
 /// bassi di ogni canale invece dei 4 alti. Il bordo è nero perché fuori dalla finestra Copperline
 /// mostra il colore di fondo a 12 bit: il cielo lì sarebbe a strisce.
-const BPLCON3: u16 = 0x1020;
+const BPLCON3: u16 = SLOT_BASES[0];
 const LOCT: u16 = 0x0200;
 /// `BPLCON0`: otto bitplane (`BPU3`), due playfield (`DBLPF`), il colore, e `ECSENA`, senza il
 /// quale `BRDRBLNK` non conta.
 const BPLCON0: u16 = 0x0611;
-/// Il primo colore dello sfondo: il secondo playfield usa i colori da 16 a 31, e il 16 è il suo
-/// trasparente.
-const BACKGROUND_COLOUR: usize = 17;
+/// Le due tavolozze dello sfondo: il secondo playfield usa i colori da 16 a 31 (`PF2OF` = 4) o da
+/// 32 a 47 (`PF2OF` = 5), e il primo di ognuna è il suo trasparente. Le fasce le usano a turno:
+/// mentre si vede una, il copper carica nell'altra i colori della fascia dopo (ADR 0034).
+const SLOT_BASES: [u16; 2] = [0x1020, 0x1420];
+const SLOT_COLOURS: [usize; 2] = [17, 33];
+/// I colori di una fascia dello sfondo.
+const BAND_COLOURS: usize = 15;
 
 /// Dove stanno, nella lista, le parole che cambiano a ogni quadro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +72,17 @@ pub struct Layout {
     bands: [(usize, usize); BANDS.len()],
     /// La metà alta del primo colore degli animaletti; ogni colore occupa [`COLOUR_WORDS`] parole.
     critters: usize,
+    /// Le metà alte dei colori che cambiano con la luce: il cielo di ogni riga, lo scenario, ogni
+    /// fascia dello sfondo e il dinoshark. La metà bassa è sempre quattro parole dopo.
+    sky: [u16; SCREEN_LINES],
+    scenery: [u16; SCENERY_COLORS.len()],
+    background: [[u16; BAND_COLOURS]; BANDS.len()],
+    dinoshark: [u16; DINOSHARK_COLORS.len()],
 }
+
+/// Le righe dello schermo.
+#[allow(clippy::cast_sign_loss)]
+const SCREEN_LINES: usize = SCREEN_HEIGHT as usize;
 
 /// I banchi dei colori degli sprite, sopra i 64 dei bitplane: con `BPLCON4` = `$0054` i dispari, e
 /// le coppie agganciate, usano i colori da 64 a 79, i pari quelli da 80 a 95.
@@ -95,10 +110,20 @@ const fn critter_colour(sprite: usize) -> usize {
 const COLOUR_WORDS: usize = 10;
 
 /// La lista per i bitplane di `geometry`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
-/// scorrimento e i bitplane si puntano poi con [`aim`].
+/// scorrimento e i bitplane si puntano poi con [`aim`], i colori con [`light`].
 #[must_use]
 pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
-    let mut list = List(Vec::new());
+    let mut list = List(Vec::new(), BPLCON3);
+    let mut layout = Layout {
+        scroll: 0,
+        planes: 0,
+        bands: [(0, 0); BANDS.len()],
+        critters: 0,
+        sky: [0; SCREEN_LINES],
+        scenery: [0; SCENERY_COLORS.len()],
+        background: [[0; BAND_COLOURS]; BANDS.len()],
+        dinoshark: [0; DINOSHARK_COLORS.len()],
+    };
     list.mov(register::DIWSTRT, 0x2C81);
     list.mov(register::DIWSTOP, 0x2CC1);
     // Sei blocchi da 64 punti, uno prima del bordo sinistro per lo scorrimento fine: vedi `Fetch`.
@@ -108,7 +133,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     // valori AGA di base, con lo sfondo nei colori da 16 e gli sprite larghi 32 punti nei colori
     // da 64 a 95.
     list.mov(register::BPLCON0, BPLCON0);
-    let scroll = list.mov(register::BPLCON1, 0);
+    layout.scroll = list.mov(register::BPLCON1, 0);
     list.mov(register::BPLCON2, 0x0224);
     list.mov(register::BPLCON3, BPLCON3);
     list.mov(register::BPLCON4, BPLCON4);
@@ -116,18 +141,19 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     let modulo = u16::try_from(geometry.row_bytes - FETCH_BYTES).unwrap_or(0);
     list.mov(register::BPL1MOD, modulo);
     list.mov(register::BPL2MOD, BACK_MODULO);
-    let planes = list.pointers(register::BPL1PTH, &[0; PLANES + backdrop::PLANES]);
+    layout.planes = list.pointers(register::BPL1PTH, &[0; PLANES + backdrop::PLANES]);
     list.pointers(register::SPR0PTH, &sprites);
-    for (index, colour) in SCENERY_COLORS.into_iter().enumerate() {
-        list.colour(1 + index, colour);
+    for (index, at) in layout.scenery.iter_mut().enumerate() {
+        *at = place(list.colour(1 + index, 0));
     }
-    for (index, colour) in BACKGROUND_COLORS.into_iter().enumerate() {
-        list.colour(BACKGROUND_COLOUR + index, colour);
+    // Le prime due fasce nelle due tavolozze; le altre le carica il copper strada facendo.
+    for (band, places) in layout.background.iter_mut().enumerate().take(2) {
+        *places = list.palette(band);
     }
     // Il dinoshark, nella coppia agganciata 0 e 1, usa i colori da 65 a 71: gli altri del banco
     // restano agli sprite dispari degli animaletti.
-    for (index, colour) in DINOSHARK_COLORS.into_iter().enumerate() {
-        list.colour(ODD_SPRITE_COLOURS + 1 + index, colour);
+    for (index, at) in layout.dinoshark.iter_mut().enumerate() {
+        *at = place(list.colour(ODD_SPRITE_COLOURS + 1 + index, 0));
     }
     let mut critters = None;
     for sprite in SPRITES {
@@ -137,27 +163,75 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
             critters.get_or_insert(at);
         }
     }
-    let critters = critters.unwrap_or(0);
-    let bands = list.lines();
+    layout.critters = critters.unwrap_or(0);
+    list.lines(&mut layout);
     list.0.extend(END);
-    (
-        list.0,
-        Layout {
-            scroll,
-            planes,
-            bands,
-            critters,
-        },
-    )
+    (list.0, layout)
 }
 
-/// Dà agli sprite degli animaletti, nell'ordine di [`SPRITES`], i loro tre colori.
-pub fn paint_critters(words: &mut [u16], layout: Layout, colours: [[u32; 3]; SLOTS]) {
+/// Un posto nella lista, che è sempre più corta di 65 536 parole.
+fn place(at: usize) -> u16 {
+    u16::try_from(at).unwrap_or(0)
+}
+
+/// Scrive il colore `colour` al posto `at`: la metà alta lì, la bassa quattro parole dopo.
+fn put(words: &mut [u16], at: usize, colour: u32) {
+    let (high, low) = halves(colour);
+    words[at] = high;
+    words[at + 4] = low;
+}
+
+/// Le parti in cui si dà la luce a una lista, una per quadro: quattro quarti di cielo, lo scenario
+/// con il dinoshark, poi una fascia dello sfondo alla volta.
+pub const LIGHT_PARTS: usize = SKY_PARTS + 1 + BANDS.len();
+const SKY_PARTS: usize = 4;
+
+/// Dà ai colori della lista la luce del momento `moment`, tutta insieme.
+pub fn light(words: &mut [u16], layout: &Layout, moment: Moment) {
+    for part in 0..LIGHT_PARTS {
+        light_part(words, layout, moment, part);
+    }
+}
+
+/// Dà ai colori della lista la luce del momento `moment`, solo nella parte `part` di
+/// [`LIGHT_PARTS`]: il cielo di un quarto delle righe, lo scenario e il dinoshark, o una fascia dello
+/// sfondo con la sua foschia. Tutto insieme è troppo per un quadro dell'A1200 di serie.
+pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usize) {
+    if part < SKY_PARTS {
+        let quarter = SCREEN_LINES / SKY_PARTS;
+        let first = part * quarter;
+        let lines = i32::try_from(first).unwrap_or(0)..i32::try_from(first + quarter).unwrap_or(0);
+        for (colour, at) in sky_lines(moment, lines).zip(&layout.sky[first..first + quarter]) {
+            put(words, usize::from(*at), colour);
+        }
+    } else if part == SKY_PARTS {
+        for (colour, at) in SCENERY_COLORS.into_iter().zip(layout.scenery) {
+            put(words, usize::from(at), tint(colour, moment.light));
+        }
+        for (colour, at) in DINOSHARK_COLORS.into_iter().zip(layout.dinoshark) {
+            put(words, usize::from(at), tint(colour, moment.light));
+        }
+    } else if let Some(band) = BANDS.get(part - SKY_PARTS - 1) {
+        let index = part - SKY_PARTS - 1;
+        let light = hazy(moment, band.haze);
+        for (colour, at) in BACKGROUND_COLORS[index]
+            .into_iter()
+            .zip(layout.background[index])
+        {
+            put(words, usize::from(at), tint(colour, light));
+        }
+    }
+}
+
+/// Dà agli sprite degli animaletti, nell'ordine di [`SPRITES`], i loro tre colori, illuminati da
+/// `light`.
+pub fn paint_critters(words: &mut [u16], layout: &Layout, colours: [[u32; 3]; SLOTS], light: u32) {
     for (index, colour) in colours.into_iter().flatten().enumerate() {
-        let (high, low) = halves(colour);
-        let at = layout.critters + COLOUR_WORDS * index;
-        words[at] = high;
-        words[at + 4] = low;
+        put(
+            words,
+            layout.critters + COLOUR_WORDS * index,
+            tint(colour, light),
+        );
     }
 }
 
@@ -177,7 +251,7 @@ pub struct Aim {
 }
 
 /// Punta la lista `words` sui bitplane del livello e dello sfondo, come dice `aim`.
-pub fn aim(words: &mut [u16], layout: Layout, geometry: Geometry, aim: Aim) {
+pub fn aim(words: &mut [u16], layout: &Layout, geometry: Geometry, aim: Aim) {
     words[layout.scroll] = aim.front.front() | aim.back[0].back();
     let mut point = |plane: usize, address: u32| {
         let at = layout.planes + 4 * plane;
@@ -210,8 +284,9 @@ fn low(address: u32) -> u16 {
     u16::try_from(address & 0xFFFF).unwrap_or(0)
 }
 
-/// Una lista in costruzione.
-struct List(Vec<u16>);
+/// Una lista in costruzione, con il valore di base di `BPLCON3` in quel punto: cambia con la
+/// tavolozza della fascia.
+struct List(Vec<u16>, u16);
 
 impl List {
     /// Aggiunge `MOVE value, register`; restituisce dove sta il valore.
@@ -241,31 +316,28 @@ impl List {
         let bank = u16::try_from(index / 32).unwrap_or(0) << 13;
         let (high, low) = halves(colour);
         if bank != 0 {
-            self.mov(register::BPLCON3, BPLCON3 | bank);
+            self.mov(register::BPLCON3, self.1 | bank);
         }
         let at = self.mov(register::COLOR00 + offset, high);
-        self.mov(register::BPLCON3, BPLCON3 | bank | LOCT);
+        self.mov(register::BPLCON3, self.1 | bank | LOCT);
         self.mov(register::COLOR00 + offset, low);
-        self.mov(register::BPLCON3, BPLCON3);
+        self.mov(register::BPLCON3, self.1);
         at
     }
 
-    /// Le righe dello schermo: il colore di fondo di ognuna, che fa il cielo, cambiato solo quando
-    /// cambia, e gli scorrimenti delle fasce dello sfondo. Restituisce, per ogni fascia, dove stanno
-    /// il suo `BPL2MOD` e il suo `BPLCON1`.
-    fn lines(&mut self) -> [(usize, usize); BANDS.len()] {
-        let mut bands = [(0, 0); BANDS.len()];
-        let mut current = sky(0);
-        self.colour(0, current);
+    /// I colori della fascia `band` nella sua tavolozza; restituisce dove stanno.
+    fn palette(&mut self, band: usize) -> [u16; BAND_COLOURS] {
+        let first = SLOT_COLOURS[band % 2];
+        core::array::from_fn(|index| place(self.colour(first + index, 0)))
+    }
+
+    /// Le righe dello schermo: il colore di fondo di ognuna, che fa il cielo, e all'inizio di ogni
+    /// fascia dello sfondo il suo scorrimento e la sua tavolozza. Scrive in `layout` dove stanno.
+    fn lines(&mut self, layout: &mut Layout) {
+        layout.sky[0] = place(self.colour(0, 0));
         let mut wrapped = false;
         for line in 1..SCREEN_HEIGHT {
-            let colour = sky(line);
             let at = usize::try_from(line).unwrap_or(0);
-            let starts = (1..BANDS.len()).find(|&band| BANDS[band].line == at);
-            let next = (1..BANDS.len()).find(|&band| BANDS[band].line == at + 1);
-            if colour == current && starts.is_none() && next.is_none() {
-                continue;
-            }
             let beam = TOP + line;
             if beam > 255 && !wrapped {
                 self.0.extend(WRAP);
@@ -273,20 +345,23 @@ impl List {
             }
             let row = u16::try_from(beam & 0xFF).unwrap_or(0);
             self.0.extend([row << 8 | 0x07, 0xFFFE]);
-            // Prima lo scorrimento, che deve arrivare prima dei punti della riga.
+            // Prima lo scorrimento e la tavolozza, che devono arrivare prima dei punti della riga.
+            let starts = (1..BANDS.len()).find(|&band| BANDS[band].line == at);
             if let Some(band) = starts {
-                bands[band].1 = self.mov(register::BPLCON1, 0);
+                layout.bands[band].1 = self.mov(register::BPLCON1, 0);
                 self.mov(register::BPL2MOD, BACK_MODULO);
+                self.1 = SLOT_BASES[band % 2];
+                self.mov(register::BPLCON3, self.1);
             }
-            if let Some(band) = next {
-                bands[band].0 = self.mov(register::BPL2MOD, BACK_MODULO);
+            if let Some(band) = (1..BANDS.len()).find(|&band| BANDS[band].line == at + 1) {
+                layout.bands[band].0 = self.mov(register::BPL2MOD, BACK_MODULO);
             }
-            if colour != current {
-                current = colour;
-                self.colour(0, colour);
+            layout.sky[at] = place(self.colour(0, 0));
+            // La fascia di prima è finita: la sua tavolozza prende i colori della fascia dopo.
+            if let Some(band) = starts.filter(|band| band + 1 < BANDS.len()) {
+                layout.background[band + 1] = self.palette(band + 1);
             }
         }
-        bands
     }
 }
 

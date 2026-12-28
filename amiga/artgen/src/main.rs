@@ -9,7 +9,7 @@ use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
     Colour, SUPERSAMPLE, background, colours_const, declared_colours, drawing_const, keep_closest,
-    merge_colours, nearest, parse_pam, reduce, rows,
+    light, merge_colours, nearest, parse_pam, reduce, rows,
 };
 use dinoshark_core::{Food, Species};
 
@@ -69,7 +69,7 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
          //!\n\
          //! Un carattere per punto: `.` è trasparente, `1`, `2`, ... il colore in quella posizione\n\
          //! della tavolozza del disegno.\n\n\
-         use super::Band;\n\n",
+         use super::{Band, Moment};\n\n",
     );
 
     let frames: Vec<(&str, String)> = DINOSHARK_FRAMES
@@ -294,53 +294,32 @@ const BEACH_PLANES: [(&str, f32, f32, f32, f32, f32); 8] = [
     ("dunes_back", -1.5, 9.0, 0.5, 0.05, 0.0),
     ("dunes", -1.5, 9.0, 0.5, 0.05, 0.0),
 ];
-/// Il cielo dell'Amiga, come in `art.rs` della spiaggia: in cima, all'orizzonte e in fondo.
-const SKY_TOP: Colour = 0x4A_7FC1;
-const SKY_HORIZON: Colour = 0xBF_E3F7;
-const SKY_BOTTOM: Colour = 0xE6_F4FB;
-const HORIZON_LINE: usize = 180;
+/// La riga dell'orizzonte, dove il mare incontra il cielo: `HORIZON_Y` del gioco, 4,2 caselle sopra
+/// il fondo dello schermo. La metà del cielo è a 6/10 della strada fino all'orizzonte, come nel gioco.
+const HORIZON_LINE: usize = 155;
+const MIDDLE_LINE: usize = 93;
 /// Una fascia più corta di queste righe va con quella sopra.
 const SHORTEST_BAND: usize = 6;
 
-/// Il cielo nella riga `line`, come lo fa il copper.
-fn sky(line: usize) -> Colour {
+/// Il cielo nella riga `line` alla luce di `moment`, come lo fa il copper.
+fn sky(moment: light::Daylight, line: usize) -> Colour {
     #[allow(clippy::cast_precision_loss)]
-    if line < HORIZON_LINE {
-        background::blend(SKY_TOP, SKY_HORIZON, line as f32 / HORIZON_LINE as f32)
-    } else {
-        let rest = SCREEN_LINES - HORIZON_LINE;
-        background::blend(
-            SKY_HORIZON,
-            SKY_BOTTOM,
-            (line - HORIZON_LINE) as f32 / rest as f32,
+    let colour = if line < MIDDLE_LINE {
+        light::mix(
+            moment.zenith,
+            moment.middle,
+            line as f32 / MIDDLE_LINE as f32,
         )
-    }
+    } else {
+        let amount = (line - MIDDLE_LINE) as f32 / (HORIZON_LINE - MIDDLE_LINE) as f32;
+        light::mix(moment.middle, moment.horizon, amount.min(1.0))
+    };
+    light::srgb(colour)
 }
 
-/// Lo sfondo a fasce: i bitplane in `bitplanes`, i colori e le fasce in `out`.
-fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), String> {
-    let tile = f32::from(u16::try_from(TILE).unwrap_or(24));
-    let mut planes = Vec::new();
-    for (name, bottom, height, _, haze, _) in BEACH_PLANES {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let pixels = (height * tile).round() as usize;
-        #[allow(clippy::cast_possible_truncation)]
-        let top = (256.0 - (bottom + height) * tile).round() as i32;
-        let image = rasterize_exact(
-            &art.join(format!("beach/{name}.svg")),
-            BACKGROUND_WIDTH,
-            pixels,
-        )?;
-        planes.push(background::Plane { top, image, haze });
-    }
-    let composite = background::compose(&planes, BACKGROUND_WIDTH, SCREEN_LINES, SKY_HORIZON, sky);
-    let bands = background::bands(&composite, planes.len(), SHORTEST_BAND);
-    let mut counts: Vec<(Colour, u64)> = composite
-        .points
-        .iter()
-        .flatten()
-        .map(|(colour, _)| (*colour, 1))
-        .collect();
+/// Quante volte un colore compare: `(colore, volte)`, in ordine di colore.
+fn tally(colours: impl Iterator<Item = Colour>) -> Vec<(Colour, u64)> {
+    let mut counts: Vec<(Colour, u64)> = colours.map(|colour| (colour, 1)).collect();
     counts.sort_unstable();
     counts.dedup_by(|next, kept| {
         if next.0 == kept.0 {
@@ -350,24 +329,19 @@ fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), Stri
             false
         }
     });
-    let palette = background::quantize(&counts, BACKGROUND_COLOURS);
-    let indices: Vec<Option<usize>> = composite
-        .points
-        .iter()
-        .map(|point| point.map(|(colour, _)| nearest(&palette, colour)))
-        .collect();
-    let bytes = background::planar_bytes(&indices, BACKGROUND_WIDTH, SCREEN_LINES, 4);
-    std::fs::write(bitplanes, bytes)
-        .map_err(|error| format!("{}: {error}", bitplanes.display()))?;
-    let _ = write!(
-        out,
-        "\n{}",
-        colours_const(
-            "BACKGROUND_COLORS",
-            "I colori dello sfondo, dal 17 in poi: il secondo playfield.",
-            &palette
-        )
-    );
+    counts
+}
+
+/// Lo sfondo a fasce: i bitplane in `bitplanes`, le fasce, i loro colori e la luce della giornata
+/// in `out`.
+fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), String> {
+    let tile = f32::from(u16::try_from(TILE).unwrap_or(24));
+    let planes = beach_planes(art, tile)?;
+    let noon = light::daylight(0.3, 0.0);
+    let composite = background::compose(&planes, BACKGROUND_WIDTH, SCREEN_LINES, 0, |line| {
+        sky(noon, line)
+    });
+    let bands = background::bands(&composite, planes.len(), SHORTEST_BAND);
     // Le fasce vicine che scorrono allo stesso modo diventano una.
     let mut moving: Vec<(usize, i32, i32, &str)> = Vec::new();
     for &(line, plane) in &bands {
@@ -384,23 +358,118 @@ fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), Stri
             moving.push((line, speed, drift, name));
         }
     }
-    let rows: Vec<String> = moving
+    // Ogni fascia ha i suoi 15 colori e la foschia media dei suoi punti.
+    let mut indices: Vec<Option<usize>> = vec![None; composite.points.len()];
+    let mut palettes = Vec::new();
+    let mut rows = Vec::new();
+    for (index, (line, speed, drift, name)) in moving.iter().enumerate() {
+        let end = moving.get(index + 1).map_or(SCREEN_LINES, |next| next.0);
+        let points = &composite.points[line * BACKGROUND_WIDTH..end * BACKGROUND_WIDTH];
+        let palette = background::quantize(
+            &tally(points.iter().flatten().map(|(c, _)| *c)),
+            BACKGROUND_COLOURS,
+        );
+        for (at, point) in points.iter().enumerate() {
+            indices[line * BACKGROUND_WIDTH + at] =
+                point.map(|(colour, _)| nearest(&palette, colour));
+        }
+        let owned: Vec<f32> = points
+            .iter()
+            .flatten()
+            .map(|(_, plane)| BEACH_PLANES[*plane].4)
+            .collect();
+        #[allow(clippy::cast_precision_loss)]
+        let haze = owned.iter().sum::<f32>() / owned.len().max(1) as f32;
+        #[allow(clippy::cast_possible_truncation)]
+        let haze = (haze * 256.0).round() as i32;
+        rows.push(format!(
+            "    Band {{ line: {line}, speed: {speed}, drift: {drift}, haze: {haze} }}, // {name}\n"
+        ));
+        let mut padded = palette;
+        padded.resize(BACKGROUND_COLOURS, 0);
+        palettes.push(padded);
+    }
+    let bytes = background::planar_bytes(&indices, BACKGROUND_WIDTH, SCREEN_LINES, 4);
+    std::fs::write(bitplanes, bytes)
+        .map_err(|error| format!("{}: {error}", bitplanes.display()))?;
+    let palettes: Vec<String> = palettes
         .iter()
-        .map(|(line, speed, drift, name)| {
-            format!("    Band {{ line: {line}, speed: {speed}, drift: {drift} }}, // {name}\n")
+        .map(|palette| {
+            let colours: Vec<String> = palette.iter().map(|c| hex(*c)).collect();
+            format!("    [{}],\n", colours.join(", "))
         })
         .collect();
+    let moments = moments_source();
     let _ = write!(
         out,
         "\n/// La larghezza dello sfondo, in punti: si ripete.\n\
          pub const BACKGROUND_WIDTH: usize = {BACKGROUND_WIDTH};\n\
-         \n/// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno e\n\
-         /// quanto va da sola, in punti ogni 256 quadri.\n\
-         pub const BANDS: [Band; {}] = [\n{}];\n",
+         \n/// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno,\n\
+         /// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in\n\
+         /// 256esimi.\n\
+         pub const BANDS: [Band; {}] = [\n{}];\n\
+         \n/// I colori di ogni fascia dello sfondo, come nel disegno: la luce li tinge sull'Amiga.\n\
+         pub const BACKGROUND_COLORS: [[u32; {BACKGROUND_COLOURS}]; {}] = [\n{}];\n\
+         \n/// La riga dell'orizzonte e quella di metà cielo.\n\
+         pub const HORIZON_LINE: i32 = {HORIZON_LINE};\n\
+         pub const MIDDLE_LINE: i32 = {MIDDLE_LINE};\n\
+         \n/// La luce della giornata del gioco: {} passi dal mattino al tramonto, poi {} di notte.\n\
+         pub const MOMENTS: [Moment; {}] = [\n{}];\n",
         rows.len(),
-        rows.concat()
+        rows.concat(),
+        palettes.len(),
+        palettes.concat(),
+        light::DAY_STEPS + 1,
+        light::NIGHT_STEPS,
+        moments.len(),
+        moments.concat(),
     );
     Ok(())
+}
+
+/// I piani della spiaggia rasterizzati, con la cima di ognuno sullo schermo.
+fn beach_planes(art: &Path, tile: f32) -> Result<Vec<background::Plane>, String> {
+    let mut planes = Vec::new();
+    for (name, bottom, height, _, _, _) in BEACH_PLANES {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let pixels = (height * tile).round() as usize;
+        #[allow(clippy::cast_possible_truncation)]
+        let top = (256.0 - (bottom + height) * tile).round() as i32;
+        let image = rasterize_exact(
+            &art.join(format!("beach/{name}.svg")),
+            BACKGROUND_WIDTH,
+            pixels,
+        )?;
+        // La foschia la mette l'Amiga, con la luce del momento: qui i colori restano quelli del
+        // disegno.
+        planes.push(background::Plane {
+            top,
+            image,
+            haze: 0.0,
+        });
+    }
+    Ok(planes)
+}
+
+/// Il colore come lo scrive Rust: `0xRR_GGBB`.
+fn hex(colour: Colour) -> String {
+    format!("0x{:02X}_{:04X}", colour >> 16, colour & 0xFFFF)
+}
+
+/// I momenti della giornata, come righe di `MOMENTS`.
+fn moments_source() -> Vec<String> {
+    light::moments()
+        .into_iter()
+        .map(|moment| {
+            format!(
+                "    Moment {{ zenith: {}, middle: {}, horizon: {}, light: {} }},\n",
+                hex(light::srgb(moment.zenith)),
+                hex(light::srgb(moment.middle)),
+                hex(light::srgb(moment.horizon)),
+                hex(light::srgb(moment.light)),
+            )
+        })
+        .collect()
 }
 
 /// L'SVG rasterizzato da `ImageMagick` proprio a `width` × `height`, con le sfumature.

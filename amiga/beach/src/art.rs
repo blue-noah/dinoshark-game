@@ -9,56 +9,39 @@ use dinoshark_core::{Food, Level, Species, Tile};
 
 mod drawings;
 
-pub use drawings::{BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, DINOSHARK_COLORS, SCENERY_COLORS};
+pub use drawings::{
+    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, DINOSHARK_COLORS, HORIZON_LINE, MIDDLE_LINE,
+    MOMENTS, SCENERY_COLORS,
+};
 
 /// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
 /// [`BACKGROUND_WIDTH`] punti (ADR 0033).
 pub static BACKGROUND: &[u8] = include_bytes!("art/background.bin");
 
 /// Una fascia dello sfondo: dalla riga `line` in giù scorre di `speed` 256esimi dei punti del
-/// terreno, e da sola di `drift` punti ogni 256 quadri.
+/// terreno, e da sola di `drift` punti ogni 256 quadri; prende `haze` 256esimi del colore
+/// dell'orizzonte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Band {
     pub line: usize,
     pub speed: i32,
     pub drift: i32,
+    pub haze: u32,
 }
 
+/// Un momento della giornata del gioco (ADR 0034): il cielo in cima, a metà e all'orizzonte, e la
+/// luce che illumina le cose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Moment {
+    pub zenith: u32,
+    pub middle: u32,
+    pub horizon: u32,
+    pub light: u32,
+}
+
+use crate::TILE;
 use crate::planes::{PLANES, PlanarWord, planar};
 use crate::view::BLOCK;
-use crate::{SCREEN_HEIGHT, TILE};
-
-/// Il colore del cielo in cima allo schermo, all'orizzonte e in fondo.
-const SKY_TOP: u32 = 0x4A_7FC1;
-const SKY_HORIZON: u32 = 0xBF_E3F7;
-const SKY_BOTTOM: u32 = 0xE6_F4FB;
-/// La riga dell'orizzonte, dove il cielo è più chiaro.
-const HORIZON_LINE: i32 = 180;
-
-/// Il colore del cielo nella riga `line` dello schermo, da 0 in cima.
-#[must_use]
-pub fn sky(line: i32) -> u32 {
-    if line < HORIZON_LINE {
-        blend(SKY_TOP, SKY_HORIZON, line, HORIZON_LINE)
-    } else {
-        blend(
-            SKY_HORIZON,
-            SKY_BOTTOM,
-            line - HORIZON_LINE,
-            SCREEN_HEIGHT - HORIZON_LINE,
-        )
-    }
-}
-
-/// Il colore a `step` passi su `steps` da `from` a `to`, canale per canale.
-fn blend(from: u32, to: u32, step: i32, steps: i32) -> u32 {
-    [16, 8, 0].into_iter().fold(0, |colour, shift| {
-        let start = i32::from(channel(from, shift));
-        let end = i32::from(channel(to, shift));
-        let value = start + (end - start) * step / steps;
-        colour | (u32::try_from(value).unwrap_or(0) << shift)
-    })
-}
 
 fn channel(colour: u32, shift: u32) -> u8 {
     u8::try_from(colour >> shift & 0xFF).unwrap_or(0)

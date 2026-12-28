@@ -1,0 +1,124 @@
+//! La luce della giornata sull'Amiga (ADR 0034): il cielo, e i colori del livello, dello sfondo e
+//! degli sprite tinti dalla luce del momento, come nel gioco.
+//!
+//! I momenti li calcola `artgen` in Oklab; qui si mescolano e si moltiplicano solo numeri interi,
+//! che il 68020 senza virgola mobile fa in fretta.
+
+use dinoshark_core::Fixed;
+
+use crate::SCREEN_HEIGHT;
+use crate::art::{HORIZON_LINE, MIDDLE_LINE, MOMENTS, Moment};
+
+/// I passi della strada verso il letto: i primi `DAY_STEPS + 1` momenti, poi la notte.
+pub const DAY_STEPS: usize = 32;
+/// I quadri dopo la fine della giornata in cui la notte scende tutta: metà del sonno, come nel gioco.
+pub const NIGHT_FALL: u32 = 75;
+
+/// Mescola `from` e `to` canale per canale: `amount` 0 è `from`, 256 è `to`.
+#[must_use]
+pub fn mix(from: u32, to: u32, amount: u32) -> u32 {
+    let amount = amount.min(256);
+    [16, 8, 0].into_iter().fold(0, |colour, shift| {
+        let start = from >> shift & 0xFF;
+        let end = to >> shift & 0xFF;
+        let value = (start * (256 - amount) + end * amount + 128) >> 8;
+        colour | value << shift
+    })
+}
+
+/// Il colore `colour` illuminato dalla luce `light`: canale per canale, come fa il gioco quando
+/// tinge un disegno.
+#[must_use]
+pub fn tint(colour: u32, light: u32) -> u32 {
+    [16, 8, 0].into_iter().fold(0, |out, shift| {
+        let value = colour >> shift & 0xFF;
+        let light = light >> shift & 0xFF;
+        out | ((value * (light + 1)) >> 8) << shift
+    })
+}
+
+/// I tre tratti del cielo: da quello in cima a quello di metà, poi fino all'orizzonte, e sotto
+/// resta quello dell'orizzonte. Ognuno è la riga dove comincia, dove finisce e i due colori.
+fn stretches(moment: Moment) -> [(i32, i32, u32, u32); 3] {
+    [
+        (0, MIDDLE_LINE, moment.zenith, moment.middle),
+        (MIDDLE_LINE, HORIZON_LINE, moment.middle, moment.horizon),
+        (HORIZON_LINE, SCREEN_HEIGHT, moment.horizon, moment.horizon),
+    ]
+}
+
+/// Ogni canale di una sfumatura di `lines` righe da `from` a `to`, a 16 bit dopo la virgola:
+/// dove parte e quanto cresce a ogni riga.
+fn steps(from: u32, to: u32, lines: i32) -> [(i32, i32); 3] {
+    [16, 8, 0].map(|shift| {
+        let start = (from >> shift & 0xFF).cast_signed();
+        let end = (to >> shift & 0xFF).cast_signed();
+        (start << 16, ((end - start) << 16) / lines.max(1))
+    })
+}
+
+/// Il colore dei tre canali a 16 bit dopo la virgola, arrotondati.
+fn colour(channels: [(i32, i32); 3]) -> u32 {
+    channels.into_iter().fold(0, |out, (value, _)| {
+        out << 8 | ((value + 0x8000) >> 16).clamp(0, 255).cast_unsigned()
+    })
+}
+
+/// Il cielo nella riga `line` dello schermo, da 0 in cima.
+#[must_use]
+pub fn sky(moment: Moment, line: i32) -> u32 {
+    let (from, to, start, end) = stretches(moment)
+        .into_iter()
+        .find(|(_, to, _, _)| line < *to)
+        .unwrap_or((HORIZON_LINE, SCREEN_HEIGHT, moment.horizon, moment.horizon));
+    let channels =
+        steps(start, end, to - from).map(|(value, step)| (value + (line - from) * step, step));
+    colour(channels)
+}
+
+/// Il cielo delle righe `lines` dello schermo, dall'alto: come [`sky`], ma con sole somme dopo la
+/// prima riga di ogni tratto, che il 68020 fa molto più in fretta delle moltiplicazioni.
+pub fn sky_lines(moment: Moment, lines: core::ops::Range<i32>) -> impl Iterator<Item = u32> {
+    stretches(moment)
+        .into_iter()
+        .flat_map(move |(from, to, start, end)| {
+            let first = from.max(lines.start);
+            let last = to.min(lines.end);
+            let mut channels = steps(start, end, to - from)
+                .map(|(value, step)| (value + (first - from) * step, step));
+            (first..last).map(move |_| {
+                let out = colour(channels);
+                for (value, step) in &mut channels {
+                    *value += *step;
+                }
+                out
+            })
+        })
+}
+
+/// La luce di un piano che prende `haze` 256esimi del colore dell'orizzonte: più è lontano, più è
+/// velato.
+#[must_use]
+pub fn hazy(moment: Moment, haze: u32) -> u32 {
+    mix(moment.light, moment.horizon, haze)
+}
+
+/// Il momento, come indice in [`MOMENTS`], con la strada verso il letto a `progress`, da 0 a 1, e
+/// `night` quadri dopo la fine della giornata.
+#[must_use]
+pub fn moment(progress: Fixed, night: u32) -> usize {
+    let nights = MOMENTS.len() - 1 - DAY_STEPS;
+    if night > 0 {
+        let night = usize::try_from(night).unwrap_or(usize::MAX);
+        let fall = usize::try_from(NIGHT_FALL).unwrap_or(1);
+        let step = night.saturating_mul(nights).div_ceil(fall);
+        return DAY_STEPS + step.min(nights);
+    }
+    let steps = i64::try_from(DAY_STEPS).unwrap_or(0);
+    let raw = i64::from(progress.raw().max(0));
+    let step = (raw * steps + i64::from(Fixed::ONE.raw() / 2)) / i64::from(Fixed::ONE.raw());
+    usize::try_from(step).unwrap_or(0).min(DAY_STEPS)
+}
+
+#[cfg(test)]
+mod tests;

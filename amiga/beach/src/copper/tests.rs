@@ -1,5 +1,6 @@
 use super::*;
-use crate::art::{BACKGROUND_COLORS, SCENERY_COLORS, halves, sky};
+use crate::art::{BACKGROUND_COLORS, MOMENTS, SCENERY_COLORS, halves};
+use crate::light::{hazy, tint};
 
 /// Le istruzioni della lista, a coppie di parole.
 fn instructions(words: &[u16]) -> Vec<[u16; 2]> {
@@ -23,27 +24,39 @@ fn palette(words: &[u16]) -> [u32; 256] {
         if register & 1 == 1 {
             break;
         }
-        if register == register::BPLCON3 {
-            control = value;
-        } else if (register::COLOR00..register::COLOR00 + 64).contains(&register) {
-            let index = usize::from((control >> 13) * 32 + (register - register::COLOR00) / 2);
-            let nibbles = [8, 4, 0].map(|shift| u32::from(value >> shift & 0xF));
-            colours[index] = if control & LOCT == 0 {
-                nibbles
-                    .iter()
-                    .fold(0, |colour, nibble| colour << 8 | nibble << 4 | nibble)
-            } else {
-                let high = colours[index] & 0xF0_F0F0;
-                high | nibbles[0] << 16 | nibbles[1] << 8 | nibbles[2]
-            };
-        }
+        write(&mut colours, &mut control, register, value);
     }
     colours
+}
+
+/// Esegue `MOVE value, register` sui colori `colours`, con `BPLCON3` che vale `control`.
+fn write(colours: &mut [u32; 256], control: &mut u16, register: u16, value: u16) {
+    if register == register::BPLCON3 {
+        *control = value;
+    } else if (register::COLOR00..register::COLOR00 + 64).contains(&register) {
+        let index = usize::from((*control >> 13) * 32 + (register - register::COLOR00) / 2);
+        let nibbles = [8, 4, 0].map(|shift| u32::from(value >> shift & 0xF));
+        colours[index] = if *control & LOCT == 0 {
+            nibbles
+                .iter()
+                .fold(0, |colour, nibble| colour << 8 | nibble << 4 | nibble)
+        } else {
+            let high = colours[index] & 0xF0_F0F0;
+            high | nibbles[0] << 16 | nibbles[1] << 8 | nibbles[2]
+        };
+    }
+}
+
+/// I colori `colours` illuminati da `light`.
+fn lit<const N: usize>(colours: [u32; N], light: u32) -> [u32; N] {
+    colours.map(|colour| tint(colour, light))
 }
 
 #[test]
 fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank() {
     let (mut words, layout) = build(Geometry::new(72), [0; 8]);
+    let moment = MOMENTS[20];
+    light(&mut words, &layout, moment);
     let critters = [
         [0x12_3456, 0x65_4321, 0xAB_CDEF],
         [0x11_1111, 0x22_2222, 0x33_3333],
@@ -51,18 +64,31 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
         [0x77_7777, 0x88_8888, 0x99_9999],
         [0xAA_AAAA, 0xBB_BBBB, 0xCC_CCCC],
     ];
-    paint_critters(&mut words, layout, critters);
+    paint_critters(&mut words, &layout, critters, moment.light);
+    let critters = critters.map(|colours| lit(colours, moment.light));
 
     let colours = palette(&words);
-    assert_eq!(colours[0], sky(0));
-    assert_eq!(colours[1..16], SCENERY_COLORS);
-    // Lo sfondo dal 17: il 16 è il trasparente del secondo playfield.
-    assert_eq!(colours[17..32], BACKGROUND_COLORS);
+    assert_eq!(colours[0], crate::light::sky(moment, 0));
+    assert_eq!(colours[1..16], lit(SCENERY_COLORS, moment.light));
+    // Le prime due fasce dello sfondo dal 17 e dal 33: il 16 e il 32 sono i trasparenti del secondo
+    // playfield.
+    assert_eq!(
+        colours[17..32],
+        lit(BACKGROUND_COLORS[0], hazy(moment, BANDS[0].haze))
+    );
+    assert_eq!(
+        colours[33..48],
+        lit(BACKGROUND_COLORS[1], hazy(moment, BANDS[1].haze))
+    );
     assert_eq!(colours[16], 0);
-    assert!(colours[32..64].iter().all(|colour| *colour == 0));
+    assert_eq!(colours[32], 0);
+    assert!(colours[48..64].iter().all(|colour| *colour == 0));
     // Il dinoshark nel banco dei dispari, da 64; gli animaletti negli sprite 2, 4, 5, 6 e 7: i pari
     // nel banco da 80, i dispari in quello da 64, quattro colori a coppia.
-    assert_eq!(colours[65..65 + DINOSHARK_COLORS.len()], DINOSHARK_COLORS);
+    assert_eq!(
+        colours[65..65 + DINOSHARK_COLORS.len()],
+        lit(DINOSHARK_COLORS, moment.light)
+    );
     assert_eq!(colours[85..88], critters[0]);
     assert_eq!(colours[89..92], critters[1]);
     assert_eq!(colours[73..76], critters[2]);
@@ -102,7 +128,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
         .skip_while(|[register, _]| *register != register::COLOR00 + 2)
         .take(4)
         .collect();
-    let (high, low) = halves(SCENERY_COLORS[0]);
+    let (high, low) = halves(0);
     assert_eq!(
         colour_one,
         [
@@ -116,13 +142,20 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
 
 #[test]
 fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_once() {
-    let (words, _) = build(Geometry::new(10), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(10), [0; 8]);
+    light(&mut words, &layout, MOMENTS[0]);
     let list = instructions(&words);
 
     // Il cielo comincia con il colore 0 della prima riga: le quattro MOVE prima della prima attesa.
     let first_wait = list.iter().position(|[first, _]| first & 1 == 1).unwrap();
     let sky = &list[first_wait - 4..list.len() - 1];
-    assert_eq!(sky[0], [register::COLOR00, halves(crate::art::sky(0)).0]);
+    assert_eq!(
+        sky[0],
+        [
+            register::COLOR00,
+            halves(crate::light::sky(MOMENTS[0], 0)).0
+        ]
+    );
     assert_eq!(
         sky.iter()
             .filter(|instruction| **instruction == WRAP)
@@ -158,7 +191,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
 
     aim(
         &mut words,
-        layout,
+        &layout,
         geometry,
         Aim {
             planes: 0x0002_0000,
@@ -184,14 +217,15 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
 }
 
 #[test]
-fn given_the_bands_when_aiming_the_list_then_each_one_jumps_to_its_scroll_on_its_line() {
+fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scroll_and_colours() {
     let geometry = Geometry::new(72);
     let (mut words, layout) = build(geometry, [0; 8]);
     let front = Fetch::new(500);
     let back = backdrop::fetches(500, 1234);
+    let moment = MOMENTS[30];
     aim(
         &mut words,
-        layout,
+        &layout,
         geometry,
         Aim {
             planes: 0,
@@ -200,54 +234,63 @@ fn given_the_bands_when_aiming_the_list_then_each_one_jumps_to_its_scroll_on_its
             back,
         },
     );
+    light(&mut words, &layout, moment);
 
-    // Si seguono le istruzioni: dopo ogni attesa, la riga; il modulo di ogni riga sposta il
-    // puntatore dello sfondo per la riga dopo.
+    // Si seguono le istruzioni. A ogni attesa si annota com'è finita la riga prima: il suo
+    // scorrimento, il byte dello sfondo da cui ha letto, `BPLCON3` e i colori. Il modulo di ogni
+    // riga sposta il puntatore dello sfondo per la riga dopo.
     let mut line = 0;
     let mut wrapped = false;
     let mut modulo: u16 = 152 - 48;
     let mut scroll = front.front() | back[0].back();
     let mut offset = i32::try_from(back[0].offset).unwrap();
+    let mut colours = [0u32; 256];
+    let mut control = 0;
     let mut seen = Vec::new();
-    let list = instructions(&words);
-    let first_wait = list.iter().position(|[first, _]| first & 1 == 1).unwrap();
-    for [first, second] in &list[first_wait..] {
-        if first & 1 == 1 {
-            if [*first, *second] == WRAP {
-                wrapped = true;
-                continue;
+    for [first, second] in instructions(&words) {
+        if first & 1 == 0 {
+            match first {
+                register::BPL2MOD => modulo = second,
+                register::BPLCON1 => scroll = second,
+                _ => write(&mut colours, &mut control, first, second),
             }
-            if [*first, *second] == END {
-                break;
-            }
-            let beam = i32::from(first >> 8) + if wrapped { 256 } else { 0 };
-            let next = beam - TOP;
-            // Le righe fra un'attesa e l'altra.
-            while line < next {
-                seen.push((line, scroll, offset));
-                offset += 48 + i32::from(modulo.cast_signed());
-                offset -= 152;
-                line += 1;
-            }
-        } else if *first == register::BPL2MOD {
-            modulo = *second;
-        } else if *first == register::BPLCON1 {
-            scroll = *second;
+            continue;
+        }
+        if [first, second] == WRAP {
+            wrapped = true;
+            continue;
+        }
+        if [first, second] == END {
+            break;
+        }
+        let beam = i32::from(first >> 8) + if wrapped { 256 } else { 0 };
+        while line < beam - TOP {
+            seen.push((scroll, offset, control, colours));
+            offset += 48 + i32::from(modulo.cast_signed()) - 152;
+            line += 1;
         }
     }
-    for (band, fetch) in BANDS.iter().zip(back) {
-        let (_, scroll, offset) = seen[band.line];
+    for (index, (band, fetch)) in BANDS.iter().zip(back).enumerate() {
+        let (scroll, offset, control, colours) = seen[band.line];
+        let name = format!("fascia {index} dalla riga {}", band.line);
+        assert_eq!(scroll, front.front() | fetch.back(), "{name}");
+        assert_eq!(offset, i32::try_from(fetch.offset).unwrap(), "{name}");
+        // La tavolozza a turno: `PF2OF` 4 per le pari, dal colore 16, 5 per le dispari, dal 32.
+        let slot = index % 2;
         assert_eq!(
-            scroll,
-            front.front() | fetch.back(),
-            "fascia dalla riga {}",
-            band.line
+            control >> 10 & 7,
+            4 + u16::try_from(slot).unwrap(),
+            "{name}"
         );
-        assert_eq!(
-            offset,
-            i32::try_from(fetch.offset).unwrap(),
-            "fascia dalla riga {}",
-            band.line
-        );
+        let first = 17 + 16 * slot;
+        let wanted = lit(BACKGROUND_COLORS[index], hazy(moment, band.haze));
+        assert_eq!(colours[first..first + 15], wanted, "{name}");
+        // Lo scenario resta com'è in tutte le righe.
+        assert_eq!(colours[1..16], lit(SCENERY_COLORS, moment.light), "{name}");
+    }
+    // Il cielo di ogni riga.
+    for (line, (_, _, _, colours)) in seen.iter().enumerate() {
+        let wanted = crate::light::sky(moment, i32::try_from(line).unwrap());
+        assert_eq!(colours[0], wanted, "riga {line}");
     }
 }

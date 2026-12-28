@@ -75,16 +75,6 @@ fn given_symbols_when_reading_them_then_they_count_from_dot_to_at() {
 }
 
 #[test]
-fn given_the_sky_when_going_down_then_it_lightens_from_the_top_to_the_horizon_and_below() {
-    assert_eq!(sky(0), SKY_TOP);
-    assert_eq!(sky(HORIZON_LINE), SKY_HORIZON);
-    assert_eq!(sky(SCREEN_HEIGHT), SKY_BOTTOM);
-    assert_eq!(sky(HORIZON_LINE / 2), 0x84_B1DC);
-    let blues: Vec<u32> = (0..SCREEN_HEIGHT).map(|line| sky(line) & 0xFF).collect();
-    assert!(blues.windows(2).all(|pair| pair[0] <= pair[1]), "{blues:?}");
-}
-
-#[test]
 fn given_a_level_when_finding_open_sides_then_only_free_neighbours_count_and_below_is_ground() {
     let level = Level::from_ascii("S..B\n#=..\n##..").unwrap();
 

@@ -34,3 +34,4 @@
 | [0031](0031-giocare-sull-amiga.md) | Giocare sull'Amiga: il joystick nella porta 2 |
 | [0032](0032-pixel-art-24-punti.md) | La pixel art dell'Amiga: 24 punti per casella, sprite larghi 32 |
 | [0033](0033-sfondo-a-fasce.md) | Lo sfondo dell'Amiga: due playfield e fasce che scorrono |
+| [0034](0034-luce-della-giornata.md) | La luce della giornata sull'Amiga e una tavolozza per fascia |
