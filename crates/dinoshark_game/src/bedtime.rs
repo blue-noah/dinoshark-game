@@ -5,8 +5,9 @@
 use std::f32::consts::PI;
 
 use bevy::prelude::*;
-use dinoshark_core::{FixedVec2, TICK_SECONDS};
+use dinoshark_core::FixedVec2;
 
+use crate::TICK_SECONDS;
 use crate::day::Day;
 use crate::view::{DinosharkSprite, follow_dinoshark, place_dinoshark};
 

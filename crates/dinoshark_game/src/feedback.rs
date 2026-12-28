@@ -4,8 +4,9 @@
 //! animaletto si allunga; spinto via da un animaletto demoniaco si schiaccia e lampeggia.
 
 use bevy::prelude::*;
-use dinoshark_core::{Event, Rainbow, TICK_SECONDS};
+use dinoshark_core::{Event, Rainbow};
 
+use crate::TICK_SECONDS;
 use crate::art::Art;
 use crate::day::{Day, DayEvent, PlateLit};
 use crate::palette::rainbow;

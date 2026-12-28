@@ -28,9 +28,6 @@ pub use progress::{DAYS_PER_WORLD, Progress, RAINBOW_WORLD, SaveError};
 pub use simulation::Simulation;
 pub use tuning::Tuning;
 
-/// Durata di un passo della simulazione: 1/60 di secondo (ADR 0003).
-pub const TICK_SECONDS: f32 = 1.0 / 60.0;
-
 #[cfg(test)]
 mod architecture_tests {
     /// Dipendenze ammesse nel core: solo librerie pure (ADR 0002, ADR 0006).
