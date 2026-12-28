@@ -457,3 +457,44 @@ fn given_a_window_with_a_frame_when_making_the_screen_then_the_controls_keep_ins
         assert!((side - margin).abs() < f32::EPSILON);
     }
 }
+
+#[test]
+fn given_a_finger_on_the_map_button_when_following_it_then_it_neither_walks_nor_jumps() {
+    for screen in [PLAIN, PHONE] {
+        let button = screen.map_button();
+        let mut controls = TouchControls::default();
+
+        controls.follow(
+            &[finger(1, button.into(), (button.x + 90.0, button.y))],
+            &screen,
+        );
+
+        assert_eq!(controls.intent(), Intent::default());
+        assert!(screen.on_map_button(button));
+        assert!(!screen.on_map_button(button + Vec2::splat(MAP_BUTTON_SIZE)));
+        assert!(button.x - MAP_BUTTON_SIZE / 2.0 >= screen.safe.left + EDGE);
+        assert!(button.y - MAP_BUTTON_SIZE / 2.0 >= screen.safe.top + EDGE);
+    }
+}
+
+#[test]
+fn given_the_controls_held_off_when_fingers_stay_down_then_nothing_moves_until_all_lift() {
+    let mut controls = TouchControls {
+        held_off: true,
+        ..TouchControls::default()
+    };
+    let thumbs = [
+        finger(1, (200.0, 250.0), (260.0, 250.0)),
+        finger(2, (700.0, 300.0), (700.0, 300.0)),
+    ];
+
+    controls.follow(&thumbs, &PLAIN);
+    assert_eq!(controls.intent(), Intent::default());
+    assert!(controls.held_off);
+
+    controls.follow(&[], &PLAIN);
+    assert!(!controls.held_off);
+
+    controls.follow(&thumbs, &PLAIN);
+    assert_eq!(controls.intent(), Intent::new(Horizontal::Right, true));
+}

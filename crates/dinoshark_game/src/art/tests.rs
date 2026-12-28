@@ -45,6 +45,10 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.touch_stick,
         art.touch_knob,
         art.touch_jump,
+        art.map_button,
+        art.map_island,
+        art.map_rainbow,
+        art.map_dot,
         art.bed,
         art.sun,
         art.moon,
@@ -86,7 +90,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        21 + Place::ALL.len() * (16 + 2)
+        25 + Place::ALL.len() * (16 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len())

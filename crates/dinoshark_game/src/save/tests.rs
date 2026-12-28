@@ -154,3 +154,21 @@ fn given_a_save_that_cannot_be_written_when_the_progress_changes_then_the_game_s
 
     assert!(log.contains("non riesco a salvare"), "{log}");
 }
+
+#[test]
+fn given_the_spare_file_blocked_when_the_progress_changes_then_the_old_save_stays_and_the_game_says_why()
+ {
+    let dir = empty_dir("spare-blocked");
+    let path = dir.join("progress.txt");
+    let slot = SaveSlot::File(path.clone());
+    slot.write("prima").unwrap();
+    // Al posto del file accanto c'è una cartella: non si può scrivere.
+    fs::create_dir_all(path.with_extension("tmp")).unwrap();
+    let mut app = app_saving_to(slot.clone());
+    single_threaded(&mut app, Last);
+
+    let log = logged(|| app.update());
+
+    assert!(log.contains("non riesco a salvare"), "{log}");
+    assert_eq!(slot.read().as_deref(), Some("prima"));
+}

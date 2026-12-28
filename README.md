@@ -1,6 +1,6 @@
 # Dinoshark
 
-Un platform 2D per bambini di cinque anni: il dinoshark attraversa la spiaggia, mangia frutta e verdura dei colori dell'arcobaleno e la sera va a dormire. Niente parole da leggere, niente tempo che scade.
+Un platform 2D per bambini di cinque anni: il dinoshark attraversa spiaggia, bosco e neve, mangia frutta e verdura dei colori dell'arcobaleno e la sera va a dormire. Niente parole da leggere, niente tempo che scade. I progressi si salvano da soli, e dalla mappa dei mondi (il pulsante in alto a sinistra, o il tasto M) si può ripartire dal mondo che si vuole.
 
 **Gioca nel browser:** https://blue-noah.github.io/dinoshark-game/
 

@@ -7,6 +7,8 @@ use dinoshark_core::Rainbow;
 pub const PLATE_OFF: Color = Color::oklch(0.8, 0.0, 0.0);
 /// La cornice intorno al gioco: un viola notte, che fa risaltare i colori della spiaggia.
 pub const FRAME: Color = Color::oklch(0.33, 0.08, 285.0);
+/// Il velo della mappa dei mondi: la notte della cornice, quasi coprente.
+pub const VEIL: Color = Color::oklcha(0.33, 0.08, 285.0, 0.9);
 
 /// Il colore Bevy di un colore dell'arcobaleno.
 #[must_use]

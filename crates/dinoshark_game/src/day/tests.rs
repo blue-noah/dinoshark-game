@@ -294,3 +294,61 @@ fn given_no_level_for_the_current_place_when_level_assets_arrive_then_no_day_sta
 
     assert!(app.world().get_resource::<Day>().is_none());
 }
+
+#[test]
+fn given_the_day_paused_when_fixed_steps_run_then_nothing_moves_until_it_goes_on() {
+    let mut app = app_with_day(FLAT);
+    app.insert_resource(Paused(true));
+
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+    assert_eq!(day(&app).simulation.tick(), 0);
+
+    app.insert_resource(Paused(false));
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+    assert_eq!(day(&app).simulation.tick(), 5);
+}
+
+#[test]
+fn given_a_day_under_way_when_a_world_is_chosen_then_it_starts_again_there_in_the_same_place() {
+    let mut app = app_with_places(3);
+    advance(&mut app, Intent::new(Horizontal::Right, false), 5);
+    app.world_mut()
+        .resource_mut::<Place>()
+        .set_if_neq(Place::Forest);
+
+    app.world_mut().write_message(WorldChosen(4));
+    app.update();
+
+    assert_eq!(app.world().resource::<Journey>().0.world(), 4);
+    assert_eq!(day(&app).simulation.tick(), 0);
+    assert_eq!(day(&app).simulation.level().width(), 3);
+    assert_eq!(*app.world().resource::<Place>(), Place::Forest);
+    assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
+}
+
+#[test]
+fn given_no_level_for_the_place_when_a_world_is_chosen_then_the_day_starts_again_on_the_same_level()
+{
+    let mut app = app_with_day(BED_NEXT_DOOR);
+    advance(&mut app, Intent::default(), 3);
+
+    app.world_mut().write_message(WorldChosen(2));
+    app.update();
+
+    assert_eq!(app.world().resource::<Journey>().0.world(), 2);
+    assert_eq!(day(&app).simulation.tick(), 0);
+    assert_eq!(day(&app).simulation.level(), &level(BED_NEXT_DOOR));
+}
+
+#[test]
+fn given_no_day_yet_when_a_world_is_chosen_then_the_journey_moves_and_no_day_starts() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, DayPlugin));
+
+    app.world_mut().write_message(WorldChosen(5));
+    app.update();
+
+    assert_eq!(app.world().resource::<Journey>().0.world(), 5);
+    assert!(app.world().get_resource::<Day>().is_none());
+    assert_eq!(written::<DayStarted>(&app), vec![]);
+}

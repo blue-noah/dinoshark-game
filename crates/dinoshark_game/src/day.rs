@@ -63,6 +63,18 @@ pub struct PlateLit(pub Rainbow);
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Journey(pub Progress);
 
+/// La giornata è ferma: per esempio mentre si guarda la mappa dei mondi.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Paused(pub bool);
+
+fn not_paused(paused: Res<Paused>) -> bool {
+    !paused.0
+}
+
+/// Sulla mappa è stato scelto un mondo: si ricomincia dal suo inizio, nel posto di oggi.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WorldChosen(pub u32);
+
 /// È iniziata una nuova giornata: la vista del livello va ricostruita.
 #[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayStarted;
@@ -75,14 +87,24 @@ impl Plugin for DayPlugin {
         app.init_resource::<PlayerIntent>()
             .init_resource::<Place>()
             .init_resource::<Journey>()
+            .init_resource::<Paused>()
             .add_message::<DayEvent>()
+            .add_message::<WorldChosen>()
             .add_message::<PlateLit>()
             .add_message::<DayStarted>()
             .add_systems(
                 Update,
-                start_day_from_level.run_if(resource_exists::<Levels>),
+                (
+                    start_day_from_level.run_if(resource_exists::<Levels>),
+                    start_chosen_world.run_if(on_message::<WorldChosen>),
+                ),
             )
-            .add_systems(FixedUpdate, advance_day.run_if(resource_exists::<Day>));
+            .add_systems(
+                FixedUpdate,
+                advance_day
+                    .run_if(resource_exists::<Day>)
+                    .run_if(not_paused),
+            );
     }
 }
 
@@ -113,6 +135,40 @@ fn start_day_from_level(
     }
 }
 
+/// Il livello di un posto, se è già caricato e valido.
+fn level_of(
+    place: Place,
+    levels: Option<&Levels>,
+    sources: Option<&Assets<LevelSource>>,
+) -> Option<Level> {
+    levels
+        .zip(sources)
+        .and_then(|(levels, sources)| sources.get(levels.of(place)?))
+        .and_then(|source| Level::from_ascii(&source.0).ok())
+}
+
+/// Porta il giocatore all'inizio del mondo scelto e ricomincia la giornata, se ce n'è una.
+fn start_chosen_world(
+    mut chosen: MessageReader<WorldChosen>,
+    mut journey: ResMut<Journey>,
+    day: Option<ResMut<Day>>,
+    place: Res<Place>,
+    levels: Option<Res<Levels>>,
+    sources: Option<Res<Assets<LevelSource>>>,
+    mut started: MessageWriter<DayStarted>,
+) {
+    // Il sistema gira solo quando c'è una scelta; se sono più d'una vale l'ultima.
+    for WorldChosen(world) in chosen.read() {
+        journey.0.go_to_world(*world);
+    }
+    if let Some(mut day) = day {
+        let level = level_of(*place, levels.as_deref(), sources.as_deref())
+            .unwrap_or_else(|| day.simulation.level().clone());
+        *day = Day::new(level);
+        started.write(DayStarted);
+    }
+}
+
 /// Un passo della giornata; di notte conta il tempo fino al risveglio, che completa la giornata.
 #[allow(
     clippy::too_many_arguments,
@@ -136,11 +192,7 @@ fn advance_day(
                 plates.write(PlateLit(color));
             }
             let next = Place::of_day(journey.0.days_completed());
-            let level = levels
-                .as_deref()
-                .zip(sources.as_deref())
-                .and_then(|(levels, sources)| sources.get(levels.of(next)?))
-                .and_then(|source| Level::from_ascii(&source.0).ok());
+            let level = level_of(next, levels.as_deref(), sources.as_deref());
             // Se il livello del posto dopo non c'è, si resta dove si è.
             if let Some(level) = level {
                 place.set_if_neq(next);

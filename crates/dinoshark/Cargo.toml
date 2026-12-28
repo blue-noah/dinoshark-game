@@ -11,5 +11,9 @@ rust-version.workspace = true
 bevy.workspace = true
 dinoshark_game.workspace = true
 
+[dev-dependencies]
+# L'esempio della schermata apre la mappa con un'intenzione vuota.
+dinoshark_core.workspace = true
+
 [lints]
 workspace = true

@@ -17,6 +17,7 @@ pub mod feedback;
 pub mod frame;
 pub mod input;
 pub mod level_asset;
+pub mod map;
 pub mod palette;
 pub mod parallax;
 pub mod place;
@@ -64,6 +65,7 @@ impl Plugin for GamePlugin {
             weather::WeatherPlugin,
             feedback::FeedbackPlugin,
             touch::TouchControlsPlugin,
+            map::WorldMapPlugin,
             window::WindowModePlugin,
         ));
     }

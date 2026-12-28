@@ -21,3 +21,4 @@
 | [0017](0017-animaletti-demoniaci.md) | Animaletti demoniaci e testate |
 | [0018](0018-volume-e-scenario.md) | Volume, cornice e scenario vivo |
 | [0019](0019-ambientazioni.md) | Ambientazioni a turno |
+| [0020](0020-salvataggio-e-mappa.md) | Salvataggio dei progressi e mappa dei mondi |

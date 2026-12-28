@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Il pulsante della mappa dei mondi: una cartina piegata in tre. -->
+  <circle cx="64" cy="64" r="58" fill="#ffffff" fill-opacity="0.35" stroke="#ffffff" stroke-width="6"/>
+  <path d="M30 42 L50 34 L78 44 L98 36 L98 86 L78 94 L50 84 L30 92 Z" fill="#ffffff" fill-opacity="0.85" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M50 34 V84 M78 44 V94" stroke="#8a93a6" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="64" cy="62" r="7" fill="#e5484d"/>
+</svg>
