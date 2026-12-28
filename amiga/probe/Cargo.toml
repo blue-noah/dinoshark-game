@@ -1,6 +1,6 @@
-# La sonda di Dinoshark sull'Amiga (ADR 0026): un eseguibile tutto in Rust, senza libnix, che gioca
-# la partita di riferimento con il core così com'è, numeri a virgola mobile compresi, e dice se finisce
-# come sul Mac e quanto ci mette. Fuori dal workspace: si compila con `make probe` dalla cartella
+# La sonda di Dinoshark sull'Amiga (ADR 0026, ADR 0027): un eseguibile tutto in Rust, senza libnix,
+# che gioca la partita di riferimento con il core così com'è e dice se finisce come sul Mac e quanto
+# ci mette. Fuori dal workspace: si compila con `make probe` dalla cartella
 # amiga/, si prova sul Mac con `cargo test`.
 [package]
 name = "dinoshark_amiga_probe"
@@ -15,6 +15,10 @@ crate-type = ["staticlib"]
 
 [dependencies]
 dinoshark_core = { path = "../../crates/dinoshark_core" }
+
+# Memoria, panico, console e orologio: solo sull'Amiga.
+[target.'cfg(target_arch = "m68k")'.dependencies]
+dinoshark_amiga_rt = { path = "../rt" }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

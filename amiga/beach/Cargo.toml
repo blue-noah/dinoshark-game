@@ -1,0 +1,39 @@
+# La prima immagine di Dinoshark sull'Amiga 1200 AGA (ADR 0028): il primo livello della spiaggia,
+# con il cielo del copper, lo scorrimento dei bitplane e il dinoshark come sprite, mosso dal core vero
+# e da un pilota automatico. Fuori dal workspace come la sonda: si compila con `make beach` dalla
+# cartella amiga/, si prova sul Mac con `cargo test`.
+[package]
+name = "dinoshark_amiga_beach"
+description = "Il primo livello della spiaggia di Dinoshark su un Amiga 1200 AGA"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+dinoshark_core = { path = "../../crates/dinoshark_core" }
+
+# Memoria, panico, console e orologio: solo sull'Amiga.
+[target.'cfg(target_arch = "m68k")'.dependencies]
+dinoshark_amiga_rt = { path = "../rt" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.dev]
+panic = "abort"
+
+[workspace]

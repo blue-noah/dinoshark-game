@@ -1,0 +1,18 @@
+# Ciò che serve a ogni programma di Dinoshark sull'Amiga (ADR 0026): la memoria, il panico, la
+# console degli emulatori e l'orologio del CIA-A. Su un'altra macchina il crate è vuoto, così i
+# programmi si provano sul Mac con `cargo test`.
+[package]
+name = "dinoshark_amiga_rt"
+description = "Memoria, panico, console e orologio per i programmi di Dinoshark sull'Amiga"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[workspace]

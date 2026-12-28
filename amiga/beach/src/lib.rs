@@ -1,0 +1,35 @@
+//! La prima immagine di Dinoshark sull'Amiga 1200 AGA (ADR 0028).
+//!
+//! Il primo livello della spiaggia in bassa risoluzione PAL, 320 × 256 punti:
+//!
+//! - **il cielo** è una sfumatura del copper, che cambia il colore di fondo riga per riga;
+//! - **il livello** è disegnato una volta sola in quattro bitplane larghi quanto tutto il livello,
+//!   e scorre spostando i puntatori dei bitplane e il ritardo fine di `BPLCON1`;
+//! - **il dinoshark e gli animaletti** sono sprite hardware, mossi dal core vero
+//!   (`dinoshark_core`), con un pilota automatico al posto delle dita.
+//!
+//! Tutto ciò che si può calcolare senza l'Amiga sta qui e si prova sul Mac con `cargo test`.
+//! L'hardware, cioè la memoria Chip, i registri e le chiamate al sistema, è in `amiga.rs`.
+
+#![cfg_attr(target_arch = "m68k", no_std)]
+
+extern crate alloc;
+
+pub mod art;
+pub mod copper;
+pub mod pilot;
+pub mod planes;
+pub mod sprite;
+pub mod view;
+
+#[cfg(target_arch = "m68k")]
+mod amiga;
+
+/// Il livello mostrato: il primo della spiaggia.
+pub const LEVEL: &str = include_str!("../../../assets/levels/spiaggia-1.txt");
+
+/// Larghezza e altezza dello schermo, in punti: la bassa risoluzione PAL.
+pub const SCREEN_WIDTH: i32 = 320;
+pub const SCREEN_HEIGHT: i32 = 256;
+/// Il lato di una casella, in punti.
+pub const TILE: i32 = 16;
