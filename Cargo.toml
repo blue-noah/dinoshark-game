@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
-rust-version = "1.97.1"
+rust-version = "1.101.0"
 
 [workspace.dependencies]
 # Solo il 2D: niente 3D, UI e audio, che il gioco non usa e che peserebbero sul web (ADR 0014).
@@ -20,7 +20,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 # Solo il disegno dei tracciati: niente testo, font di sistema o immagini incorporate.
 resvg = { version = "0.51.0", default-features = false }
-dinoshark_agent = { path = "crates/dinoshark_agent" }
 dinoshark_core = { path = "crates/dinoshark_core" }
 dinoshark_game = { path = "crates/dinoshark_game" }
 

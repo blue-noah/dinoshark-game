@@ -307,7 +307,7 @@ mod tests {
     fn given_a_level_without_food_when_parsing_then_there_is_nothing_to_eat() {
         let level = Level::from_ascii(SMALL).unwrap();
 
-        assert!(level.foods().is_empty());
+        assert_eq!(level.foods(), []);
     }
 
     #[test]
@@ -468,10 +468,10 @@ S.....
     fn given_an_empty_or_outside_tile_when_finding_its_platform_then_there_is_none() {
         let level = Level::from_ascii(PLATFORMS).unwrap();
 
-        assert!(level.platform_of(IVec2::new(0, 3)).is_empty());
-        assert!(level.platform_of(IVec2::new(-1, 0)).is_empty());
-        assert!(level.platform_of(IVec2::new(0, 5)).is_empty());
-        assert!(level.platform_of(IVec2::new(0, -1)).is_empty());
-        assert!(level.platform_of(IVec2::new(6, 0)).is_empty());
+        assert_eq!(level.platform_of(IVec2::new(0, 3)), [] as [IVec2; 0]);
+        assert_eq!(level.platform_of(IVec2::new(-1, 0)), [] as [IVec2; 0]);
+        assert_eq!(level.platform_of(IVec2::new(0, 5)), [] as [IVec2; 0]);
+        assert_eq!(level.platform_of(IVec2::new(0, -1)), [] as [IVec2; 0]);
+        assert_eq!(level.platform_of(IVec2::new(6, 0)), [] as [IVec2; 0]);
     }
 }

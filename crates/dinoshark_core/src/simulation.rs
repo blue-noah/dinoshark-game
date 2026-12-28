@@ -330,7 +330,7 @@ mod tests {
         let second = simulation.step(Intent::default());
 
         assert_eq!(first, vec![Event::Landed]);
-        assert!(second.is_empty());
+        assert_eq!(second, [] as [Event; 0]);
         assert_eq!(simulation.tick(), 2);
     }
 
@@ -440,8 +440,8 @@ mod tests {
 
         let events = run(&mut simulation, Intent::default(), 30);
 
-        assert!(ate(&events).is_empty());
-        assert!(simulation.meal().is_empty());
+        assert_eq!(ate(&events), [] as [Food; 0]);
+        assert_eq!(simulation.meal(), []);
         assert!(!simulation.is_eaten(0));
     }
 
@@ -451,7 +451,7 @@ mod tests {
 
         let events = run(&mut simulation, Intent::default(), 30);
 
-        assert!(ate(&events).is_empty());
+        assert_eq!(ate(&events), [] as [Food; 0]);
     }
 
     #[test]
@@ -506,7 +506,7 @@ mod tests {
 
         let events = simulation.step(Intent::default());
 
-        assert!(ate(&events).is_empty());
+        assert_eq!(ate(&events), [] as [Food; 0]);
     }
 
     fn progress_after(simulation: &mut Simulation, intent: Intent, ticks: usize) -> f32 {
@@ -653,7 +653,7 @@ mod tests {
                 .count(),
             1
         );
-        assert!(purified(&events).is_empty());
+        assert_eq!(purified(&events), [] as [usize; 0]);
         assert!(simulation.critters()[0].demonic);
         assert!(simulation.critters()[0].direction > 0.0);
         assert!(simulation.dinoshark().position.x < simulation.critters()[0].position.x);

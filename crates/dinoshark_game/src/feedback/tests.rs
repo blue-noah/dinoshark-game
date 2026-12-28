@@ -172,7 +172,7 @@ fn given_sparkles_when_steps_go_by_then_they_fly_fade_and_disappear() {
     tick(&mut app, SPARKLE_TICKS - 7);
     assert_eq!(sparkles(&mut app).len(), MEAL_SPARKLES);
     tick(&mut app, 1);
-    assert!(sparkles(&mut app).is_empty());
+    assert_eq!(sparkles(&mut app), [] as [(Sparkle, Vec3, Color); 0]);
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn given_a_landing_when_ticks_go_by_then_sand_puffs_slide_away_shrinking_and_van
     );
 
     tick(&mut app, DUST_TICKS);
-    assert!(dust(&mut app).is_empty());
+    assert_eq!(dust(&mut app), [] as [(Dust, Transform); 0]);
 }
 
 #[test]
