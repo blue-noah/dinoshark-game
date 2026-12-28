@@ -23,5 +23,6 @@
 | [0019](0019-ambientazioni.md) | Ambientazioni a turno |
 | [0020](0020-salvataggio-e-mappa.md) | Salvataggio dei progressi e mappa dei mondi |
 | [0021](0021-un-colore-per-mondo.md) | Un colore per mondo |
+| [0022](0022-suoni-sintetizzati.md) | Suoni sintetizzati |
 | [0023](0023-cinque-livelli-per-posto.md) | Cinque livelli per posto |
 | [0024](0024-gioco-web-piu-leggero.md) | Un gioco web più leggero |

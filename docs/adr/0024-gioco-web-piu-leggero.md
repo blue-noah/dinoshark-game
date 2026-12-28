@@ -10,7 +10,7 @@ Una revisione del codice ha misurato il gioco pubblicato: il file WebAssembly è
 
 ## Decisione
 
-- **Bevy con le sole funzioni usate.** Al posto del profilo `2d`, un elenco esplicito: sprite, finestra, input da tastiera, touch e gamepad, render WebGL2 e desktop. Restano fuori testo, font, gizmo, scene, picking, stati, animazioni, post-processing, appunti, cursori personalizzati e informazioni di sistema. Il PNG serve solo all'esempio della schermata, che lo chiede come dipendenza di sviluppo.
+- **Bevy con le sole funzioni usate.** Al posto del profilo `2d`, un elenco esplicito: sprite, finestra, input da tastiera, touch e gamepad, render WebGL2 e desktop, e l'audio senza decoder dell'ADR 0022. Restano fuori testo, font, gizmo, scene, picking, stati, animazioni, post-processing, appunti, cursori personalizzati e informazioni di sistema. Il PNG serve solo all'esempio della schermata, che lo chiede come dipendenza di sviluppo.
 - **Niente multisampling.** Gli sprite sono dritti e i disegni hanno già i bordi sfumati: la telecamera usa `Msaa::Off`, che risparmia memoria e banda senza cambiare l'immagine.
 - **I pixel dei disegni stanno solo sulla GPU.** Nessun sistema rilegge i pixel dopo il caricamento: le immagini sono `RenderAssetUsages::RENDER_WORLD`, e la copia in RAM si libera appena caricata sulla GPU.
 - **Nei build di release restano solo avvisi ed errori nei log**, con `release_max_level_warn` di `log` e `tracing`: meno testo nel file e nella console.
