@@ -135,9 +135,9 @@ impl Simulation {
             if !touching || angel {
                 continue;
             }
-            let from_above = before.position.y >= critter.position.y + CRITTER_SIZE.y / 2.0
-                && self.dinoshark.velocity.y <= 0.0;
-            if from_above {
+            let above = before.position.y >= critter.position.y + CRITTER_SIZE.y / 2.0;
+            let rising = self.dinoshark.velocity.y > 0.0;
+            if above && !rising {
                 let speed = if critter.demonic {
                     self.critters[index].purify();
                     events.push(Event::Purified(index));
@@ -147,6 +147,9 @@ impl Simulation {
                 };
                 self.dinoshark.bounce(speed);
                 events.push(Event::Bounced);
+            } else if above {
+                // Risale dopo un rimbalzo e si sta staccando: spingerlo di lato lo farebbe
+                // scivolare via, anche dentro un muro.
             } else if !critter.demonic {
                 self.shove(index);
             } else if !self.dinoshark.shielded(&self.tuning) {
@@ -731,6 +734,39 @@ mod tests {
         let critter = simulation.critters()[0];
         let distance = critter.position.x - simulation.dinoshark().position.x;
         assert!((distance - gap(&simulation)).abs() < 1e-4, "{distance}");
+    }
+
+    #[test]
+    fn given_the_dinoshark_rising_from_a_bounce_when_it_still_overlaps_the_critter_then_nobody_is_pushed()
+     {
+        let mut simulation = calm("S.L.....\n########");
+        let critter = simulation.critters()[0];
+        let start = critter.position + Vec2::new(0.3, CRITTER_SIZE.y * 0.75);
+        simulation.dinoshark.position = start;
+        simulation.dinoshark.velocity = Vec2::new(0.0, simulation.tuning.soft_bounce_speed);
+        simulation.dinoshark.grounded = false;
+
+        let events = simulation.step(Intent::default());
+
+        // L'animaletto fa solo il suo passetto: nessuno lo ha spinto.
+        let walked = simulation.critters()[0].position - critter.position;
+        assert!(walked.length() < 0.01, "{walked}");
+        assert!((simulation.dinoshark().position.x - start.x).abs() < f32::EPSILON);
+        assert!(!events.contains(&Event::Pushed), "{events:?}");
+    }
+
+    #[test]
+    fn given_the_dinoshark_standing_still_when_an_imp_pokes_up_under_its_feet_then_it_counts_as_from_above()
+     {
+        let mut simulation = simulation("...\nS.D\n###");
+        simulation.step(Intent::default());
+        let feet = simulation.dinoshark().position;
+        simulation.critters[0].position = feet - Vec2::new(0.0, CRITTER_SIZE.y / 2.0 + 0.1);
+
+        let events = simulation.step(Intent::default());
+
+        assert!(events.contains(&Event::Purified(0)), "{events:?}");
+        assert!(events.contains(&Event::Bounced), "{events:?}");
     }
 
     #[test]
