@@ -133,7 +133,12 @@ pub fn rasterize_with_volume(svg: &[u8]) -> Result<Image, SvgError> {
 /// verso il buio si scurisce; dentro, lontano dai bordi, resta com'è. I pixel sono RGBA
 /// premoltiplicati.
 pub fn add_volume(data: &mut [u8], (width, height): (usize, usize)) {
-    let mut relief: Vec<u8> = data.chunks_exact(4).map(|pixel| pixel[3]).collect();
+    let mut relief: Vec<u8> = data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|pixel| pixel[3])
+        .collect();
     box_blur::<1>(&mut relief, (width, height), VOLUME_RADIUS, false);
     let at = |x: usize, y: usize| f32::from(relief[y * width + x]);
     // Luce da in alto a sinistra: diagonale, nella direzione delle x e delle y che crescono.

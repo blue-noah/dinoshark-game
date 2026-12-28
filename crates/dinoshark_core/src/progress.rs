@@ -78,7 +78,7 @@ mod tests {
 
         assert_eq!(progress.world(), 0);
         assert_eq!(progress.days_completed(), 0);
-        assert!(lit(progress).is_empty());
+        assert_eq!(lit(progress), [] as [Rainbow; 0]);
     }
 
     #[test]
@@ -90,7 +90,7 @@ mod tests {
         }
 
         assert_eq!(progress.world(), 0);
-        assert!(lit(progress).is_empty());
+        assert_eq!(lit(progress), [] as [Rainbow; 0]);
     }
 
     #[test]

@@ -315,7 +315,7 @@ fn given_the_dinoshark_awake_when_time_goes_by_then_no_z_flies() {
         scene.app.update();
     }
 
-    assert!(snores(&mut scene.app).is_empty());
+    assert_eq!(snores(&mut scene.app), [] as [Snore; 0]);
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn given_the_dinoshark_asleep_when_the_night_goes_by_then_zs_rise_and_fade_away(
         scene.app.update();
     }
     let first = snores(&mut scene.app);
-    assert!(!first.is_empty());
+    assert_ne!(first, [] as [Snore; 0]);
     let from = first[0].from;
     assert!((from - Vec2::new(1.4, 1.9)).length() < 1e-5, "{from}");
 

@@ -37,8 +37,7 @@ mod architecture_tests {
         let dependencies: Vec<&str> = manifest
             .get("dependencies")
             .and_then(toml::Value::as_table)
-            .map(|table| table.keys().map(String::as_str).collect())
-            .unwrap_or_default();
+            .map_or_default(|table| table.keys().map(String::as_str).collect());
 
         let forbidden: Vec<&str> = dependencies
             .into_iter()

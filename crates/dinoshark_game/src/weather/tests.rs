@@ -116,7 +116,10 @@ fn given_a_new_place_when_the_day_moves_there_then_the_weather_changes_with_it()
     *app.world_mut().resource_mut::<Place>() = Place::Beach;
     app.update();
 
-    assert!(flakes(&mut app).is_empty());
+    assert_eq!(
+        flakes(&mut app),
+        [] as [(Flake, Sprite, Transform, Entity); 0]
+    );
 }
 
 #[test]

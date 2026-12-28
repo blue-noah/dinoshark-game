@@ -1,4 +1,10 @@
+use std::sync::Mutex;
+
 use bevy::asset::AssetPlugin;
+use bevy::ecs::schedule::SingleThreadedExecutor;
+use bevy::log::tracing;
+use bevy::log::tracing_subscriber;
+use bevy::log::tracing_subscriber::fmt::MakeWriter;
 use dinoshark_core::{DAYS_PER_WORLD, Horizontal};
 
 use super::*;
@@ -155,12 +161,23 @@ fn given_a_day_under_way_when_the_level_file_changes_then_a_new_day_starts_on_th
 }
 
 #[test]
-fn given_an_invalid_level_asset_when_it_is_added_then_no_day_starts() {
+fn given_an_invalid_level_asset_when_it_is_added_then_no_day_starts_and_the_error_is_logged() {
     let (mut app, _) = app_with_level_asset("#####");
+    // Su un solo thread, il sistema scrive nel log di questo test.
+    app.edit_schedule(Update, |schedule| {
+        schedule.set_executor(SingleThreadedExecutor::new());
+    });
+    let logged: &'static Mutex<Vec<u8>> = Box::leak(Box::default());
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(|| logged.make_writer())
+        .with_ansi(false)
+        .finish();
 
-    settle(&mut app);
+    tracing::subscriber::with_default(subscriber, || settle(&mut app));
 
     assert!(app.world().get_resource::<Day>().is_none());
+    let logged = String::from_utf8(logged.lock().unwrap().clone()).unwrap();
+    assert!(logged.contains("livello non valido"), "{logged}");
 }
 
 #[test]
@@ -208,7 +225,7 @@ fn given_a_dinoshark_waking_up_when_the_world_is_not_over_then_the_day_counts_bu
     sleep_through_the_night(&mut app);
 
     assert_eq!(app.world().resource::<Journey>().0.days_completed(), 1);
-    assert!(written::<PlateLit>(&app).is_empty());
+    assert_eq!(written::<PlateLit>(&app), [] as [PlateLit; 0]);
 }
 
 #[test]

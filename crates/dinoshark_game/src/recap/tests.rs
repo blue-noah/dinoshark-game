@@ -82,7 +82,7 @@ fn given_the_dinoshark_just_asleep_when_the_night_begins_then_the_meal_waits_for
 
     set_night(&mut app, FIRST_FOOD_TICK - 1);
 
-    assert!(recap(&mut app).is_empty());
+    assert_eq!(recap(&mut app), [] as [(RecapFood, f32, bool); 0]);
 }
 
 #[test]
@@ -119,5 +119,5 @@ fn given_the_meal_in_the_sky_when_a_new_day_starts_then_it_goes_away() {
     app.world_mut().write_message(DayStarted);
     app.update();
 
-    assert!(recap(&mut app).is_empty());
+    assert_eq!(recap(&mut app), [] as [(RecapFood, f32, bool); 0]);
 }

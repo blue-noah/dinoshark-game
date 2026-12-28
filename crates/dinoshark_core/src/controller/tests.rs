@@ -639,7 +639,7 @@ fn given_a_dinoshark_just_below_the_bottom_of_the_level_when_it_is_still_within_
         &level,
     );
 
-    assert!(events[0].is_empty());
+    assert_eq!(events[0], [] as [Event; 0]);
     assert!(dinoshark.position.y < just_above_the_limit);
 }
 
