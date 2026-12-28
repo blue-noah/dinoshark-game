@@ -63,3 +63,72 @@ proptest! {
         }
     }
 }
+
+/// Un caso trovato dal test qui sopra sulla neve: dopo aver rimbalzato su un animaletto sotto una
+/// piattaforma, il dinoshark che risaliva veniva spinto di lato dentro la piattaforma.
+#[test]
+fn given_a_bounce_under_a_platform_in_the_snow_when_rising_then_the_dinoshark_stays_out_of_it() {
+    use Horizontal::{Left, Right, Still};
+    let steps = [
+        (Left, false, 16),
+        (Left, false, 28),
+        (Left, false, 24),
+        (Left, false, 21),
+        (Left, false, 17),
+        (Left, false, 39),
+        (Left, false, 38),
+        (Left, false, 29),
+        (Left, false, 33),
+        (Left, false, 16),
+        (Left, false, 36),
+        (Left, false, 10),
+        (Left, false, 28),
+        (Left, false, 19),
+        (Left, false, 14),
+        (Left, false, 29),
+        (Left, true, 17),
+        (Left, true, 27),
+        (Left, false, 39),
+        (Left, false, 12),
+        (Left, false, 37),
+        (Left, false, 13),
+        (Left, false, 39),
+        (Left, false, 24),
+        (Left, false, 19),
+        (Left, false, 8),
+        (Left, false, 4),
+        (Left, false, 6),
+        (Left, false, 15),
+        (Left, false, 13),
+        (Left, false, 4),
+        (Left, false, 14),
+        (Left, false, 19),
+        (Right, false, 7),
+        (Still, false, 39),
+        (Right, true, 39),
+        (Right, false, 32),
+        (Right, false, 26),
+        (Left, false, 2),
+        (Right, false, 32),
+        (Right, true, 33),
+        (Right, true, 18),
+        (Left, false, 28),
+        (Right, true, 18),
+        (Still, true, 17),
+        (Right, false, 24),
+        (Right, false, 39),
+    ];
+    let tuning = Tuning::default();
+    let mut simulation = Simulation::new(Level::from_ascii(LEVELS[2]).unwrap(), tuning);
+
+    for (horizontal, jump, ticks) in steps {
+        for _ in 0..ticks {
+            simulation.step(Intent::new(horizontal, jump));
+            let position = simulation.dinoshark().position;
+            assert!(
+                !overlaps_solid(&simulation, &tuning),
+                "dentro un blocco a {position}"
+            );
+        }
+    }
+}
