@@ -6,7 +6,7 @@ use bevy::asset::io::Reader;
 use bevy::asset::{AssetLoader, LoadContext};
 use bevy::prelude::*;
 
-use crate::place::Place;
+use crate::place::{LEVELS_PER_PLACE, Place};
 
 /// Il testo di un livello disegnato a caratteri, così come sta nel file.
 #[derive(Asset, TypePath, Debug)]
@@ -40,15 +40,18 @@ impl AssetLoader for LevelSourceLoader {
     }
 }
 
-/// I livelli di ogni posto, nello stesso ordine di [`Place::ALL`].
+/// I livelli di tutti i posti: prima il primo di ogni posto, nell'ordine di [`Place::ALL`], poi il
+/// secondo di ognuno, e così via.
 #[derive(Resource, Debug, Clone, Default)]
 pub struct Levels(pub Vec<Handle<LevelSource>>);
 
 impl Levels {
-    /// Il livello del posto, se è stato chiesto.
+    /// Il livello numero `variant` del posto, se è stato chiesto; se no il primo del posto.
     #[must_use]
-    pub fn of(&self, place: Place) -> Option<&Handle<LevelSource>> {
-        self.0.get(place.index())
+    pub fn of(&self, place: Place, variant: usize) -> Option<&Handle<LevelSource>> {
+        self.0
+            .get(variant * Place::ALL.len() + place.index())
+            .or_else(|| self.0.get(place.index()))
     }
 }
 
@@ -64,6 +67,8 @@ impl Plugin for LevelAssetPlugin {
 }
 
 fn load_levels(mut commands: Commands, asset_server: Res<AssetServer>) {
-    let handles = Place::ALL.map(|place| asset_server.load(place.level_path()));
-    commands.insert_resource(Levels(handles.to_vec()));
+    let handles = (0..LEVELS_PER_PLACE)
+        .flat_map(|variant| Place::ALL.map(|place| asset_server.load(place.level_path(variant))))
+        .collect();
+    commands.insert_resource(Levels(handles));
 }

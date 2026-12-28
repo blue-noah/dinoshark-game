@@ -1,14 +1,25 @@
 //! Invarianti del movimento, verificati su sequenze di intent casuali (ADR 0004).
 
+use std::fs;
+use std::path::Path;
+use std::sync::LazyLock;
+
 use dinoshark_core::{Horizontal, Intent, Level, Simulation, Tuning};
 use proptest::prelude::*;
 
-/// I livelli del gioco: spiaggia, bosco e neve.
-const LEVELS: [&str; 3] = [
-    include_str!("../../../assets/levels/prototipo.txt"),
-    include_str!("../../../assets/levels/bosco.txt"),
-    include_str!("../../../assets/levels/neve.txt"),
-];
+/// Tutti i livelli del gioco, letti una volta sola.
+static LEVELS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/levels");
+    let mut paths: Vec<_> = fs::read_dir(directory)
+        .expect("cartella dei livelli")
+        .map(|entry| entry.expect("voce della cartella").path())
+        .collect();
+    paths.sort();
+    paths
+        .iter()
+        .map(|path| fs::read_to_string(path).expect("livello leggibile"))
+        .collect()
+});
 
 fn intent() -> impl Strategy<Value = (Intent, usize)> {
     let horizontal = prop_oneof![
@@ -39,10 +50,10 @@ proptest! {
     #[test]
     fn given_any_sequence_of_intents_when_playing_then_the_dinoshark_never_enters_a_solid_tile_nor_leaves_the_world(
         intents in prop::collection::vec(intent(), 1..60),
-        which in 0..LEVELS.len()
+        which in 0..15usize
     ) {
         let tuning = Tuning::default();
-        let level = Level::from_ascii(LEVELS[which]).unwrap();
+        let level = Level::from_ascii(&LEVELS[which % LEVELS.len()]).unwrap();
         let width = level.width();
         let mut simulation = Simulation::new(level, tuning);
 
@@ -119,7 +130,8 @@ fn given_a_bounce_under_a_platform_in_the_snow_when_rising_then_the_dinoshark_st
         (Right, false, 39),
     ];
     let tuning = Tuning::default();
-    let mut simulation = Simulation::new(Level::from_ascii(LEVELS[2]).unwrap(), tuning);
+    let snow = include_str!("../../../assets/levels/neve-1.txt");
+    let mut simulation = Simulation::new(Level::from_ascii(snow).unwrap(), tuning);
 
     for (horizontal, jump, ticks) in steps {
         for _ in 0..ticks {

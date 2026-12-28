@@ -10,7 +10,7 @@ Un livello solo, sempre sulla spiaggia, stanca presto. Ogni mondo colorato dura 
 
 ## Decisione
 
-- **Tre ambientazioni a turno: spiaggia, bosco, neve.** La giornata n si svolge nel posto `n mod 3`, ricavato dalle giornate completate: nessuno stato in più da salvare. Ogni posto ha il suo livello, alto quanto gli altri, così sfondi e telecamera restano gli stessi.
+- **Tre ambientazioni a turno: spiaggia, bosco, neve.** La giornata n si svolge nel posto `n mod 3`, ricavato dalle giornate completate: nessuno stato in più da salvare. Ogni posto ha i suoi livelli (cinque, ADR 0023), alti quanto gli altri, così sfondi e telecamera restano gli stessi.
 - **Un posto è dati, non codice.** `Place` sceglie la pila di piani dello sfondo, la terra (16 caselle per posto, dallo stesso generatore con colori diversi), gli alberi che ondeggiano e il tempo che fa. Quando cambia il posto, sfondo, alberi e meteo si ricostruiscono da soli.
 - **Il meteo è una funzione del tempo.** Foglie e fiocchi sono figli della telecamera e la loro posizione dipende solo da indice e secondi: nessuna simulazione, nessuno stato, e coprono anche gli schermi ultra-larghi.
 - **Ogni posto ha i suoi cibi**, e ogni cibo cresce in un posto solo: la frutta e la verdura dell'estate al mare (anguria, ciliegia, pomodoro, peperone, albicocca), quella del bosco e dell'orto nel bosco (fragoline, mela come sugli alberi, ravanello, carota), agrumi e zucche sulla neve. Con i mondi di tutti i colori questa regola è cambiata: vedi ADR 0021.

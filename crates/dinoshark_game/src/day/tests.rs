@@ -3,6 +3,7 @@ use dinoshark_core::{DAYS_PER_WORLD, Horizontal};
 
 use super::*;
 use crate::level_asset::LevelAssetPlugin;
+use crate::place::LEVELS_PER_PLACE;
 use crate::tests::{logged, single_threaded};
 
 const BED_NEXT_DOOR: &str = "SB\n##";
@@ -189,9 +190,29 @@ fn given_the_level_asset_plugin_when_the_game_starts_then_the_level_of_every_pla
 
     let levels = app.world().resource::<Levels>();
     for place in Place::ALL {
-        let path = levels.of(place).unwrap().path().unwrap().to_string();
-        assert_eq!(path, place.level_path());
+        for variant in 0..LEVELS_PER_PLACE {
+            let path = levels
+                .of(place, variant)
+                .unwrap()
+                .path()
+                .unwrap()
+                .to_string();
+            assert_eq!(path, place.level_path(variant));
+        }
     }
+}
+
+#[test]
+fn given_only_the_first_levels_when_asking_for_a_later_one_then_the_first_of_the_place_stands_in() {
+    let mut assets = Assets::<LevelSource>::default();
+    let handles: Vec<Handle<LevelSource>> = (0..Place::ALL.len())
+        .map(|_| assets.add(LevelSource(String::new())))
+        .collect();
+    let levels = Levels(handles.clone());
+
+    assert_eq!(levels.of(Place::Forest, 3), Some(&handles[1]));
+    assert_eq!(levels.of(Place::Snow, 0), Some(&handles[2]));
+    assert_eq!(Levels::default().of(Place::Beach, 0), None);
 }
 
 fn sleep_through_the_night(app: &mut App) {

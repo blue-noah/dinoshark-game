@@ -19,7 +19,7 @@ use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
 use crate::place::Place;
 
-/// Caselle visibili in altezza: il livello prototipo è alto 9.
+/// Caselle visibili in altezza: tutti i livelli sono alti 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
 
 /// Quanto la luce del momento colora la scena di gioco.
