@@ -317,7 +317,7 @@ fn given_a_food_ahead_when_the_dinoshark_eats_it_then_the_event_names_the_food_a
     let mut session = Session::default();
     send(
         &mut session,
-        &json!({"cmd": "reset", "level": "S..f.\n#####"}),
+        &json!({"cmd": "reset", "level": "S..*.\n#####"}),
     );
 
     let response = send(

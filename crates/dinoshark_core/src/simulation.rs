@@ -6,7 +6,7 @@ use crate::controller::{Dinoshark, Event, step, tile_of};
 use crate::critter::{CRITTER_SIZE, Critter};
 use crate::food::Food;
 use crate::intent::Intent;
-use crate::level::{Level, Tile};
+use crate::level::{FOOD_SYMBOL, Level, Tile};
 use crate::tuning::Tuning;
 
 /// Una giornata in corso: livello, parametri, dinoshark e passi trascorsi.
@@ -201,12 +201,10 @@ impl Simulation {
         }
     }
 
-    /// Il cibo ancora da mangiare in questa casella, se c'è.
-    fn food_at(&self, tile: IVec2) -> Option<Food> {
+    /// In questa casella c'è un cibo ancora da mangiare.
+    fn food_at(&self, tile: IVec2) -> bool {
         let mut foods = self.level.foods().iter().enumerate();
-        foods
-            .find(|(index, (at, _))| *at == tile && !self.eaten[*index])
-            .map(|(_, (_, food))| *food)
+        foods.any(|(index, (at, _))| *at == tile && !self.eaten[index])
     }
 
     /// L'animaletto ancora demoniaco il cui corpo ha il centro in questa casella, se c'è.
@@ -265,8 +263,7 @@ impl Simulation {
     /// Il livello disegnato a caratteri, `columns` colonne centrate sul dinoshark.
     ///
     /// `#` solido, `=` ponte, `.` vuoto, `B` letto, `D` il dinoshark, una lettera maiuscola un
-    /// animaletto ancora demoniaco (vedi [`crate::Species::symbol`]), una lettera minuscola un cibo
-    /// ancora da mangiare (vedi [`Food::symbol`]).
+    /// animaletto ancora demoniaco (vedi [`crate::Species::symbol`]), `*` un cibo ancora da mangiare.
     #[must_use]
     pub fn render_view(&self, columns: i32) -> String {
         let width = self.level.width();
@@ -285,8 +282,8 @@ impl Simulation {
                             'D'
                         } else if let Some(critter) = self.demonic_critter_at(IVec2::new(x, y)) {
                             critter.species.symbol()
-                        } else if let Some(food) = self.food_at(IVec2::new(x, y)) {
-                            food.symbol()
+                        } else if self.food_at(IVec2::new(x, y)) {
+                            FOOD_SYMBOL
                         } else {
                             match self.level.tile(x, y) {
                                 Tile::Solid => '#',
@@ -419,7 +416,7 @@ mod tests {
 
     #[test]
     fn given_a_food_on_the_way_when_the_dinoshark_walks_over_it_then_it_eats_it_once() {
-        let mut simulation = simulation("S...f.\n######");
+        let mut simulation = simulation("S...*.\n######");
 
         let events = run(&mut simulation, right(), 90);
 
@@ -430,16 +427,16 @@ mod tests {
 
     #[test]
     fn given_a_food_right_next_to_the_dinoshark_when_it_stands_still_then_it_reaches_it_anyway() {
-        let mut simulation = simulation("Sc\n##");
+        let mut simulation = simulation("S*\n##");
 
         let events = simulation.step(Intent::default());
 
-        assert_eq!(ate(&events), vec![Food::Cherry]);
+        assert_eq!(ate(&events), vec![Food::Strawberry]);
     }
 
     #[test]
     fn given_a_food_two_tiles_away_when_the_dinoshark_stands_still_then_it_is_not_eaten() {
-        let mut simulation = simulation("S.c\n###");
+        let mut simulation = simulation("S.*\n###");
 
         let events = run(&mut simulation, Intent::default(), 30);
 
@@ -450,7 +447,7 @@ mod tests {
 
     #[test]
     fn given_a_food_just_above_the_head_when_the_dinoshark_stands_still_then_it_is_not_eaten() {
-        let mut simulation = simulation("c\nS\n#");
+        let mut simulation = simulation("*\nS\n#");
 
         let events = run(&mut simulation, Intent::default(), 30);
 
@@ -459,30 +456,30 @@ mod tests {
 
     #[test]
     fn given_a_food_high_up_when_the_dinoshark_jumps_then_it_eats_it_in_the_air() {
-        let mut simulation = simulation("o\n.\nS\n#");
+        let mut simulation = simulation("*\n.\nS\n#");
         simulation.step(Intent::default());
 
         let events = run(&mut simulation, Intent::new(Horizontal::Still, true), 30);
 
-        assert_eq!(ate(&events), vec![Food::Orange]);
+        assert_eq!(ate(&events), vec![Food::Strawberry]);
     }
 
     #[test]
     fn given_several_foods_when_the_dinoshark_eats_them_then_the_meal_keeps_the_order() {
-        let mut simulation = simulation("S..t..f.\n########");
+        let mut simulation = simulation("S..*..*.\n########");
 
         run(&mut simulation, right(), 120);
 
-        assert_eq!(simulation.meal(), &[Food::Carrot, Food::Strawberry]);
+        assert_eq!(simulation.meal(), &[Food::Strawberry, Food::Cherry]);
         assert!(simulation.is_eaten(0) && simulation.is_eaten(1));
         assert!(!simulation.is_eaten(2));
     }
 
     #[test]
     fn given_a_food_when_rendering_then_it_is_drawn_until_it_is_eaten() {
-        let mut simulation = simulation("S..f\n####");
+        let mut simulation = simulation("S..*\n####");
         simulation.step(Intent::default());
-        assert_eq!(simulation.render_view(4), "D..f\n####");
+        assert_eq!(simulation.render_view(4), "D..*\n####");
 
         run(&mut simulation, right(), 60);
 
@@ -491,11 +488,11 @@ mod tests {
 
     #[test]
     fn given_a_food_right_behind_the_dinoshark_when_it_stands_still_then_it_reaches_it_too() {
-        let mut simulation = simulation("cS\n##");
+        let mut simulation = simulation("*S\n##");
 
         let events = simulation.step(Intent::default());
 
-        assert_eq!(ate(&events), vec![Food::Cherry]);
+        assert_eq!(ate(&events), vec![Food::Strawberry]);
     }
 
     #[test]
@@ -505,7 +502,7 @@ mod tests {
             food_reach: 0.0,
             ..Tuning::default()
         };
-        let mut simulation = Simulation::new(Level::from_ascii("Sc\n##").unwrap(), tuning);
+        let mut simulation = Simulation::new(Level::from_ascii("S*\n##").unwrap(), tuning);
 
         let events = simulation.step(Intent::default());
 

@@ -22,3 +22,4 @@
 | [0018](0018-volume-e-scenario.md) | Volume, cornice e scenario vivo |
 | [0019](0019-ambientazioni.md) | Ambientazioni a turno |
 | [0020](0020-salvataggio-e-mappa.md) | Salvataggio dei progressi e mappa dei mondi |
+| [0021](0021-un-colore-per-mondo.md) | Un colore per mondo |

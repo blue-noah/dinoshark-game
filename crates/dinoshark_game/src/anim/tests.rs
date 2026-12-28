@@ -174,7 +174,7 @@ fn step(app: &mut App, horizontal: Horizontal, jump: bool, ticks: usize) {
     }
 }
 
-const ROAD: &str = "S.f.......B\n###########";
+const ROAD: &str = "S.*.......B\n###########";
 
 #[test]
 fn given_a_new_dinoshark_when_it_is_drawn_then_it_gets_a_closed_eyelid_and_an_open_mouth_hidden() {

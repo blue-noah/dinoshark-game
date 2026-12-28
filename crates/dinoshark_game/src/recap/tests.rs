@@ -41,7 +41,7 @@ fn given_a_food_appearing_when_it_pops_then_it_grows_beyond_its_size_and_settles
 
 /// Una giornata finita con fragola e ciliegia mangiate.
 fn day_with_a_meal() -> Day {
-    let level = Level::from_ascii("Sfc..B\n######").unwrap();
+    let level = Level::from_ascii("S**..B\n######").unwrap();
     let mut day = Day::new(level);
     while !day.simulation.day_over() {
         day.simulation.step(Intent::new(Horizontal::Right, false));
@@ -114,7 +114,7 @@ fn given_the_meal_in_the_sky_when_a_new_day_starts_then_it_goes_away() {
     set_night(&mut app, appears_at(5));
     assert_eq!(recap(&mut app).len(), 2);
 
-    let level = Level::from_ascii("Sfc..B\n######").unwrap();
+    let level = Level::from_ascii("S**..B\n######").unwrap();
     app.insert_resource(Day::new(level));
     app.world_mut().write_message(DayStarted);
     app.update();

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Cetriolo -->
+  <path d="M22 96 Q10 84 24 70 L82 22 Q100 10 110 26 Q118 40 104 52 L46 100 Q34 108 22 96 Z" fill="#3fa34a" stroke="#1f6b2a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#a5e07a"><circle cx="44" cy="76" r="4"/><circle cx="64" cy="58" r="4"/><circle cx="84" cy="40" r="4"/><circle cx="56" cy="84" r="4"/><circle cx="78" cy="64" r="4"/></g>
+</svg>

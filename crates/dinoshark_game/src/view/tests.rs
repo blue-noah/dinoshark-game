@@ -191,7 +191,7 @@ fn given_a_dinoshark_that_moved_when_a_frame_is_drawn_then_the_sprite_and_the_ca
 #[test]
 fn given_the_evening_light_when_a_frame_is_drawn_then_ground_food_and_dinoshark_take_it_but_plates_do_not()
  {
-    let mut app = app_on("S.f..B\n######");
+    let mut app = app_on("S.*..B\n######");
     *app.world_mut().resource_mut::<Daylight>() = Daylight {
         progress: 0.9,
         darkness: 0.5,
@@ -309,7 +309,7 @@ fn plates(app: &mut App) -> Vec<(Plate, Color)> {
 
 #[test]
 fn given_a_level_with_food_when_the_scenery_is_built_then_each_food_is_drawn_in_its_tile() {
-    let mut app = app_on("S.f.c\n#####");
+    let mut app = app_on("S.*.*\n#####");
 
     let foods = food_sprites(&mut app);
 

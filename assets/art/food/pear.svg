@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Pera -->
+  <path d="M64 22 Q78 22 80 44 Q82 58 96 72 Q112 92 98 110 Q84 124 64 122 Q44 124 30 110 Q16 92 32 72 Q46 58 48 44 Q50 22 64 22 Z" fill="#ffd84a" stroke="#b5980f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M64 24 Q62 14 68 6" fill="none" stroke="#6b4423" stroke-width="5" stroke-linecap="round"/>
+  <path d="M68 14 Q84 4 94 14 Q80 24 68 14 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="46" cy="88" rx="7" ry="12" fill="#ffffff" opacity="0.5"/>
+</svg>
