@@ -31,3 +31,4 @@
 | [0028](0028-prima-immagine-amiga.md) | La prima immagine sull'Amiga: copper, bitplane e sprite |
 | [0029](0029-sprite-dagli-svg.md) | Gli sprite dell'Amiga ridotti dagli SVG del gioco |
 | [0030](0030-scenario-dagli-svg.md) | Le caselle e i cibi dell'Amiga dagli SVG del gioco, in 64 colori |
+| [0031](0031-giocare-sull-amiga.md) | Giocare sull'Amiga: il joystick nella porta 2 |

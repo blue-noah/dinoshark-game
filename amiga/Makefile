@@ -3,6 +3,7 @@
 #   make probe          compila la sonda e la gioca in Copperline sull'A1200 con il 68030
 #   make probe-stock    la stessa partita sull'A1200 di serie, 68EC020 a 14 MHz
 #   make beach          la prima immagine: la spiaggia, in una finestra di Copperline
+#   make play           gioca tu, sull'A1200 di serie: frecce, barra o joystick; Esc esce
 #   make beach-shot     la stessa, senza finestra: una schermata e un'animazione in build/beach
 #   make art            rifà beach/src/art/drawings.rs dagli SVG del gioco (serve ImageMagick)
 #
@@ -51,7 +52,7 @@ beach-build: ASSEMBLY := beach/src/call.s
 OUT = $(BUILD)/$(NAME)
 RELEASE = $(OUT)/target/$(TARGET)/release
 
-.PHONY: probe probe-stock probe-build beach beach-stock beach-shot beach-build art clean
+.PHONY: probe probe-stock probe-build beach beach-stock play beach-shot beach-build art clean
 
 probe: probe-build
 	$(RUN) --run $(BUILD)/probe/dinoshark-probe \
@@ -65,6 +66,11 @@ beach: beach-build
 
 beach-stock:
 	$(MAKE) beach MACHINE=a1200-stock.toml
+
+# Si gioca e basta: senza pilota automatico, e la finestra resta aperta finché non la si chiude.
+play: beach-build
+	"$(COPPERLINE)" $(KICKSTART) --config a1200-stock.toml --run-stack 16384 \
+		--run $(BUILD)/beach/dinoshark-beach --run-args gioca
 
 beach-shot: beach-build
 	$(RUN) --run $(BUILD)/beach/dinoshark-beach \

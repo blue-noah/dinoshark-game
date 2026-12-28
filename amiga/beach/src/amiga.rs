@@ -10,7 +10,7 @@ use alloc::vec;
 use core::ptr::{read_volatile, write_volatile};
 
 use dinoshark_amiga_rt::{frames, print};
-use dinoshark_core::{Level, Simulation, Tuning};
+use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
 use crate::art::critter;
@@ -18,6 +18,7 @@ use crate::cast::{Kind, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
 use crate::gallery::{Gallery, ROWS};
+use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::pilot::Pilot;
 use crate::planes::{Geometry, clear_tile, paint_level};
 use crate::sprite;
@@ -31,6 +32,11 @@ unsafe extern "C" {
 /// L'indirizzo 4 contiene la base di exec.library.
 const EXEC_BASE: *const u32 = 4 as *const u32;
 const GRAPHICS_NAME: &[u8] = b"graphics.library\0";
+const DOS_NAME: &[u8] = b"dos.library\0";
+/// `GetArgStr()` di dos.library: la riga di comando del programma.
+const GET_ARG_STR: i32 = -534;
+/// Fin dove si legge la riga di comando.
+const MOST_ARGS: usize = 256;
 
 /// Gli scostamenti delle funzioni di exec.library e di graphics.library.
 const FORBID: i32 = -132;
@@ -66,8 +72,13 @@ const BELOW_SCREEN: u32 = 0x2C + 256;
 const FIELD_LINES: u32 = 313;
 /// Dopo il letto il dinoshark dorme ancora un po' sullo schermo: tre secondi.
 const SLEEP_FRAMES: u32 = 150;
-/// Se il letto non arriva, il programma finisce comunque dopo due minuti.
-const MOST_FRAMES: u32 = 50 * 120;
+/// Se il letto non arriva, il programma finisce comunque dopo mezz'ora.
+const MOST_FRAMES: u32 = 50 * 60 * 30;
+/// La porta A del CIA-A, con il fuoco del joystick, e il suo registro seriale, con l'ultimo tasto.
+const CIA_A_PRA: u32 = 0x00BF_E001;
+const CIA_A_SDR: u32 = 0x00BF_EC01;
+/// Le direzioni del joystick nella porta 2.
+const JOY1DAT: u32 = 0x00C;
 
 /// Chiama una funzione di sistema.
 ///
@@ -104,10 +115,26 @@ fn beam_line() -> u32 {
     }
 }
 
+/// Un registro del CIA-A, leggibile su ogni Amiga.
+fn read_cia(address: u32) -> u8 {
+    // SAFETY: un registro del CIA-A, leggibile su ogni Amiga; leggerlo non cambia niente.
+    unsafe { read_volatile(address as *const u8) }
+}
+
+/// Il joystick nella porta 2.
+fn read_stick() -> Stick {
+    Stick::read(read_custom(JOY1DAT), read_cia(CIA_A_PRA))
+}
+
 /// Aspetta che il pennello arrivi sotto lo schermo, una volta per quadro.
-fn wait_below_screen() {
-    while beam_line() >= BELOW_SCREEN {}
-    while beam_line() < BELOW_SCREEN {}
+/// Intanto guarda la tastiera, per non perdere tasti.
+fn wait_watching(keyboard: &mut Keyboard) {
+    while beam_line() >= BELOW_SCREEN {
+        keyboard.watch(read_cia(CIA_A_SDR));
+    }
+    while beam_line() < BELOW_SCREEN {
+        keyboard.watch(read_cia(CIA_A_SDR));
+    }
 }
 
 /// Un blocco di memoria Chip, restituito al sistema quando non serve più.
@@ -170,6 +197,31 @@ impl Sprites {
     }
 }
 
+/// La riga di comando del programma, da dos.library; vuota se non si legge.
+fn arguments(exec: u32) -> alloc::vec::Vec<u8> {
+    let mut line = alloc::vec::Vec::new();
+    // SAFETY: OpenLibrary(a1 = nome, d0 = versione) di exec.library.
+    let dos = unsafe { call(exec, OPEN_LIBRARY, 36, 0, 0, DOS_NAME.as_ptr() as u32) };
+    if dos == 0 {
+        return line;
+    }
+    // SAFETY: GetArgStr() di dos.library; la riga finisce con uno zero.
+    let start = unsafe { call(dos, GET_ARG_STR, 0, 0, 0, 0) };
+    if start != 0 {
+        for offset in 0..MOST_ARGS {
+            // SAFETY: dentro la riga di comando, che finisce con uno zero.
+            let byte = unsafe { read_volatile((start as usize + offset) as *const u8) };
+            if byte == 0 {
+                break;
+            }
+            line.push(byte);
+        }
+    }
+    // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
+    unsafe { call(exec, CLOSE_LIBRARY, 0, 0, 0, dos) };
+    line
+}
+
 /// L'ingresso, chiamato da `AmigaDOS` come una funzione C.
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> i32 {
@@ -185,7 +237,8 @@ pub extern "C" fn _start() -> i32 {
         print(b"spiaggia: manca graphics.library\n\0", 0, 0);
         return 20;
     }
-    let code = show(exec, graphics, level);
+    let play = wants_play(&arguments(exec));
+    let code = show(exec, graphics, level, play);
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
     unsafe { call(exec, CLOSE_LIBRARY, 0, 0, 0, graphics) };
     code
@@ -195,7 +248,7 @@ pub extern "C" fn _start() -> i32 {
 ///
 /// Lo schermo del sistema si spegne prima di preparare il nostro: sull'A1200 di serie tutta la
 /// memoria è Chip, e i suoi bitplane lascerebbero al processore pochi cicli per disegnare il livello.
-fn show(exec: u32, graphics: u32, level: Level) -> i32 {
+fn show(exec: u32, graphics: u32, level: Level, play: bool) -> i32 {
     // SAFETY: le funzioni di graphics.library, con i loro argomenti.
     let old_view = unsafe { read_volatile((graphics + ACTI_VIEW) as *const u32) };
     unsafe {
@@ -203,7 +256,7 @@ fn show(exec: u32, graphics: u32, level: Level) -> i32 {
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    let outcome = play_day(exec, graphics, level);
+    let outcome = play_day(exec, graphics, level, play);
     // SAFETY: come sopra.
     unsafe {
         call(graphics, LOAD_VIEW, 0, 0, 0, old_view);
@@ -225,7 +278,11 @@ fn show(exec: u32, graphics: u32, level: Level) -> i32 {
         outcome.elapsed,
         outcome.busiest,
     );
-    print(b"spiaggia: pronta in %ld quadri\n\0", outcome.prepared, 0);
+    print(
+        b"spiaggia: pronta in %ld quadri, ha giocato il giocatore %ld\n\0",
+        outcome.prepared,
+        u32::from(day.playing),
+    );
     print(
         b"spiaggia: a letto %ld, cibi mangiati %ld\n\0",
         u32::from(day.simulation.day_over()),
@@ -244,7 +301,7 @@ struct Outcome {
 }
 
 /// Prepara lo schermo in Chip e gioca la giornata, con il copper nostro; `None` se manca memoria.
-fn play_day(exec: u32, graphics: u32, level: Level) -> Option<Outcome> {
+fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcome> {
     let preparing = frames();
     let geometry = Geometry::new(level.width());
     let mut planes = Chip::new(exec, geometry.bytes())?;
@@ -256,7 +313,7 @@ fn play_day(exec: u32, graphics: u32, level: Level) -> Option<Outcome> {
     let mut copper_chip = Chip::new(exec, 2 * list.len())?;
     copper_chip.words().copy_from_slice(&list);
 
-    let mut day = Day::new(level);
+    let mut day = Day::new(level, play);
     day.draw(&mut copper_chip, layout, geometry, &planes, &mut sprites);
 
     // SAFETY: Forbid di exec.library.
@@ -302,6 +359,10 @@ fn start_copper(list: u32) {
 struct Day {
     simulation: Simulation,
     pilot: Pilot,
+    /// Qualcuno ha toccato il joystick: da lì in poi gioca lui, non il pilota automatico.
+    playing: bool,
+    /// Si gioca e basta: il pilota automatico non parte mai.
+    play: bool,
     pacer: Pacer,
     /// I cibi già cancellati dai bitplane.
     erased: alloc::vec::Vec<bool>,
@@ -313,11 +374,13 @@ struct Day {
 }
 
 impl Day {
-    fn new(level: Level) -> Self {
+    fn new(level: Level, play: bool) -> Self {
         let erased = vec![false; level.foods().len()];
         Self {
             simulation: Simulation::new(level, Tuning::default()),
             pilot: Pilot::default(),
+            playing: false,
+            play,
             pacer: Pacer::default(),
             erased,
             facing_right: true,
@@ -344,11 +407,25 @@ impl Day {
     ) -> u32 {
         let mut busiest = 0;
         let mut asleep = 0;
+        let mut keyboard = Keyboard::new(read_cia(CIA_A_SDR));
         while asleep < SLEEP_FRAMES && self.frames < MOST_FRAMES {
-            wait_below_screen();
+            wait_watching(&mut keyboard);
             self.draw(copper, layout, geometry, planes, sprites);
+            // Il joystick si legge una volta per quadro, la tastiera mentre si aspetta: dal primo
+            // tocco gioca il giocatore. Prima il dinoshark aspetta, poi parte il pilota.
+            let stick = read_stick().or(keyboard.stick());
+            self.playing |= stick.touched();
+            if keyboard.escape() {
+                break;
+            }
             for _ in 0..self.pacer.ticks() {
-                let intent = self.pilot.intent(&self.simulation);
+                let intent = if self.playing {
+                    stick.intent()
+                } else if self.play {
+                    Intent::default()
+                } else {
+                    self.pilot.intent(&self.simulation)
+                };
                 self.simulation.step(intent);
                 self.ticks += 1;
             }
