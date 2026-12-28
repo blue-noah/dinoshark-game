@@ -276,7 +276,9 @@ fn image(pixmap: &Pixmap) -> Image {
         TextureDimension::D2,
         data,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::default(),
+        // Una volta sulla GPU i pixel non servono più: nessuno li rilegge, e tenerne una copia
+        // costerebbe decine di MiB, troppi su un telefono.
+        RenderAssetUsages::RENDER_WORLD,
     )
 }
 

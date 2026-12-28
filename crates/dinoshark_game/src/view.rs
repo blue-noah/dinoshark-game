@@ -124,6 +124,9 @@ impl Plugin for ViewPlugin {
 pub(crate) fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera2d,
+        // Sprite dritti, già sfumati ai bordi quando si disegnano: il multisampling costerebbe
+        // memoria e banda sui telefoni senza cambiare nulla.
+        Msaa::Off,
         Projection::from(OrthographicProjection {
             scaling_mode: ScalingMode::FixedVertical {
                 viewport_height: VIEW_HEIGHT,

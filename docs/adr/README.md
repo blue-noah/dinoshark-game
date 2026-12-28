@@ -23,3 +23,4 @@
 | [0019](0019-ambientazioni.md) | Ambientazioni a turno |
 | [0020](0020-salvataggio-e-mappa.md) | Salvataggio dei progressi e mappa dei mondi |
 | [0021](0021-un-colore-per-mondo.md) | Un colore per mondo |
+| [0024](0024-gioco-web-piu-leggero.md) | Un gioco web più leggero |
