@@ -46,9 +46,11 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
     // le dispari, che cominciano a metà di una parola.
     for x in 0..4 {
         let stamp = tile_stamp(&level, x, 0).unwrap();
+        // La terra comincia con le righe dei ciuffi, sopra la casella.
+        let above = usize::try_from(-stamp.top).unwrap();
         for (row, line) in (232..256).enumerate() {
             for column in 0..24 {
-                let expected = stamp_colour(stamp, column, row);
+                let expected = stamp_colour(stamp, column, row + above);
                 let at = 24 * x + i32::try_from(column).unwrap();
                 assert_eq!(
                     colour_at(&planes, geometry, at, line),
@@ -58,13 +60,13 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
             }
         }
     }
-    // Il cibo in (2, 1) è centrato nella sua casella, quattro punti dentro.
+    // Il cibo in (2, 1) è centrato nella sua casella, tre punti dentro.
     let food = food_stamp(Food::ALL[0]);
-    for row in 0..16 {
-        for column in 0..16 {
-            let at = 48 + 4 + i32::try_from(column).unwrap();
+    for row in 0..18 {
+        for column in 0..18 {
+            let at = 48 + 3 + i32::try_from(column).unwrap();
             let expected = stamp_colour(food, column, row);
-            assert_eq!(colour_at(&planes, geometry, at, 208 + 4 + row), expected);
+            assert_eq!(colour_at(&planes, geometry, at, 208 + 3 + row), expected);
         }
     }
     // Il cielo e la parola vuota a sinistra restano colore 0.
@@ -174,9 +176,36 @@ fn given_a_painted_food_when_erasing_it_then_only_its_points_are_sky_again() {
     // Un punto della stessa casella dopo il cibo, nella stessa parola dei bitplane.
     paint_stamp(&mut planes, geometry, 1, 1, stamp::<2>(&["7"], 20, false));
 
+    let before: Vec<Vec<u8>> = (0..24)
+        .map(|y| {
+            (0..24)
+                .map(|x| colour_at(&planes, geometry, 24 + x, 208 + y))
+                .collect()
+        })
+        .collect();
+
     erase_stamp(&mut planes, geometry, 1, 1, food);
 
-    assert!((0..24).all(|y| (0..20).all(|x| colour_at(&planes, geometry, 24 + x, 208 + y) == 0)));
+    // Dove c'era il cibo torna il cielo; il resto, come i ciuffi della terra sotto, resta.
+    for y in 0..24i32 {
+        for x in 0..24i32 {
+            let (fx, fy) = (x - food.left, y - food.top);
+            let covered = (0..18).contains(&fx)
+                && (0..18).contains(&fy)
+                && stamp_colour(food, fx.unsigned_abs() as usize, fy.unsigned_abs() as usize) != 0;
+            let wanted = if covered {
+                0
+            } else {
+                before[y.unsigned_abs() as usize][x.unsigned_abs() as usize]
+            };
+            let line = 208 + usize::try_from(y).unwrap();
+            assert_eq!(
+                colour_at(&planes, geometry, 24 + x, line),
+                wanted,
+                "({x}, {y})"
+            );
+        }
+    }
     assert_eq!(colour_at(&planes, geometry, 44, 208), 7);
     assert!((4..12).all(|x| colour_at(&planes, geometry, x, 248) != 0));
 }

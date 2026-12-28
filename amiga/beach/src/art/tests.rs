@@ -11,14 +11,15 @@ fn assert_drawing(rows: &[&str], width: usize, height: usize) {
 
 #[test]
 fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_symbols() {
+    // Le caselle di terra hanno sopra 6 righe per i ciuffi d'erba.
     for ground in drawings::GROUNDS {
-        assert_drawing(ground, 24, 24);
+        assert_drawing(ground, 24, 30);
     }
     assert_drawing(&drawings::BRIDGE, 24, 24);
     assert_drawing(&drawings::BRIDGE_END, 24, 24);
     assert_drawing(&drawings::BED, 38, 24);
     for food in drawings::FOODS {
-        assert_drawing(food, 16, 16);
+        assert_drawing(food, 18, 18);
     }
     // Ogni casella di terra è diversa dalle altre.
     for (index, ground) in drawings::GROUNDS.iter().enumerate() {
@@ -75,6 +76,15 @@ fn given_symbols_when_reading_them_then_they_count_from_dot_to_at() {
 }
 
 #[test]
+fn given_the_ground_when_choosing_variants_then_both_appear_without_a_regular_pattern() {
+    let variants: Vec<usize> = (0..20).map(|x| ground_variant(x, 3)).collect();
+    assert!(variants.contains(&0) && variants.contains(&1));
+    // Non si alternano una sì e una no.
+    assert!(variants.windows(2).any(|pair| pair[0] == pair[1]));
+    assert_eq!(ground_variant(-7, -2), ground_variant(-7, -2));
+}
+
+#[test]
 fn given_a_level_when_finding_open_sides_then_only_free_neighbours_count_and_below_is_ground() {
     let level = Level::from_ascii("S..B\n#=..\n##..").unwrap();
 
@@ -92,12 +102,13 @@ fn placed(stamp: Option<Stamp>) -> Option<(&'static [&'static str], i32, i32, bo
 #[test]
 fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() {
     let level = Level::from_ascii("S....\n===B.\n#####").unwrap();
-    let ground = usize::from(open_sides(&level, 0, 0));
+    let ground = 16 * ground_variant(0, 0) + usize::from(open_sides(&level, 0, 0));
     let bridge_end: &[&str] = &drawings::BRIDGE_END;
 
+    // La terra sale di 6 righe nella casella sopra, con i ciuffi d'erba.
     assert_eq!(
         placed(tile_stamp(&level, 0, 0)),
-        Some((&drawings::GROUNDS[ground][..], 0, 0, false))
+        Some((&drawings::GROUNDS[ground][..], 0, -6, false))
     );
     assert_eq!(
         placed(tile_stamp(&level, 0, 1)),
@@ -158,7 +169,8 @@ fn given_each_food_when_stamping_it_then_its_drawing_sits_in_the_middle_of_the_t
     for (index, food) in Food::ALL.into_iter().enumerate() {
         let stamp = food_stamp(food);
         assert_eq!(stamp.rows, &drawings::FOODS[index][..]);
-        assert_eq!((stamp.left, stamp.top, stamp.mirrored), (4, 4, false));
+        // 18 punti, contorno compreso, in mezzo ai 24 della casella.
+        assert_eq!((stamp.left, stamp.top, stamp.mirrored), (3, 3, false));
     }
 }
 

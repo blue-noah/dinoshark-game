@@ -35,3 +35,4 @@
 | [0032](0032-pixel-art-24-punti.md) | La pixel art dell'Amiga: 24 punti per casella, sprite larghi 32 |
 | [0033](0033-sfondo-a-fasce.md) | Lo sfondo dell'Amiga: due playfield e fasce che scorrono |
 | [0034](0034-luce-della-giornata.md) | La luce della giornata sull'Amiga e una tavolozza per fascia |
+| [0035](0035-terra-disegnata-a-mano.md) | La terra dell'Amiga disegnata a mano, con una tavolozza scelta a mano |

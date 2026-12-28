@@ -141,15 +141,25 @@ const fn variants<const ROWS: usize, const WORDS: usize>(
 /// Lo scostamento del letto, largo 1,6 caselle e centrato sulla sua, e quello dei cibi, larghi 0,7.
 const BED_LEFT: i32 = -(BED_WIDTH - TILE) / 2;
 const BED_WIDTH: i32 = TILE * 8 / 5;
-const FOOD_CORNER: i32 = (TILE - TILE * 7 / 10) / 2;
+// I cibi, larghi 0,7 caselle più il contorno, stanno nel mezzo della loro casella.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+const FOOD_CORNER: i32 = (TILE - drawings::FOODS[0].len() as i32) / 2;
 
 /// Le parole per i bitplane di ogni disegno dello scenario, calcolate dal compilatore.
 type Tile24<const WORDS: usize> = [[[PlanarWord; WORDS]; TILE_POINTS]; 2];
 const TILE_POINTS: usize = TILE.unsigned_abs() as usize;
 const FOOD_POINTS: usize = drawings::FOODS[0].len();
 
-static GROUND_WORDS: [Tile24<2>; 16] = {
-    let mut all = [[[[[0; 1 + PLANES]; 2]; TILE_POINTS]; 2]; 16];
+/// Le righe dei ciuffi d'erba sopra le caselle di terra (ADR 0035).
+const TUFTS: usize = drawings::GROUNDS[0].len() - TILE_POINTS;
+/// Le stesse righe, verso l'alto, come coordinata.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+const TUFTS_UP: i32 = TUFTS as i32;
+/// Le varianti delle caselle di terra.
+const GROUND_VARIANTS: usize = drawings::GROUNDS.len() / 16;
+
+static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_VARIANTS] = {
+    let mut all = [[[[[0; 1 + PLANES]; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_VARIANTS];
     let mut index = 0;
     while index < all.len() {
         all[index] = variants(drawings::GROUNDS[index], 0, false);
@@ -171,6 +181,17 @@ static FOOD_WORDS: [[[[PlanarWord; 2]; FOOD_POINTS]; 2]; 31] = {
     all
 };
 
+/// La variante della casella di terra `(x, y)`: cambia in modo irregolare, perché non si veda un
+/// motivo che si ripete.
+#[must_use]
+pub fn ground_variant(x: i32, y: i32) -> usize {
+    let mixed = x
+        .wrapping_mul(7)
+        .wrapping_add(y.wrapping_mul(13))
+        .rem_euclid(5);
+    usize::from(mixed < 2) % GROUND_VARIANTS
+}
+
 /// Il disegno della casella `(x, y)` del livello, se c'è. I cibi non sono caselle: vedi
 /// [`food_stamp`].
 #[must_use]
@@ -179,12 +200,13 @@ pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
     let corner = (0, 0);
     match level.tile(x, y) {
         Tile::Solid => {
-            let open = usize::from(open_sides(level, x, y));
+            let index = 16 * ground_variant(x, y) + usize::from(open_sides(level, x, y));
+            // I ciuffi d'erba salgono nella casella sopra.
             Some(Stamp::new(
-                drawings::GROUNDS[open],
-                corner,
+                drawings::GROUNDS[index],
+                (0, -TUFTS_UP),
                 false,
-                &GROUND_WORDS[open],
+                &GROUND_WORDS[index],
             ))
         }
         // I capi del ponte: la nuvola sta dalla parte dove il ponte finisce.

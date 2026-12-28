@@ -6,7 +6,9 @@
 //! che un'Amiga con pochi colori non saprebbe mostrare.
 
 pub mod background;
+pub mod ground;
 pub mod light;
+pub mod polish;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

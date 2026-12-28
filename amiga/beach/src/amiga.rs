@@ -14,7 +14,7 @@ use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
 use crate::TILE;
-use crate::art::{MOMENTS, critter, food_stamp};
+use crate::art::{MOMENTS, critter, food_stamp, tile_stamp};
 use crate::backdrop;
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
@@ -23,7 +23,7 @@ use crate::gallery::{Gallery, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::light;
 use crate::pilot::Pilot;
-use crate::planes::{Geometry, erase_stamp, paint_level};
+use crate::planes::{Geometry, erase_stamp, paint_level, paint_stamp};
 use crate::sprite;
 use crate::view::{Fetch, Pacer, camera, screen_point};
 
@@ -576,6 +576,11 @@ impl Day {
         for (index, (tile, food)) in self.simulation.level().foods().iter().enumerate() {
             if self.simulation.is_eaten(index) && !self.erased[index] {
                 erase_stamp(planes.bytes(), geometry, tile.x, tile.y, food_stamp(*food));
+                // Il cibo copriva i ciuffi d'erba della casella sotto: tornano.
+                let level = self.simulation.level();
+                if let Some(below) = tile_stamp(level, tile.x, tile.y - 1) {
+                    paint_stamp(planes.bytes(), geometry, tile.x, tile.y - 1, below);
+                }
                 self.erased[index] = true;
             }
         }
