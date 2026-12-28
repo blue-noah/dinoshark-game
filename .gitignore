@@ -2,4 +2,4 @@
 /mutants.out*/
 /dist
 /amiga/build
-/amiga/probe/target
+/amiga/*/target

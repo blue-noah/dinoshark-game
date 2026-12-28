@@ -6,8 +6,13 @@ version = 4
 name = "dinoshark_amiga_probe"
 version = "0.1.0"
 dependencies = [
+ "dinoshark_amiga_rt",
  "dinoshark_core",
 ]
+
+[[package]]
+name = "dinoshark_amiga_rt"
+version = "0.1.0"
 
 [[package]]
 name = "dinoshark_core"

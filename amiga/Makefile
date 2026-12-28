@@ -1,12 +1,14 @@
-# Dinoshark sull'Amiga 1200 AGA (ADR 0026). Per ora solo la sonda: il core così com'è, sul 68020.
+# Dinoshark sull'Amiga 1200 AGA (ADR 0026, ADR 0027, ADR 0028).
 #
 #   make probe          compila la sonda e la gioca in Copperline sull'A1200 con il 68030
 #   make probe-stock    la stessa partita sull'A1200 di serie, 68EC020 a 14 MHz
+#   make beach          la prima immagine: la spiaggia, in una finestra di Copperline
+#   make beach-shot     la stessa, senza finestra: una schermata e un'animazione in build/beach
 #
 # Servono, come per HiraHira:
-# - la nightly fissata in probe/rust-toolchain.toml, con rust-src;
+# - la nightly fissata in rust-toolchain.toml, con rust-src;
 # - il nostro llc corretto per il 68020 (LLC), perché quello di Rust 1.102 sbaglia il codice m68k;
-# - podman o docker, per il collegatore GNU m68k e per vlink;
+# - podman o docker, per l'assemblatore e il collegatore GNU m68k e per vlink;
 # - Copperline. Una Kickstart propria si passa con KICKSTART=...; altrimenti parte la ROM AROS.
 
 BUILD := build
@@ -27,39 +29,68 @@ VLINK_IMAGE := docker.io/stefanreinauer/amiga-gcc:gcc-v16.2-20261201@sha256:865f
 COPPERLINE ?= $(shell command -v copperline 2>/dev/null || echo /Applications/Copperline.app/Contents/MacOS/copperline)
 KICKSTART ?=
 MACHINE ?= a1200.toml
+RUN = "$(COPPERLINE)" $(KICKSTART) --config $(MACHINE) --noaudio --run-stack 16384
+
 # Oltre questo tempo la sonda è bloccata: Copperline salva lo schermo ed esce.
 PROBE_SECONDS ?= 600
+# La spiaggia: dopo quanti secondi emulati si salva la schermata, e da quando e per quanto si
+# registra l'animazione.
+SHOT_SECONDS ?= 8
+CLIP_FROM ?= 3
+CLIP_SECONDS ?= 12
 
-PROBE := $(BUILD)/probe
-PROBE_RELEASE := $(PROBE)/target/$(TARGET)/release
+# Ogni programma è un crate: la sua cartella, il nome del crate e i sorgenti assembly da aggiungere.
+probe-build: NAME := probe
+probe-build: CRATE := dinoshark_amiga_probe
+probe-build: ASSEMBLY :=
+beach-build: NAME := beach
+beach-build: CRATE := dinoshark_amiga_beach
+beach-build: ASSEMBLY := beach/src/call.s
 
-.PHONY: probe probe-stock probe-build clean
+OUT = $(BUILD)/$(NAME)
+RELEASE = $(OUT)/target/$(TARGET)/release
+
+.PHONY: probe probe-stock probe-build beach beach-stock beach-shot beach-build clean
 
 probe: probe-build
-	"$(COPPERLINE)" $(KICKSTART) --config $(MACHINE) --noaudio --run-stack 16384 \
-		--run $(PROBE)/dinoshark-probe \
-		--screenshot-after $(PROBE_SECONDS) $(PROBE)/timeout.png --exit-on-return
+	$(RUN) --run $(BUILD)/probe/dinoshark-probe \
+		--screenshot-after $(PROBE_SECONDS) $(BUILD)/probe/timeout.png --exit-on-return
 
 probe-stock:
 	$(MAKE) probe MACHINE=a1200-stock.toml
 
-probe-build:
+beach: beach-build
+	$(RUN) --run $(BUILD)/beach/dinoshark-beach --exit-on-return
+
+beach-stock:
+	$(MAKE) beach MACHINE=a1200-stock.toml
+
+beach-shot: beach-build
+	$(RUN) --run $(BUILD)/beach/dinoshark-beach \
+		--screenshot-after $(SHOT_SECONDS) $(BUILD)/beach/beach.png
+	$(RUN) --run $(BUILD)/beach/dinoshark-beach \
+		--gif-after $(CLIP_FROM) $(BUILD)/beach/beach.gif --gif-seconds $(CLIP_SECONDS)
+
+probe-build beach-build:
 	@test -x "$(LLC)" || { echo "manca il nostro llc in $(LLC): vedi ADR 0026"; exit 1; }
-	mkdir -p $(PROBE)
-	cd probe && CARGO_TARGET_DIR="$(CURDIR)/$(PROBE)/target" \
+	mkdir -p $(OUT)
+	cd $(NAME) && CARGO_TARGET_DIR="$(CURDIR)/$(OUT)/target" \
 		RUSTFLAGS="-C target-cpu=$(CPU) -C save-temps" \
 		cargo build --release --target $(TARGET) -Z build-std=core,alloc,compiler_builtins \
 			-Z build-std-features=compiler-builtins-mem
-	"$(LLC)" $(LLC_FLAGS) -o $(PROBE)/probe.o \
-		$(PROBE_RELEASE)/build/dinoshark_amiga_probe/*/out/*.rcgu.o.rcgu.bc
-	"$(LLC)" $(LLC_FLAGS) -o $(PROBE)/builtins.o \
-		$$(ls $(PROBE_RELEASE)/build/compiler_builtins/*/out/*.rcgu.bc | grep -v no-opt)
-	$(CONTAINER) build -q -t $(RUST_IMAGE) probe
-	$(CONTAINER) run --rm $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work $(RUST_IMAGE) \
-		m68k-linux-gnu-ld -r -T probe/one-hunk.ld --gc-sections -e _start \
-			-o $(PROBE)/probe.elf $(PROBE)/probe.o $(PROBE)/builtins.o
+	"$(LLC)" $(LLC_FLAGS) -o $(OUT)/program.o \
+		$$(ls -t $(RELEASE)/build/$(CRATE)/*/out/*.rcgu.o.rcgu.bc | head -n 1)
+	"$(LLC)" $(LLC_FLAGS) -o $(OUT)/builtins.o \
+		$$(ls $(RELEASE)/build/compiler_builtins/*/out/*.rcgu.bc | grep -v no-opt)
+	$(CONTAINER) build -q -t $(RUST_IMAGE) .
+	$(CONTAINER) run --rm $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work $(RUST_IMAGE) sh -c '\
+		for source in $(ASSEMBLY); do \
+			m68k-linux-gnu-as -mcpu=68020 -o $(OUT)/$$(basename $$source .s).o $$source || exit 1; \
+		done; \
+		m68k-linux-gnu-ld -r -T one-hunk.ld --gc-sections -e _start -o $(OUT)/program.elf \
+			$(OUT)/program.o $(OUT)/builtins.o $(patsubst %.s,$(OUT)/%.o,$(notdir $(ASSEMBLY)))'
 	$(CONTAINER) run --rm --platform linux/amd64 $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work \
-		$(VLINK_IMAGE) vlink -bamigahunk -Bstatic -s -o $(PROBE)/dinoshark-probe $(PROBE)/probe.elf
+		$(VLINK_IMAGE) vlink -bamigahunk -Bstatic -s -o $(OUT)/dinoshark-$(NAME) $(OUT)/program.elf
 
 clean:
 	rm -rf $(BUILD)
