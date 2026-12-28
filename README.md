@@ -12,7 +12,7 @@ Su iPhone e iPad: aprilo in Safari, poi *Condividi → Aggiungi alla schermata H
 - Web: `trunk serve` e poi http://127.0.0.1:8080
 - Test con copertura: `cargo llvm-cov --workspace`
 
-Le scelte di architettura sono in [docs/adr](docs/adr/README.md).
+Le scelte di architettura sono in [docs/adr](docs/adr/README.md). Le regole per disegnare la grafica sono nella [guida alla pixel art](docs/guida-pixel-art.md).
 
 ## Licenza
 
