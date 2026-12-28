@@ -16,7 +16,7 @@ pub use critter::{Critter, Species};
 pub use food::{Food, Rainbow};
 pub use intent::{Horizontal, Intent};
 pub use level::{Level, LevelError, Tile};
-pub use progress::{DAYS_PER_WORLD, Progress};
+pub use progress::{DAYS_PER_WORLD, Progress, RAINBOW_WORLD, SaveError};
 pub use simulation::Simulation;
 pub use tuning::Tuning;
 

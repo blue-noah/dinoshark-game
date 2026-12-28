@@ -40,6 +40,12 @@ impl Rainbow {
             Self::Violet => "violet",
         }
     }
+
+    /// Il colore con questo nome, se c'è.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|color| color.name() == name)
+    }
 }
 
 /// Un cibo sano. Per ora quelli dei primi due mondi, rosso e arancione.
@@ -159,6 +165,14 @@ mod tests {
         assert_eq!(names.len(), Rainbow::ALL.len());
         assert_eq!(Rainbow::Red.name(), "red");
         assert_eq!(Rainbow::Violet.name(), "violet");
+    }
+
+    #[test]
+    fn given_every_color_when_reading_its_name_back_then_the_same_color_comes_out() {
+        for color in Rainbow::ALL {
+            assert_eq!(Rainbow::from_name(color.name()), Some(color));
+        }
+        assert_eq!(Rainbow::from_name("pink"), None);
     }
 
     #[test]

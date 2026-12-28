@@ -21,6 +21,7 @@ pub mod palette;
 pub mod parallax;
 pub mod place;
 pub mod recap;
+pub mod save;
 pub mod shadow;
 pub mod shake;
 pub mod sky;
@@ -42,6 +43,7 @@ impl Plugin for GamePlugin {
             art::ArtPlugin,
             level_asset::LevelAssetPlugin,
             day::DayPlugin,
+            save::SavePlugin,
             input::InputPlugin,
             view::ViewPlugin,
             daylight::DaylightPlugin,
