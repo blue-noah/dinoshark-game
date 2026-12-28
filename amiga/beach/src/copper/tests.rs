@@ -1,5 +1,5 @@
 use super::*;
-use crate::art::{SCENERY_COLORS, halves, sky};
+use crate::art::{BACKGROUND_COLORS, SCENERY_COLORS, halves, sky};
 
 /// Le istruzioni della lista, a coppie di parole.
 fn instructions(words: &[u16]) -> Vec<[u16; 2]> {
@@ -55,7 +55,11 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
 
     let colours = palette(&words);
     assert_eq!(colours[0], sky(0));
-    assert_eq!(colours[1..64], SCENERY_COLORS);
+    assert_eq!(colours[1..16], SCENERY_COLORS);
+    // Lo sfondo dal 17: il 16 è il trasparente del secondo playfield.
+    assert_eq!(colours[17..32], BACKGROUND_COLORS);
+    assert_eq!(colours[16], 0);
+    assert!(colours[32..64].iter().all(|colour| *colour == 0));
     // Il dinoshark nel banco dei dispari, da 64; gli animaletti negli sprite 2, 4, 5, 6 e 7: i pari
     // nel banco da 80, i dispari in quello da 64, quattro colori a coppia.
     assert_eq!(colours[65..65 + DINOSHARK_COLORS.len()], DINOSHARK_COLORS);
@@ -86,7 +90,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     assert_eq!(moved(&words, register::FMODE), Some(FMODE));
     assert_eq!(moved(&words, register::BPLCON4), Some(BPLCON4));
     assert_eq!(moved(&words, register::BPL1MOD), Some(232 - 48));
-    assert_eq!(moved(&words, register::BPL2MOD), Some(232 - 48));
+    assert_eq!(moved(&words, register::BPL2MOD), Some(152 - 48));
     assert_eq!(moved(&words, register::SPR0PTH), Some(0x0001));
     assert_eq!(moved(&words, register::SPR0PTH + 2), Some(0x2340));
     assert_eq!(moved(&words, register::SPR0PTH + 28), Some(0x0005));
@@ -138,23 +142,112 @@ fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_
     assert!(waits[wrap..].iter().all(|row| *row < 0x2C));
 }
 
+/// L'indirizzo a 32 bit del puntatore `index` dei bitplane, da `BPL1PT`.
+fn pointer(words: &[u16], index: u16) -> u32 {
+    let high = u32::from(moved(words, register::BPL1PTH + 4 * index).unwrap());
+    let low = u32::from(moved(words, register::BPL1PTH + 4 * index + 2).unwrap());
+    high << 16 | low
+}
+
 #[test]
-fn given_a_scroll_when_aiming_the_list_then_scroll_and_plane_pointers_follow() {
+fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
     let geometry = Geometry::new(72);
     let (mut words, layout) = build(geometry, [0; 8]);
-    let fetch = Fetch::new(37);
+    let front = Fetch::new(37);
+    let back = backdrop::fetches(300, 7);
 
-    aim(&mut words, layout, geometry, 0x0002_0000, fetch);
+    aim(
+        &mut words,
+        layout,
+        geometry,
+        Aim {
+            planes: 0x0002_0000,
+            front,
+            background: 0x0010_0000,
+            back,
+        },
+    );
 
-    assert_eq!(moved(&words, register::BPLCON1), Some(fetch.delay));
-    let plane = |index: u16| {
-        let high = u32::from(moved(&words, register::BPL1PTH + 4 * index).unwrap());
-        let low = u32::from(moved(&words, register::BPL1PTH + 4 * index + 2).unwrap());
-        high << 16 | low
-    };
+    assert_eq!(
+        moved(&words, register::BPLCON1),
+        Some(front.front() | back[0].back())
+    );
     for index in 0..4 {
-        let offset = u32::try_from(fetch.offset).unwrap();
+        // I dispari sono il livello, i pari lo sfondo nella sua prima fascia.
+        let offset = u32::try_from(front.offset).unwrap();
         let expected = 0x0002_0000 + u32::from(index) * 232 * 256 + offset;
-        assert_eq!(plane(index), expected, "piano {index}");
+        assert_eq!(pointer(&words, 2 * index), expected, "piano {index}");
+        let offset = u32::try_from(back[0].offset).unwrap();
+        let expected = 0x0010_0000 + u32::from(index) * 152 * 256 + offset;
+        assert_eq!(pointer(&words, 2 * index + 1), expected, "sfondo {index}");
+    }
+}
+
+#[test]
+fn given_the_bands_when_aiming_the_list_then_each_one_jumps_to_its_scroll_on_its_line() {
+    let geometry = Geometry::new(72);
+    let (mut words, layout) = build(geometry, [0; 8]);
+    let front = Fetch::new(500);
+    let back = backdrop::fetches(500, 1234);
+    aim(
+        &mut words,
+        layout,
+        geometry,
+        Aim {
+            planes: 0,
+            front,
+            background: 0,
+            back,
+        },
+    );
+
+    // Si seguono le istruzioni: dopo ogni attesa, la riga; il modulo di ogni riga sposta il
+    // puntatore dello sfondo per la riga dopo.
+    let mut line = 0;
+    let mut wrapped = false;
+    let mut modulo: u16 = 152 - 48;
+    let mut scroll = front.front() | back[0].back();
+    let mut offset = i32::try_from(back[0].offset).unwrap();
+    let mut seen = Vec::new();
+    let list = instructions(&words);
+    let first_wait = list.iter().position(|[first, _]| first & 1 == 1).unwrap();
+    for [first, second] in &list[first_wait..] {
+        if first & 1 == 1 {
+            if [*first, *second] == WRAP {
+                wrapped = true;
+                continue;
+            }
+            if [*first, *second] == END {
+                break;
+            }
+            let beam = i32::from(first >> 8) + if wrapped { 256 } else { 0 };
+            let next = beam - TOP;
+            // Le righe fra un'attesa e l'altra.
+            while line < next {
+                seen.push((line, scroll, offset));
+                offset += 48 + i32::from(modulo.cast_signed());
+                offset -= 152;
+                line += 1;
+            }
+        } else if *first == register::BPL2MOD {
+            modulo = *second;
+        } else if *first == register::BPLCON1 {
+            scroll = *second;
+        }
+    }
+    for (band, fetch) in BANDS.iter().zip(back) {
+        let (_, scroll, offset) = seen[band.line];
+        assert_eq!(
+            scroll,
+            front.front() | fetch.back(),
+            "fascia dalla riga {}",
+            band.line
+        );
+        assert_eq!(
+            offset,
+            i32::try_from(fetch.offset).unwrap(),
+            "fascia dalla riga {}",
+            band.line
+        );
     }
 }

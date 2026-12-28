@@ -3,8 +3,11 @@
 //! Il primo livello della spiaggia in bassa risoluzione PAL, 320 × 256 punti:
 //!
 //! - **il cielo** è una sfumatura del copper, che cambia il colore di fondo riga per riga;
-//! - **il livello** è disegnato una volta sola in sei bitplane larghi quanto tutto il livello,
-//!   e scorre spostando i puntatori dei bitplane e il ritardo fine di `BPLCON1`;
+//! - **lo sfondo** è il secondo playfield: la spiaggia del gioco a fasce, che il copper fa
+//!   scorrere ognuna alla sua velocità (ADR 0033);
+//! - **il livello** è il primo playfield, disegnato una volta sola in quattro bitplane larghi
+//!   quanto tutto il livello, e scorre spostando i puntatori dei bitplane e il ritardo fine di
+//!   `BPLCON1`;
 //! - **il dinoshark e gli animaletti** sono sprite hardware, con i disegni del gioco ridotti dagli
 //!   SVG (ADR 0029), mossi dal core vero (`dinoshark_core`): li comanda il joystick nella porta 2
 //!   (ADR 0031) o, finché nessuno lo tocca, un pilota automatico.
@@ -17,6 +20,7 @@
 extern crate alloc;
 
 pub mod art;
+pub mod backdrop;
 pub mod cast;
 pub mod copper;
 pub mod gait;

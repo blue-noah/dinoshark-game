@@ -22,28 +22,36 @@ fn given_the_dinoshark_when_placing_the_camera_then_it_stays_in_the_middle_insid
 fn given_scrolls_when_reading_the_planes_then_the_left_edge_shows_the_wanted_point() {
     for scroll in [0, 1, 7, 15, 16, 17, 63, 64, 65, 340, 1408] {
         let fetch = Fetch::new(scroll);
-        let low = fetch.delay & 0xF;
-        let high = fetch.delay >> 10 & 3;
-        let delay = i32::from(high << 4 | low);
+        let shift = i32::from(fetch.shift);
         let block = i32::try_from(fetch.offset / 8).unwrap();
 
-        assert_eq!(64 * block + 64 - delay, scroll + 64, "scorrimento {scroll}");
-        assert!((0..64).contains(&delay));
+        assert_eq!(64 * block + 64 - shift, scroll + 64, "scorrimento {scroll}");
+        assert!((0..64).contains(&shift));
         assert_eq!(fetch.offset % 8, 0);
-        // I due gruppi di piani hanno lo stesso ritardo.
-        assert_eq!(fetch.delay >> 4 & 0xF, low);
-        assert_eq!(fetch.delay >> 14, high);
     }
     assert_eq!(
         Fetch::new(0),
         Fetch {
             offset: 0,
-            delay: 0
+            shift: 0
         }
     );
-    assert_eq!(delay(63), 0xCCFF);
-    assert_eq!(delay(5), 0x0055);
-    assert_eq!(delay(16), 0x4400);
+}
+
+#[test]
+fn given_a_delay_when_splitting_it_for_bplcon1_then_each_playfield_gets_its_bits() {
+    let fetch = Fetch {
+        offset: 0,
+        shift: 63,
+    };
+    assert_eq!(fetch.front(), 0x0C0F);
+    assert_eq!(fetch.back(), 0xC0F0);
+    let fetch = Fetch {
+        offset: 0,
+        shift: 21,
+    };
+    assert_eq!(fetch.front(), 0x0405);
+    assert_eq!(fetch.back(), 0x4050);
 }
 
 #[test]

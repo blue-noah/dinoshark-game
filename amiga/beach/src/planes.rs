@@ -1,4 +1,5 @@
-//! I sei bitplane del livello: 64 colori, disegnati una volta sola e poi fatti scorrere.
+//! I quattro bitplane del livello, il primo playfield: 15 colori, disegnati una volta sola e poi
+//! fatti scorrere.
 //!
 //! Ogni piano è largo quanto tutto il livello più una parola vuota a sinistra, che serve allo
 //! scorrimento fine quando lo schermo è all'inizio del livello (vedi [`crate::view::Fetch`]), e alto
@@ -10,8 +11,8 @@ use crate::art::{Stamp, food_stamp, symbol, tile_stamp};
 use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 
-/// I bitplane: 64 colori, con `KILLEHB` acceso (vedi [`crate::copper`]).
-pub const PLANES: usize = 6;
+/// I bitplane del livello: il primo playfield, 15 colori più il trasparente (vedi [`crate::copper`]).
+pub const PLANES: usize = 4;
 
 /// Le misure dei bitplane di un livello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -9,7 +9,20 @@ use dinoshark_core::{Food, Level, Species, Tile};
 
 mod drawings;
 
-pub use drawings::{DINOSHARK_COLORS, SCENERY_COLORS};
+pub use drawings::{BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, DINOSHARK_COLORS, SCENERY_COLORS};
+
+/// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
+/// [`BACKGROUND_WIDTH`] punti (ADR 0033).
+pub static BACKGROUND: &[u8] = include_bytes!("art/background.bin");
+
+/// Una fascia dello sfondo: dalla riga `line` in giù scorre di `speed` 256esimi dei punti del
+/// terreno, e da sola di `drift` punti ogni 256 quadri.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Band {
+    pub line: usize,
+    pub speed: i32,
+    pub drift: i32,
+}
 
 use crate::planes::{PLANES, PlanarWord, planar};
 use crate::view::BLOCK;
