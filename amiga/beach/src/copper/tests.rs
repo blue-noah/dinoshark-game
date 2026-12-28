@@ -1,5 +1,5 @@
 use super::*;
-use crate::art::halves;
+use crate::art::{SCENERY_COLORS, halves, sky};
 
 /// Le istruzioni della lista, a coppie di parole.
 fn instructions(words: &[u16]) -> Vec<[u16; 2]> {
@@ -12,6 +12,53 @@ fn moved(words: &[u16], register: u16) -> Option<u16> {
         .into_iter()
         .find(|[first, _]| *first == register)
         .map(|[_, value]| value)
+}
+
+/// I 256 colori dell'AGA come li lascia la lista prima della prima attesa: una scrittura senza
+/// `LOCT` mette i 4 bit alti di ogni canale (e li copia nei bassi), una con `LOCT` i 4 bassi.
+fn palette(words: &[u16]) -> [u32; 256] {
+    let mut colours = [0u32; 256];
+    let mut control = 0;
+    for [register, value] in instructions(words) {
+        if register & 1 == 1 {
+            break;
+        }
+        if register == register::BPLCON3 {
+            control = value;
+        } else if (register::COLOR00..register::COLOR00 + 64).contains(&register) {
+            let index = usize::from((control >> 13) * 32 + (register - register::COLOR00) / 2);
+            let nibbles = [8, 4, 0].map(|shift| u32::from(value >> shift & 0xF));
+            colours[index] = if control & LOCT == 0 {
+                nibbles
+                    .iter()
+                    .fold(0, |colour, nibble| colour << 8 | nibble << 4 | nibble)
+            } else {
+                let high = colours[index] & 0xF0_F0F0;
+                high | nibbles[0] << 16 | nibbles[1] << 8 | nibbles[2]
+            };
+        }
+    }
+    colours
+}
+
+#[test]
+fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank() {
+    let (mut words, layout) = build(Geometry::new(72), [0; 8]);
+    let critters = [
+        [0x12_3456, 0x65_4321, 0xAB_CDEF],
+        [0x11_1111, 0x22_2222, 0x33_3333],
+    ];
+    paint_critters(&mut words, layout, critters);
+
+    let colours = palette(&words);
+    assert_eq!(colours[0], sky(0));
+    assert_eq!(colours[1..64], SCENERY_COLORS);
+    assert_eq!(colours[65..65 + DINOSHARK_COLORS.len()], DINOSHARK_COLORS);
+    assert_eq!(colours[73..76], critters[0]);
+    assert_eq!(colours[77..80], critters[1]);
+    assert_eq!(colours[64], 0);
+    assert_eq!(colours[72], 0);
+    assert!(colours[80..].iter().all(|colour| *colour == 0));
 }
 
 #[test]
@@ -34,17 +81,15 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     assert_eq!(moved(&words, register::SPR0PTH + 2), Some(0x2340));
     assert_eq!(moved(&words, register::SPR0PTH + 28), Some(0x0005));
     assert_eq!(moved(&words, register::SPR0PTH + 30), Some(0x6780));
-    assert_eq!(
-        moved(&words, register::COLOR00 + 2),
-        Some(halves(PALETTE[1]).0)
-    );
-    // Ogni colore si scrive due volte: i 4 bit alti, poi con LOCT acceso i 4 bassi.
+    assert_eq!(moved(&words, register::BPLCON2), Some(0x0224));
+    assert_eq!(moved(&words, register::BPLCON4), Some(0x0044));
+    // Un colore del banco 0 si scrive in quattro MOVE: i 4 bit alti, poi con LOCT i 4 bassi.
     let colour_one: Vec<[u16; 2]> = instructions(&words)
         .into_iter()
         .skip_while(|[register, _]| *register != register::COLOR00 + 2)
         .take(4)
         .collect();
-    let (high, low) = halves(PALETTE[1]);
+    let (high, low) = halves(SCENERY_COLORS[0]);
     assert_eq!(
         colour_one,
         [
@@ -54,40 +99,6 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
             [register::BPLCON3, BPLCON3],
         ]
     );
-    assert_eq!(
-        moved(&words, register::COLOR00 + 2 * 17),
-        Some(halves(DINOSHARK_COLORS[0]).0)
-    );
-    assert_eq!(
-        moved(&words, register::COLOR00 + 2 * 23),
-        Some(halves(DINOSHARK_COLORS[6]).0)
-    );
-    assert_eq!(moved(&words, register::COLOR00 + 2 * 24), None);
-}
-
-#[test]
-fn given_critter_colours_when_painting_them_then_both_halves_land_in_their_registers() {
-    let (mut words, layout) = build(Geometry::new(10), [0; 8]);
-    let colours = [
-        [0x12_3456, 0x65_4321, 0xAB_CDEF],
-        [0x11_1111, 0x22_2222, 0x33_3333],
-    ];
-    paint_critters(&mut words, layout, colours);
-
-    let list = instructions(&words);
-    for (index, colour) in [25, 26, 27, 29, 30, 31]
-        .into_iter()
-        .zip(colours.into_iter().flatten())
-    {
-        let register = register::COLOR00 + 2 * index;
-        let writes: Vec<u16> = list
-            .iter()
-            .filter(|[target, _]| *target == register)
-            .map(|[_, value]| *value)
-            .collect();
-        let (high, low) = halves(colour);
-        assert_eq!(writes, [high, low], "colore {index}");
-    }
 }
 
 #[test]
@@ -95,10 +106,9 @@ fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_
     let (words, _) = build(Geometry::new(10), [0; 8]);
     let list = instructions(&words);
 
-    let first_sky = list
-        .iter()
-        .position(|[register, _]| *register == register::COLOR00);
-    let sky = &list[first_sky.unwrap()..list.len() - 1];
+    // Il cielo comincia con il colore 0 della prima riga: le quattro MOVE prima della prima attesa.
+    let first_wait = list.iter().position(|[first, _]| first & 1 == 1).unwrap();
+    let sky = &list[first_wait - 4..list.len() - 1];
     assert_eq!(sky[0], [register::COLOR00, halves(crate::art::sky(0)).0]);
     assert_eq!(
         sky.iter()

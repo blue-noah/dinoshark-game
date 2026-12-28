@@ -8,9 +8,10 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, colours_const, declared_colours, drawing_const, keep_closest, parse_pam,
-    reduce, rows,
+    Colour, SUPERSAMPLE, colours_const, declared_colours, drawing_const, keep_closest,
+    merge_colours, nearest, parse_pam, reduce, rows,
 };
+use dinoshark_core::{Food, Species};
 
 /// Il dinoshark è largo 4/3 di una casella e alto una, come nel gioco: 21 × 16 punti.
 const DINOSHARK_SIZE: (usize, usize) = (21, 16);
@@ -31,7 +32,14 @@ const DINOSHARK_FRAMES: [(&str, &str); 8] = [
     ("JUMP", "jump"),
     ("FALL", "fall"),
 ];
-const SPECIES: [&str; 5] = ["crab", "snail", "imp", "hedgehog", "penguin"];
+/// I bitplane sono sei: 63 colori più lo 0, che è il cielo.
+const SCENERY_COLOURS: usize = 63;
+/// Il letto è largo 1,6 caselle, come nel gioco.
+const BED_SIZE: (usize, usize) = (26, 16);
+/// I cibi sono grandi 0,7 caselle, come nel gioco.
+const FOOD_SIZE: (usize, usize) = (11, 11);
+/// Le varianti delle caselle di terra: una per ogni combinazione di lati liberi.
+const GROUND_VARIANTS: usize = 16;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -93,7 +101,7 @@ fn generate(art: &Path) -> Result<String, String> {
     }
 
     let (width, height) = CRITTER_SIZE;
-    for species in SPECIES {
+    for species in Species::ALL.map(Species::name) {
         for suffix in ["", "_demon"] {
             let path = art.join(format!("critters/{species}{suffix}.svg"));
             let declared = declared_colours(&read(&path)?);
@@ -118,7 +126,121 @@ fn generate(art: &Path) -> Result<String, String> {
             );
         }
     }
+    scenery(art, &mut out)?;
     Ok(out)
+}
+
+/// Un disegno dello scenario: il nome della costante, l'SVG e le misure in punti.
+struct Piece {
+    name: String,
+    file: String,
+    width: usize,
+    height: usize,
+}
+
+impl Piece {
+    fn new(
+        name: impl Into<String>,
+        file: impl Into<String>,
+        (width, height): (usize, usize),
+    ) -> Self {
+        Self {
+            name: name.into(),
+            file: file.into(),
+            width,
+            height,
+        }
+    }
+}
+
+/// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane: tutti con gli stessi 63
+/// colori, i più fedeli all'insieme dei disegni.
+fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
+    let tile = (16, 16);
+    let mut pieces: Vec<Piece> = (0..GROUND_VARIANTS)
+        .map(|open| {
+            Piece::new(
+                format!("GROUND_{open:02}"),
+                format!("ground/beach/ground_{open:02}.svg"),
+                tile,
+            )
+        })
+        .collect();
+    pieces.push(Piece::new("BRIDGE", "bridge.svg", tile));
+    pieces.push(Piece::new("BRIDGE_END", "bridge_end.svg", tile));
+    pieces.push(Piece::new("BED", "bed.svg", BED_SIZE));
+    for food in Food::ALL {
+        let name = food.name();
+        pieces.push(Piece::new(
+            format!("FOOD_{}", name.to_uppercase()),
+            format!("food/{name}.svg"),
+            FOOD_SIZE,
+        ));
+    }
+
+    let mut drawn: Vec<Vec<Option<Colour>>> = Vec::new();
+    let mut counts: Vec<(Colour, u64)> = Vec::new();
+    for piece in &pieces {
+        let path = art.join(&piece.file);
+        let declared = declared_colours(&read(&path)?);
+        let image = rasterize(&path, piece.width, piece.height)?;
+        let points: Vec<Option<Colour>> = reduce(&image, piece.width, piece.height, &declared)
+            .into_iter()
+            .map(|point| point.map(|index| declared[index]))
+            .collect();
+        counts.extend(points.iter().flatten().map(|colour| (*colour, 1)));
+        drawn.push(points);
+    }
+    let palette = merge_colours(&counts, SCENERY_COLOURS);
+    let _ = write!(
+        out,
+        "\n{}",
+        colours_const(
+            "SCENERY_COLORS",
+            "I colori dello scenario, dall'1 dei bitplane in poi: lo 0 è il cielo.",
+            &palette
+        )
+    );
+    for (piece, points) in pieces.iter().zip(&drawn) {
+        let indices: Vec<Option<usize>> = points
+            .iter()
+            .map(|point| point.map(|colour| nearest(&palette, colour)))
+            .collect();
+        let comment = format!("`{}`.", piece.file);
+        let _ = write!(
+            out,
+            "\n{}",
+            drawing_const(&piece.name, &comment, &rows(&indices, piece.width))
+        );
+    }
+    let list = |names: Vec<String>| {
+        names
+            .iter()
+            .map(|name| format!("&{name}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let grounds = list(
+        (0..GROUND_VARIANTS)
+            .map(|open| format!("GROUND_{open:02}"))
+            .collect(),
+    );
+    let foods = list(
+        Food::ALL
+            .iter()
+            .map(|food| format!("FOOD_{}", food.name().to_uppercase()))
+            .collect(),
+    );
+    let _ = write!(
+        out,
+        "\n/// Le caselle di terra, per lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra.\n\
+         pub const GROUNDS: [&[&str; 16]; {GROUND_VARIANTS}] = [{grounds}];\n\
+         \n/// I cibi, nell'ordine di `Food::ALL`.\n\
+         pub const FOODS: [&[&str; {}]; {}] = [{foods}];\n",
+        FOOD_SIZE.1,
+        Food::ALL.len(),
+    );
+    Ok(())
 }
 
 fn read(path: &Path) -> Result<String, String> {

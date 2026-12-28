@@ -1,17 +1,16 @@
-//! I quattro bitplane del livello: 16 colori, disegnati una volta sola e poi fatti scorrere.
+//! I sei bitplane del livello: 64 colori, disegnati una volta sola e poi fatti scorrere.
 //!
 //! Ogni piano è largo quanto tutto il livello più una parola vuota a sinistra, che serve allo
 //! scorrimento fine quando lo schermo è all'inizio del livello (vedi [`crate::view::Fetch`]), e alto
-//! quanto lo schermo. Il livello sta in fondo: sopra c'è il cielo, cioè il colore 0. Una casella è
-//! larga 16 punti, cioè una parola per riga e per piano: si scrive a parole intere.
+//! quanto lo schermo. Il livello sta in fondo: sopra c'è il cielo, cioè il colore 0.
 
 use dinoshark_core::Level;
 
-use crate::art::{Look, look, pixel};
+use crate::art::{Stamp, food_stamp, symbol, tile_stamp};
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 
-/// I bitplane: 16 colori.
-pub const PLANES: usize = 4;
+/// I bitplane: 64 colori, con `KILLEHB` acceso (vedi [`crate::copper`]).
+pub const PLANES: usize = 6;
 
 /// Le misure dei bitplane di un livello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,46 +51,111 @@ impl Geometry {
     }
 }
 
+/// Una parola di un disegno pronta per i bitplane: la maschera dei punti disegnati, poi i loro bit
+/// nei sei piani.
+pub type PlanarWord = [u16; 1 + PLANES];
+
+/// Il disegno `rows` in parole per i bitplane, calcolato dal compilatore: spostato di `shift` punti
+/// (da 0 a 15) a destra nella prima parola, girato se `mirrored`, in `WORDS` parole per riga.
+#[must_use]
+// Nel calcolo del compilatore non si possono usare `From` e `try_from`: i valori sono piccoli.
+#[allow(clippy::cast_lossless, clippy::cast_possible_truncation)]
+pub const fn planar<const ROWS: usize, const WORDS: usize>(
+    rows: &[&str; ROWS],
+    shift: usize,
+    mirrored: bool,
+) -> [[PlanarWord; WORDS]; ROWS] {
+    let mut out = [[[0; 1 + PLANES]; WORDS]; ROWS];
+    let mut row = 0;
+    while row < ROWS {
+        let points = rows[row].as_bytes();
+        let mut column = 0;
+        while column < points.len() {
+            let source = if mirrored {
+                points.len() - 1 - column
+            } else {
+                column
+            };
+            let colour = symbol(points[source]);
+            let bit = shift + column;
+            if colour != 0 && bit / 16 < WORDS {
+                let point = 0x8000_u16 >> (bit % 16);
+                let word = &mut out[row][bit / 16];
+                word[0] |= point;
+                let mut plane = 0;
+                while plane < PLANES {
+                    if colour >> plane & 1 == 1 {
+                        word[1 + plane] |= point;
+                    }
+                    plane += 1;
+                }
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    out
+}
+
 /// Disegna tutto il livello, cibi compresi, in `planes`, che è vuoto e lungo [`Geometry::bytes`].
 pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
     for y in 0..level.height() {
         for x in 0..level.width() {
-            paint_tile(planes, geometry, x, y, look(level, x, y));
-        }
-    }
-    for (tile, _) in level.foods() {
-        paint_tile(planes, geometry, tile.x, tile.y, Look::Fruit);
-    }
-}
-
-/// Disegna la casella `(x, y)` del livello con l'aspetto `look`, che sostituisce quello di prima.
-pub fn paint_tile(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, look: Look) {
-    let Some(start) = geometry.tile_offset(x, y) else {
-        return;
-    };
-    let rows = TILE.unsigned_abs() as usize;
-    for row in 0..rows {
-        let words = row_words(look, row);
-        for (plane, word) in words.into_iter().enumerate() {
-            let at = plane * geometry.plane_bytes() + start + row * geometry.row_bytes;
-            planes[at..at + 2].copy_from_slice(&word.to_be_bytes());
-        }
-    }
-}
-
-/// Le quattro parole, una per piano, di una riga di una casella: il bit `p` del colore di ogni
-/// punto va nel piano `p`, il primo punto nel bit più alto.
-fn row_words(look: Look, row: usize) -> [u16; PLANES] {
-    let mut words = [0; PLANES];
-    for x in 0..16 {
-        let colour = pixel(look, x, row);
-        for (plane, word) in words.iter_mut().enumerate() {
-            if colour >> plane & 1 == 1 {
-                *word |= 0x8000 >> x;
+            if let Some(stamp) = tile_stamp(level, x, y) {
+                paint_stamp(planes, geometry, x, y, stamp);
             }
         }
     }
-    words
+    for (tile, food) in level.foods() {
+        paint_stamp(planes, geometry, tile.x, tile.y, food_stamp(*food));
+    }
+}
+
+/// Disegna `stamp` nella sua posizione rispetto alla casella `(x, y)` del livello, con le sue parole
+/// già pronte: ogni parola di ogni piano si legge e si scrive una volta sola. I punti trasparenti
+/// lasciano quello che c'è; le parole fuori dai bitplane non si disegnano.
+pub fn paint_stamp(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, stamp: Stamp) {
+    let top = SCREEN_HEIGHT - TILE * (y + 1) + stamp.top;
+    // La parola vuota a sinistra sposta il livello di una parola nei bitplane.
+    let first = x + 1 + stamp.left.div_euclid(16);
+    let columns = geometry.row_bytes / 2;
+    for (row, words) in stamp.words.chunks(stamp.width.max(1)).enumerate() {
+        let Ok(line) = usize::try_from(top + i32::try_from(row).unwrap_or(0)) else {
+            continue;
+        };
+        if line >= SCREEN_HEIGHT.unsigned_abs() as usize {
+            continue;
+        }
+        for (index, word) in words.iter().enumerate() {
+            let column = usize::try_from(first + i32::try_from(index).unwrap_or(0));
+            let Ok(column) = column else {
+                continue;
+            };
+            if column >= columns || word[0] == 0 {
+                continue;
+            }
+            let at = line * geometry.row_bytes + 2 * column;
+            for plane in 0..PLANES {
+                let start = plane * geometry.plane_bytes() + at;
+                let old = u16::from_be_bytes([planes[start], planes[start + 1]]);
+                let new = old & !word[0] | word[1 + plane];
+                planes[start..start + 2].copy_from_slice(&new.to_be_bytes());
+            }
+        }
+    }
+}
+
+/// Rimette il cielo nella casella `(x, y)` del livello, se sta sullo schermo.
+pub fn clear_tile(planes: &mut [u8], geometry: Geometry, x: i32, y: i32) {
+    let Some(start) = geometry.tile_offset(x, y) else {
+        return;
+    };
+    for row in 0..TILE.unsigned_abs() as usize {
+        for plane in 0..PLANES {
+            let at = plane * geometry.plane_bytes() + start + row * geometry.row_bytes;
+            planes[at..at + 2].fill(0);
+        }
+    }
 }
 
 #[cfg(test)]

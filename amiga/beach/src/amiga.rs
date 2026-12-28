@@ -13,13 +13,13 @@ use dinoshark_amiga_rt::{frames, print};
 use dinoshark_core::{Level, Simulation, Tuning};
 
 use crate::LEVEL;
-use crate::art::{Look, critter};
+use crate::art::critter;
 use crate::cast::{Kind, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
 use crate::gallery::{Gallery, ROWS};
 use crate::pilot::Pilot;
-use crate::planes::{Geometry, paint_level, paint_tile};
+use crate::planes::{Geometry, clear_tile, paint_level};
 use crate::sprite;
 use crate::view::{Fetch, Pacer, camera, screen_point};
 
@@ -191,41 +191,82 @@ pub extern "C" fn _start() -> i32 {
     code
 }
 
-/// Prepara lo schermo in Chip, lo mostra per tutta la giornata e lo restituisce.
+/// Spegne lo schermo del sistema, gioca la giornata sul nostro e poi lo riaccende.
+///
+/// Lo schermo del sistema si spegne prima di preparare il nostro: sull'A1200 di serie tutta la
+/// memoria è Chip, e i suoi bitplane lascerebbero al processore pochi cicli per disegnare il livello.
 fn show(exec: u32, graphics: u32, level: Level) -> i32 {
-    let geometry = Geometry::new(level.width());
-    let (Some(mut planes), Some(chip)) = (
-        Chip::new(exec, geometry.bytes()),
-        Chip::new(exec, 2 * Sprites::WORDS),
-    ) else {
-        print(b"spiaggia: manca memoria Chip\n\0", 0, 0);
-        return 20;
-    };
-    let mut sprites = Sprites { chip };
-    paint_level(planes.bytes(), geometry, &level);
-    let (list, layout) = copper::build(geometry, sprites.pointers());
-    let Some(mut copper_chip) = Chip::new(exec, 2 * list.len()) else {
-        print(b"spiaggia: manca memoria Chip\n\0", 0, 0);
-        return 20;
-    };
-    copper_chip.words().copy_from_slice(&list);
-
-    let mut day = Day::new(level);
-    day.draw(&mut copper_chip, layout, geometry, &planes, &mut sprites);
-
-    // SAFETY: le funzioni di graphics.library ed exec.library, con i loro argomenti.
+    // SAFETY: le funzioni di graphics.library, con i loro argomenti.
     let old_view = unsafe { read_volatile((graphics + ACTI_VIEW) as *const u32) };
     unsafe {
         call(graphics, LOAD_VIEW, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
-        call(exec, FORBID, 0, 0, 0, 0);
     }
+    let outcome = play_day(exec, graphics, level);
+    // SAFETY: come sopra.
+    unsafe {
+        call(graphics, LOAD_VIEW, 0, 0, 0, old_view);
+        call(graphics, WAIT_TOF, 0, 0, 0, 0);
+        call(graphics, WAIT_TOF, 0, 0, 0, 0);
+    }
+    let Some(outcome) = outcome else {
+        print(b"spiaggia: manca memoria Chip\n\0", 0, 0);
+        return 20;
+    };
+    let day = &outcome.day;
+    print(
+        b"spiaggia: %ld quadri, %ld passi\n\0",
+        day.frames,
+        day.ticks,
+    );
+    print(
+        b"spiaggia: %ld quadri da 1/50 s sul CIA, riga piu' tarda %ld\n\0",
+        outcome.elapsed,
+        outcome.busiest,
+    );
+    print(b"spiaggia: pronta in %ld quadri\n\0", outcome.prepared, 0);
+    print(
+        b"spiaggia: a letto %ld, cibi mangiati %ld\n\0",
+        u32::from(day.simulation.day_over()),
+        day.meals(),
+    );
+    if day.simulation.day_over() { 0 } else { 5 }
+}
+
+/// Com'è andata la giornata, e quanto è costata.
+struct Outcome {
+    day: Day,
+    /// I quadri per preparare lo schermo, per giocare e la riga più tarda del lavoro.
+    prepared: u32,
+    elapsed: u32,
+    busiest: u32,
+}
+
+/// Prepara lo schermo in Chip e gioca la giornata, con il copper nostro; `None` se manca memoria.
+fn play_day(exec: u32, graphics: u32, level: Level) -> Option<Outcome> {
+    let preparing = frames();
+    let geometry = Geometry::new(level.width());
+    let mut planes = Chip::new(exec, geometry.bytes())?;
+    let mut sprites = Sprites {
+        chip: Chip::new(exec, 2 * Sprites::WORDS)?,
+    };
+    paint_level(planes.bytes(), geometry, &level);
+    let (list, layout) = copper::build(geometry, sprites.pointers());
+    let mut copper_chip = Chip::new(exec, 2 * list.len())?;
+    copper_chip.words().copy_from_slice(&list);
+
+    let mut day = Day::new(level);
+    day.draw(&mut copper_chip, layout, geometry, &planes, &mut sprites);
+
+    // SAFETY: Forbid di exec.library.
+    unsafe { call(exec, FORBID, 0, 0, 0, 0) };
     let old_dma = read_custom(DMACONR);
     start_copper(copper_chip.address);
     write_custom(DMACON, DMA_SET | DMA_NEEDED);
 
     let started = frames();
+    let prepared = started.wrapping_sub(preparing) & 0x00FF_FFFF;
     let busiest = day.play(
         &mut copper_chip,
         layout,
@@ -235,35 +276,19 @@ fn show(exec: u32, graphics: u32, level: Level) -> i32 {
     );
     let elapsed = frames().wrapping_sub(started) & 0x00FF_FFFF;
 
-    // SAFETY: la lista del sistema, se graphics.library la dà, e le sue funzioni.
+    // SAFETY: la lista del sistema, se graphics.library la dà, e Permit di exec.library.
     let copinit = unsafe { read_volatile((graphics + COPINIT) as *const u32) };
     if copinit != 0 {
         start_copper(copinit);
     }
     write_custom(DMACON, DMA_NEEDED & !old_dma);
-    unsafe {
-        call(exec, PERMIT, 0, 0, 0, 0);
-        call(graphics, LOAD_VIEW, 0, 0, 0, old_view);
-        call(graphics, WAIT_TOF, 0, 0, 0, 0);
-        call(graphics, WAIT_TOF, 0, 0, 0, 0);
-    }
-
-    print(
-        b"spiaggia: %ld quadri, %ld passi\n\0",
-        day.frames,
-        day.ticks,
-    );
-    print(
-        b"spiaggia: %ld quadri da 1/50 s sul CIA, riga piu' tarda %ld\n\0",
+    unsafe { call(exec, PERMIT, 0, 0, 0, 0) };
+    Some(Outcome {
+        day,
+        prepared,
         elapsed,
         busiest,
-    );
-    print(
-        b"spiaggia: a letto %ld, cibi mangiati %ld\n\0",
-        u32::from(day.simulation.day_over()),
-        day.meals(),
-    );
-    if day.simulation.day_over() { 0 } else { 5 }
+    })
 }
 
 /// Fa eseguire al copper la lista all'indirizzo `list`, da subito.
@@ -297,7 +322,7 @@ impl Day {
             erased,
             facing_right: true,
             gait: Gait::default(),
-            gallery: Gallery::new(),
+            gallery: Gallery,
             frames: 0,
             ticks: 0,
         }
@@ -415,7 +440,7 @@ impl Day {
     fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Chip) {
         for (index, (tile, _)) in self.simulation.level().foods().iter().enumerate() {
             if self.simulation.is_eaten(index) && !self.erased[index] {
-                paint_tile(planes.bytes(), geometry, tile.x, tile.y, Look::Empty);
+                clear_tile(planes.bytes(), geometry, tile.x, tile.y);
                 self.erased[index] = true;
             }
         }

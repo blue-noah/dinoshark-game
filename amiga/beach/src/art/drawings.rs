@@ -387,3 +387,901 @@ pub const PENGUIN_DEMON: [&str; 16] = [
     "....11122211....",
     "....12111121....",
 ];
+
+/// I colori dello scenario, dall'1 dei bitplane in poi: lo 0 è il cielo.
+pub const SCENERY_COLORS: [u32; 63] = [
+    0x1F_6B2A, 0x23_449C, 0x2F_7D32, 0x34_1357, 0x3E_9B3A, 0x3F_8A32, 0x3F_A34A, 0x4A_7BE8,
+    0x4B_8A1F, 0x4F_1C78, 0x4F_6FE0, 0x5A_4120, 0x5C_2382, 0x65_BDFF, 0x6C_C04A, 0x6E_4426,
+    0x6F_CF3A, 0x75_D079, 0x7A_3DB5, 0x7A_4A6A, 0x7C_CF3C, 0x8C_1428, 0x8E_3FC4, 0x8E_D64A,
+    0x9A_6640, 0x9B_D66A, 0x9C_1D4A, 0x9C_1F33, 0xA0_4ACB, 0xA3_221A, 0xA6_4FD6, 0xB0_7A4F,
+    0xB5_5A0A, 0xB5_980F, 0xC0_6F1A, 0xC4_925F, 0xC9_8BB0, 0xD3_CBE6, 0xD5_9BFF, 0xD9_2B45,
+    0xD9_9A12, 0xE0_303F, 0xE4_DEF2, 0xE5_262F, 0xE8_336E, 0xE8_384F, 0xEF_3B2D, 0xF1_9CC0,
+    0xF2_445A, 0xF7_E8F0, 0xFC_9E47, 0xFF_8C1A, 0xFF_8E86, 0xFF_9A1F, 0xFF_A133, 0xFF_AD4D,
+    0xFF_C928, 0xFF_D43B, 0xFF_D84A, 0xFF_E23D, 0xFF_F6D6, 0xFF_FBE6, 0xFF_FFFF,
+];
+
+/// `ground/beach/ground_00.svg`.
+pub const GROUND_00: [&str; 16] = [
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwpwwwwwwwpwww",
+    "wwwwpwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwpwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwppwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwpwwww",
+    "wwwwppwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+];
+
+/// `ground/beach/ground_01.svg`.
+pub const GROUND_01: [&str; 16] = [
+    "6666666666666666",
+    "ffffffffffffffff",
+    "ffffffffffffffff",
+    "ffffffffffffffff",
+    "6666666666666666",
+    "AAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAA",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwpwwww",
+    "wwwwppwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+];
+
+/// `ground/beach/ground_02.svg`.
+pub const GROUND_02: [&str; 16] = [
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwpwwwwwwwpwwg",
+    "wwwwpwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwpwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwppwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwpwwwg",
+    "wwwwppwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+];
+
+/// `ground/beach/ground_03.svg`.
+pub const GROUND_03: [&str; 16] = [
+    "66666666666666..",
+    "ffffffffffffff6.",
+    "fffffffffffffff6",
+    "fffffffffffffff6",
+    "6666666666666666",
+    "AAAAAAAAAAAAAAA6",
+    "AAAAAAAAAAAAAAAg",
+    "AAAAAAAAAAAAAAAg",
+    "AAAAAAAAAAAAAAAg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwpwwwg",
+    "wwwwppwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+];
+
+/// `ground/beach/ground_04.svg`.
+pub const GROUND_04: [&str; 16] = [
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwpwwwwwwwpwww",
+    "wwwwpwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwpwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwppwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwpwwww",
+    "pppppppppppppppp",
+    "pppppppppppppppp",
+    "pppppppppppppppp",
+    "gggggggggggggggg",
+];
+
+/// `ground/beach/ground_05.svg`.
+pub const GROUND_05: [&str; 16] = [
+    "6666666666666666",
+    "ffffffffffffffff",
+    "ffffffffffffffff",
+    "ffffffffffffffff",
+    "6666666666666666",
+    "AAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAA",
+    "wwwppwwwwwwwwwww",
+    "wwwwwwwwwwwwwwww",
+    "wwwwwwwwwwwpwwww",
+    "pppppppppppppppp",
+    "pppppppppppppppp",
+    "pppppppppppppppp",
+    "gggggggggggggggg",
+];
+
+/// `ground/beach/ground_06.svg`.
+pub const GROUND_06: [&str; 16] = [
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwpwwwwwwwpwwg",
+    "wwwwpwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwpwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwppwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwpwwwg",
+    "pppppppppppppppg",
+    "pppppppppppppppg",
+    "ppppppppppppppg.",
+    "gggggggggggggg..",
+];
+
+/// `ground/beach/ground_07.svg`.
+pub const GROUND_07: [&str; 16] = [
+    "66666666666666..",
+    "ffffffffffffff6.",
+    "fffffffffffffff6",
+    "fffffffffffffff6",
+    "6666666666666666",
+    "AAAAAAAAAAAAAAA6",
+    "AAAAAAAAAAAAAAAg",
+    "AAAAAAAAAAAAAAAg",
+    "AAAAAAAAAAAAAAAg",
+    "wwwppwwwwwwwwwwg",
+    "wwwwwwwwwwwwwwwg",
+    "wwwwwwwwwwwpwwwg",
+    "pppppppppppppppg",
+    "pppppppppppppppg",
+    "ppppppppppppppg.",
+    "gggggggggggggg..",
+];
+
+/// `ground/beach/ground_08.svg`.
+pub const GROUND_08: [&str; 16] = [
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwpwwwwwwwpwww",
+    "gwwwpwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwpwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwppwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwpwwww",
+    "gwwwppwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+];
+
+/// `ground/beach/ground_09.svg`.
+pub const GROUND_09: [&str; 16] = [
+    "..66666666666666",
+    ".6ffffffffffffff",
+    "6fffffffffffffff",
+    "6fffffffffffffff",
+    "6666666666666666",
+    "6AAAAAAAAAAAAAAA",
+    "gAAAAAAAAAAAAAAA",
+    "gAAAAAAAAAAAAAAA",
+    "gAAAAAAAAAAAAAAA",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwpwwww",
+    "gwwwppwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+];
+
+/// `ground/beach/ground_10.svg`.
+pub const GROUND_10: [&str; 16] = [
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwpwwwwwwwpwwg",
+    "gwwwpwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwpwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwppwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwpwwwg",
+    "gwwwppwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+];
+
+/// `ground/beach/ground_11.svg`.
+pub const GROUND_11: [&str; 16] = [
+    "..666666666666..",
+    ".6ffffffffffff6.",
+    "6ffffffffffffff6",
+    "6ffffffffffffff6",
+    "6666666666666666",
+    "6AAAAAAAAAAAAAA6",
+    "gAAAAAAAAAAAAAAg",
+    "gAAAAAAAAAAAAAAg",
+    "gAAAAAAAAAAAAAAg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwpwwwg",
+    "gwwwppwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+];
+
+/// `ground/beach/ground_12.svg`.
+pub const GROUND_12: [&str; 16] = [
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwpwwwwwwwpwww",
+    "gwwwpwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwpwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwppwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwpwwww",
+    "gppppppppppppppp",
+    "gppppppppppppppp",
+    ".gpppppppppppppp",
+    "..gggggggggggggg",
+];
+
+/// `ground/beach/ground_13.svg`.
+pub const GROUND_13: [&str; 16] = [
+    "..66666666666666",
+    ".6ffffffffffffff",
+    "6fffffffffffffff",
+    "6fffffffffffffff",
+    "6666666666666666",
+    "6AAAAAAAAAAAAAAA",
+    "gAAAAAAAAAAAAAAA",
+    "gAAAAAAAAAAAAAAA",
+    "gAAAAAAAAAAAAAAA",
+    "gwwppwwwwwwwwwww",
+    "gwwwwwwwwwwwwwww",
+    "gwwwwwwwwwwpwwww",
+    "gppppppppppppppp",
+    "gppppppppppppppp",
+    ".gpppppppppppppp",
+    "..gggggggggggggg",
+];
+
+/// `ground/beach/ground_14.svg`.
+pub const GROUND_14: [&str; 16] = [
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwpwwwwwwwpwwg",
+    "gwwwpwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwpwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwppwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwpwwwg",
+    "gppppppppppppppg",
+    "gppppppppppppppg",
+    ".gppppppppppppg.",
+    "..gggggggggggg..",
+];
+
+/// `ground/beach/ground_15.svg`.
+pub const GROUND_15: [&str; 16] = [
+    "..666666666666..",
+    ".6ffffffffffff6.",
+    "6ffffffffffffff6",
+    "6ffffffffffffff6",
+    "6666666666666666",
+    "6AAAAAAAAAAAAAA6",
+    "gAAAAAAAAAAAAAAg",
+    "gAAAAAAAAAAAAAAg",
+    "gAAAAAAAAAAAAAAg",
+    "gwwppwwwwwwwwwwg",
+    "gwwwwwwwwwwwwwwg",
+    "gwwwwwwwwwwpwwwg",
+    "gppppppppppppppg",
+    "gppppppppppppppg",
+    ".gppppppppppppg.",
+    "..gggggggggggg..",
+];
+
+/// `bridge.svg`.
+pub const BRIDGE: [&str; 16] = [
+    "################",
+    "RRRRRRRRRRRRRRRR",
+    "PPPPPPPPPPPPPPPP",
+    "PPP#PPPPPPPPPPPP",
+    "XXXXXXXXXXXXXXXX",
+    "iiiiiiiiiiiiiiii",
+    "eeeeeeeeeeeeeeee",
+    "eeeeeeeeeeeeeeee",
+    "DDDDDDDDDDDDDDDD",
+    "ZZZZZZZZZZZZZZZZ",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+];
+
+/// `bridge_end.svg`.
+pub const BRIDGE_END: [&str; 16] = [
+    "...#############",
+    "...RRRRRRRRRRRRR",
+    "...PPPPPPPPPPPPP",
+    "...PPPPPPPPPPPPP",
+    ".@@@@XXXXXXXXXXX",
+    "@@@@@@Ciiiiiiiii",
+    "@@@@@@@@Ceeeeeee",
+    "HHHH@@@@@Ceeeeee",
+    "HH@@@@@@@@@CDDDD",
+    "C@@HHHHHHH@@ZZZZ",
+    "CHHHHHHHHHHHC...",
+    "CHHHCCCCCHHC....",
+    ".CCC............",
+    "................",
+    "................",
+    "................",
+];
+
+/// `bed.svg`.
+pub const BED: [&str; 16] = [
+    "..........................",
+    "..........................",
+    "..........................",
+    "..........................",
+    "..........................",
+    ".kkBk.....................",
+    ".kBBk.....................",
+    ".kBBkkkk..................",
+    ".kBkk@@@@k...........kBkk.",
+    ".kBkk@@@@kkkkkkkkkkkkkkkk.",
+    ".kkkOOkkkMMMOMMMMMMMMMMkk.",
+    ".kkOOOOOkkMMMMMMMMMMMMMkk.",
+    ".kkkOOOOOkkkkkkkkkkkkkkkk.",
+    ".kBBkk..............kkBBk.",
+    ".kBBk................kBBk.",
+    "..kkk................kkk..",
+];
+
+/// `food/strawberry.svg`.
+pub const FOOD_STRAWBERRY: [&str; 11] = [
+    "...........",
+    "...........",
+    "....333....",
+    "..sKK3KKs..",
+    "..KXKKKKK..",
+    "..KKKKKKK..",
+    "..KKKKKKK..",
+    "..sKKKKKs..",
+    "...sKKKs...",
+    "....sKs....",
+    "...........",
+];
+
+/// `food/cherry.svg`.
+pub const FOOD_CHERRY: [&str; 11] = [
+    "...........",
+    "......93f..",
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    "..mEm.mEm..",
+    ".mEEEmEEEm.",
+    ".mEEEmEEEm.",
+    "..mEm.mEE..",
+    "...........",
+];
+
+/// `food/watermelon.svg`.
+pub const FOOD_WATERMELON: [&str; 11] = [
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    ".5NNNNNNN5.",
+    ".5NNNNNNN5.",
+    ".5ZNNNNNZ5.",
+    ".15ZNNNZ51.",
+    "..155Z551..",
+    "....111....",
+    "...........",
+];
+
+/// `food/red_apple.svg`.
+pub const FOOD_RED_APPLE: [&str; 11] = [
+    "...........",
+    ".......3...",
+    ".....g3f...",
+    "..sGGGGGs..",
+    ".sG@GGGGGs.",
+    ".sG@GGGGGs.",
+    ".sGGGGGGGs.",
+    ".sGGGGGGGs.",
+    "..GGGGGGG..",
+    "...sssss...",
+    "...........",
+];
+
+/// `food/tomato.svg`.
+pub const FOOD_TOMATO: [&str; 11] = [
+    "...........",
+    "...........",
+    ".....3.....",
+    "...u333u...",
+    "..LLLfLLL..",
+    ".uLLLLLLLu.",
+    ".LLLLLLLLL.",
+    ".uLLLLLLLu.",
+    "..LLLLLLL..",
+    "...uLLLu...",
+    "...........",
+];
+
+/// `food/red_pepper.svg`.
+pub const FOOD_RED_PEPPER: [&str; 11] = [
+    "...........",
+    "...........",
+    ".....5.....",
+    "...II1II...",
+    "..IIIIIII..",
+    "..IIIIIII..",
+    "..IIIIIII..",
+    "..IIIIIII..",
+    "..IIIIIII..",
+    "...uIIIu...",
+    "...........",
+];
+
+/// `food/radish.svg`.
+pub const FOOD_RADISH: [&str; 11] = [
+    "...........",
+    "...3.3.....",
+    "....33.3...",
+    "....rrr....",
+    "...JJJJJ...",
+    "..rJJJJJr..",
+    "..rJJJJJr..",
+    "..rJJJJJr..",
+    "...rJJJr...",
+    "....r@r....",
+    ".....r.....",
+];
+
+/// `food/pomegranate.svg`.
+pub const FOOD_POMEGRANATE: [&str; 11] = [
+    "...........",
+    "....mmm....",
+    "....mEm....",
+    "...EEEEE...",
+    "..EEEEEEE..",
+    "..EEEEEEE..",
+    ".mEEEEEEEm.",
+    "..EEEEEEE..",
+    "..mEEEEEm..",
+    "...mEEEm...",
+    "...........",
+];
+
+/// `food/orange.svg`.
+pub const FOOD_ORANGE: [&str; 11] = [
+    "...........",
+    "......3f...",
+    "...xSSSx...",
+    "..xSSSSSx..",
+    "..S@SSSSS..",
+    ".xS@SSSSSx.",
+    ".xSSSSSSSx.",
+    "..SSSSSSS..",
+    "..xSSSSSx..",
+    "...xSSSx...",
+    "...........",
+];
+
+/// `food/apricot.svg`.
+pub const FOOD_APRICOT: [&str; 11] = [
+    "...........",
+    "......33...",
+    "....z33....",
+    "..zUUUUUz..",
+    "..UUUUUPU..",
+    ".zUUUUUPPz.",
+    ".zUUUUUPPz.",
+    ".zUUUUUPUz.",
+    "..zUUUUUz..",
+    "...zUzUz...",
+    "...........",
+];
+
+/// `food/mandarin.svg`.
+pub const FOOD_MANDARIN: [&str; 11] = [
+    "...........",
+    "...........",
+    "......151..",
+    "...xQQQ1...",
+    "..QQQQQQQ..",
+    ".xQ@QQQQQx.",
+    ".QQQQQQQQQ.",
+    ".xQQQQQQQx.",
+    "..QQQQQQQ..",
+    "...xQQQx...",
+    "...........",
+];
+
+/// `food/carrot.svg`.
+pub const FOOD_CARROT: [&str; 11] = [
+    "...........",
+    "...3.3.3...",
+    "....333....",
+    "...xQQQx...",
+    "...xQQQx...",
+    "....QQQ....",
+    "....QQQ....",
+    "....QQQ....",
+    "....xQx....",
+    ".....Q.....",
+    ".....x.....",
+];
+
+/// `food/pumpkin.svg`.
+pub const FOOD_PUMPKIN: [&str; 11] = [
+    "...........",
+    ".....c.....",
+    ".....c.....",
+    "..xxxTxxx..",
+    ".xQQTTTQQx.",
+    ".QQxTTTxQQ.",
+    ".QQTTTTTQQ.",
+    ".QQxTTTxQQ.",
+    ".xQQTTTQQx.",
+    "..xxxTxxx..",
+    "...........",
+];
+
+/// `food/banana.svg`.
+pub const FOOD_BANANA: [&str; 11] = [
+    "...........",
+    "...........",
+    "..cc.......",
+    "..Wy.......",
+    "..WW.......",
+    "..yW.......",
+    "..yWW......",
+    "...WWW.....",
+    "....WWWWyy.",
+    "......yyy..",
+    "...........",
+];
+
+/// `food/pineapple.svg`.
+pub const FOOD_PINEAPPLE: [&str; 11] = [
+    "...........",
+    "....333....",
+    "....333....",
+    ".....3.....",
+    "...yVVVy...",
+    "...VVFVV...",
+    "..yVVVVVy..",
+    "..yVFVFVy..",
+    "...VVFVV...",
+    "...yVVVy...",
+    "....yyy....",
+];
+
+/// `food/lemon.svg`.
+pub const FOOD_LEMON: [&str; 11] = [
+    "...........",
+    "...........",
+    "......3....",
+    "....YYYYy..",
+    "...Y@YYYY..",
+    ".yYYYYYYYY.",
+    "..YYYYYYY..",
+    "..yYYYYY...",
+    "....yyy....",
+    "...........",
+    "...........",
+];
+
+/// `food/corn.svg`.
+pub const FOOD_CORN: [&str; 11] = [
+    "...........",
+    ".....y.....",
+    "....yWy....",
+    "....WWW....",
+    "...yWWWy...",
+    "...yWWWy...",
+    "..3WWWWW3..",
+    "...fWWWf...",
+    "...fWWWf...",
+    "....3W3....",
+    "...........",
+];
+
+/// `food/pear.svg`.
+pub const FOOD_PEAR: [&str; 11] = [
+    "...........",
+    ".....g33...",
+    "....yXy....",
+    "....XXX....",
+    "....XXX....",
+    "...yXXXy...",
+    "..yXXXXXy..",
+    "..XXXXXXX..",
+    "..XXXXXXX..",
+    "..yXXXXXy..",
+    "....yyy....",
+];
+
+/// `food/kiwi.svg`.
+pub const FOOD_KIWI: [&str; 11] = [
+    "...........",
+    "...ccpcc...",
+    "..clllllc..",
+    ".clllllllc.",
+    ".clllZlllc.",
+    ".pllZZZllp.",
+    ".clllZlllc.",
+    ".clllllllc.",
+    "..clllllc..",
+    "...ccpcc...",
+    "...........",
+];
+
+/// `food/broccoli.svg`.
+pub const FOOD_BROCCOLI: [&str; 11] = [
+    "...........",
+    "....777....",
+    "...7q777...",
+    "..7777777..",
+    ".171777171.",
+    ".177111771.",
+    "..171q171..",
+    "....9q9....",
+    "....9q9....",
+    "....qqq....",
+    ".....9.....",
+];
+
+/// `food/peas.svg`.
+pub const FOOD_PEAS: [&str; 11] = [
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    "...1167o11.",
+    ".1oo6o6o71.",
+    ".11676761..",
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+];
+
+/// `food/green_apple.svg`.
+pub const FOOD_GREEN_APPLE: [&str; 11] = [
+    "...........",
+    ".......3...",
+    ".....g3f...",
+    "..9ooooo9..",
+    ".9o@ooooo9.",
+    ".9o@ooooo9.",
+    ".9ooooooo9.",
+    ".9ooooooo9.",
+    "..ooooooo..",
+    "...99999...",
+    "...........",
+];
+
+/// `food/cucumber.svg`.
+pub const FOOD_CUCUMBER: [&str; 11] = [
+    "...........",
+    ".......11..",
+    "......1771.",
+    ".....77771.",
+    "....77777..",
+    "..177771...",
+    ".177771....",
+    ".17771.....",
+    "..17.......",
+    "...........",
+    "...........",
+];
+
+/// `food/lime.svg`.
+pub const FOOD_LIME: [&str; 11] = [
+    "...........",
+    "......3....",
+    "...9hhh9...",
+    "..9hhhhh9..",
+    "..hffhhhh..",
+    "..hhhhhhh..",
+    "..hhhhhhh..",
+    "..hhhhhhh..",
+    "...hhhhh...",
+    "....999....",
+    "...........",
+];
+
+/// `food/blueberry.svg`.
+pub const FOOD_BLUEBERRY: [&str; 11] = [
+    "...........",
+    "...........",
+    "....282....",
+    "...28882...",
+    "...28882...",
+    "..2888882..",
+    ".288828882.",
+    ".282828282.",
+    "..8882888..",
+    "...2...2...",
+    "...........",
+];
+
+/// `food/plum.svg`.
+pub const FOOD_PLUM: [&str; 11] = [
+    "...........",
+    "......3f3..",
+    "....2b22...",
+    "...bbbbb...",
+    "..b@bbbbb..",
+    "..b@bbbbb..",
+    "..bbbbbbb..",
+    "..bbbbbbb..",
+    "..2bbbbb2..",
+    "...2bbb2...",
+    "...........",
+];
+
+/// `food/grapes.svg`.
+pub const FOOD_GRAPES: [&str; 11] = [
+    "...........",
+    ".....g3f3..",
+    "...vddvd...",
+    "..dvvvvv...",
+    "..vvvvvv...",
+    ".vvvvvvvv..",
+    "..vvvvvv...",
+    "..dvvvvd...",
+    "...vvvv....",
+    "....vv.....",
+    "....dd.....",
+];
+
+/// `food/eggplant.svg`.
+pub const FOOD_EGGPLANT: [&str; 11] = [
+    "...........",
+    "...........",
+    ".....ff....",
+    "....33nnd..",
+    "....nnnnn..",
+    "...nnnnnn..",
+    "..nnnnnnnd.",
+    "..nnnnnnn..",
+    "..dnnnnnn..",
+    "...dnnnn...",
+    "...........",
+];
+
+/// `food/fig.svg`.
+pub const FOOD_FIG: [&str; 11] = [
+    "...........",
+    ".....3.....",
+    "....dtd....",
+    "....ttt....",
+    "...dtttd...",
+    "..dtttttd..",
+    "..ttttttt..",
+    "..ttttttt..",
+    "..ttttttt..",
+    "..dtttttd..",
+    ".....d.....",
+];
+
+/// `food/blackberry.svg`.
+pub const FOOD_BLACKBERRY: [&str; 11] = [
+    "...........",
+    "...........",
+    "....343....",
+    "...4djd4...",
+    "...4j44j...",
+    "...jjj44...",
+    "...444jj...",
+    "...4jj4d...",
+    "...44jj4...",
+    "....444....",
+    "...........",
+];
+
+/// `food/purple_cabbage.svg`.
+pub const FOOD_PURPLE_CABBAGE: [&str; 11] = [
+    "...........",
+    "....aaa....",
+    "..aavvvaa..",
+    "..nvvvvvn..",
+    ".aannnnnaa.",
+    ".nnnnnnnnn.",
+    ".nnnnnnnnn.",
+    ".annnnnnna.",
+    "..nnnnnnn..",
+    "...annna...",
+    "...........",
+];
+
+/// Le caselle di terra, per lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra.
+pub const GROUNDS: [&[&str; 16]; 16] = [
+    &GROUND_00, &GROUND_01, &GROUND_02, &GROUND_03, &GROUND_04, &GROUND_05, &GROUND_06, &GROUND_07,
+    &GROUND_08, &GROUND_09, &GROUND_10, &GROUND_11, &GROUND_12, &GROUND_13, &GROUND_14, &GROUND_15,
+];
+
+/// I cibi, nell'ordine di `Food::ALL`.
+pub const FOODS: [&[&str; 11]; 31] = [
+    &FOOD_STRAWBERRY,
+    &FOOD_CHERRY,
+    &FOOD_WATERMELON,
+    &FOOD_RED_APPLE,
+    &FOOD_TOMATO,
+    &FOOD_RED_PEPPER,
+    &FOOD_RADISH,
+    &FOOD_POMEGRANATE,
+    &FOOD_ORANGE,
+    &FOOD_APRICOT,
+    &FOOD_MANDARIN,
+    &FOOD_CARROT,
+    &FOOD_PUMPKIN,
+    &FOOD_BANANA,
+    &FOOD_PINEAPPLE,
+    &FOOD_LEMON,
+    &FOOD_CORN,
+    &FOOD_PEAR,
+    &FOOD_KIWI,
+    &FOOD_BROCCOLI,
+    &FOOD_PEAS,
+    &FOOD_GREEN_APPLE,
+    &FOOD_CUCUMBER,
+    &FOOD_LIME,
+    &FOOD_BLUEBERRY,
+    &FOOD_PLUM,
+    &FOOD_GRAPES,
+    &FOOD_EGGPLANT,
+    &FOOD_FIG,
+    &FOOD_BLACKBERRY,
+    &FOOD_PURPLE_CABBAGE,
+];

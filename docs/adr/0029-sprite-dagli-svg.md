@@ -41,7 +41,8 @@ coppia si possono agganciare e allora hanno 15 colori, quelli da 17 a 31.
   e passando dalla riga 312 alla 0 tra le due letture la riga risultava 256. Si rilegge finché il
   nono bit non cambia. La misura del quadro più pesante sul 68030 diceva 269 righe per questo.
 
-Le caselle e i cibi restano disegni fatti a mano nei bitplane: sono il passo successivo.
+Le caselle e i cibi restano disegni fatti a mano nei bitplane: sono il passo successivo (fatto
+nell'[ADR 0030](0030-scenario-dagli-svg.md)).
 
 ## Misure
 

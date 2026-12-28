@@ -1,24 +1,28 @@
 use super::*;
 
-const ROWS: [&[&str]; 6] = [
-    &GROUND,
-    &GRASS_TOP,
-    &BRIDGE,
-    &BED,
-    &FRUIT,
-    &["0123456789abcdef"],
-];
+/// Le righe di un disegno sono tutte larghe `width` e fatte di simboli dell'alfabeto.
+fn assert_drawing(rows: &[&str], width: usize, height: usize) {
+    assert_eq!(rows.len(), height);
+    for row in rows {
+        assert_eq!(row.len(), width, "{row}");
+        assert!(row.bytes().all(|c| ALPHABET.contains(&c)), "{row}");
+    }
+}
 
 #[test]
-fn given_every_drawing_when_reading_it_then_rows_are_sixteen_points_of_known_characters() {
-    for drawing in ROWS {
-        for row in drawing {
-            assert_eq!(row.len(), 16, "{row}");
-            assert!(
-                row.bytes().all(|c| c == b'.' || c.is_ascii_hexdigit()),
-                "{row}"
-            );
-        }
+fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_symbols() {
+    for ground in drawings::GROUNDS {
+        assert_drawing(ground, 16, 16);
+    }
+    assert_drawing(&drawings::BRIDGE, 16, 16);
+    assert_drawing(&drawings::BRIDGE_END, 16, 16);
+    assert_drawing(&drawings::BED, 26, 16);
+    for food in drawings::FOODS {
+        assert_drawing(food, 11, 11);
+    }
+    // Ogni casella di terra è diversa dalle altre.
+    for (index, ground) in drawings::GROUNDS.iter().enumerate() {
+        assert!(!drawings::GROUNDS[index + 1..].contains(ground), "{index}");
     }
 }
 
@@ -28,7 +32,7 @@ fn given_every_pose_when_reading_it_then_it_is_twenty_one_points_wide_in_the_din
     for pose in Pose::ALL {
         for row in pose.drawing() {
             assert_eq!(row.len(), 21, "{pose:?}");
-            assert!(row.bytes().all(|c| digit(c) <= most), "{pose:?}: {row}");
+            assert!(row.bytes().all(|c| symbol(c) <= most), "{pose:?}: {row}");
         }
     }
     // A terra le zampe toccano l'ultima riga: il disegno poggia dove poggia il dinoshark. Nel
@@ -56,7 +60,7 @@ fn given_every_critter_when_reading_it_then_it_is_a_tile_wide_in_three_colours()
         for art in [calm, demonic] {
             for row in art.rows {
                 assert_eq!(row.len(), 16, "{species:?}");
-                assert!(row.bytes().all(|c| digit(c) <= 3), "{species:?}: {row}");
+                assert!(row.bytes().all(|c| symbol(c) <= 3), "{species:?}: {row}");
             }
         }
     }
@@ -65,12 +69,9 @@ fn given_every_critter_when_reading_it_then_it_is_a_tile_wide_in_three_colours()
 }
 
 #[test]
-fn given_digits_when_reading_them_then_they_are_hexadecimal() {
-    let values: Vec<u8> = "0123456789abcdef.x".bytes().map(digit).collect();
-    assert_eq!(
-        values,
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 0]
-    );
+fn given_symbols_when_reading_them_then_they_count_from_dot_to_at() {
+    let values: Vec<u8> = ".19afgzAZ#@!0".bytes().map(symbol).collect();
+    assert_eq!(values, [0, 1, 9, 10, 15, 16, 35, 36, 61, 62, 63, 0, 0]);
 }
 
 #[test]
@@ -84,29 +85,87 @@ fn given_the_sky_when_going_down_then_it_lightens_from_the_top_to_the_horizon_an
 }
 
 #[test]
-fn given_a_level_when_looking_at_its_tiles_then_grass_grows_only_on_top() {
+fn given_a_level_when_finding_open_sides_then_only_free_neighbours_count_and_below_is_ground() {
     let level = Level::from_ascii("S..B\n#=..\n##..").unwrap();
 
-    assert_eq!(look(&level, 0, 1), Look::Grass);
-    assert_eq!(look(&level, 0, 0), Look::Ground);
-    assert_eq!(look(&level, 1, 0), Look::Grass);
-    assert_eq!(look(&level, 1, 1), Look::Bridge);
-    assert_eq!(look(&level, 3, 2), Look::Bed);
-    assert_eq!(look(&level, 2, 2), Look::Empty);
+    // Fuori dal livello, ai lati, il mondo continua: a sinistra della colonna 0 è solido.
+    assert_eq!(open_sides(&level, 0, 1), OPEN_TOP | OPEN_RIGHT);
+    assert_eq!(open_sides(&level, 0, 0), 0);
+    assert_eq!(open_sides(&level, 1, 0), OPEN_TOP | OPEN_RIGHT);
+}
+
+/// Il disegno di un timbro, dove sta e se è girato.
+fn placed(stamp: Option<Stamp>) -> Option<(&'static [&'static str], i32, i32, bool)> {
+    stamp.map(|stamp| (stamp.rows, stamp.left, stamp.top, stamp.mirrored))
 }
 
 #[test]
-fn given_each_look_when_reading_a_point_then_it_comes_from_its_drawing() {
-    assert_eq!(pixel(Look::Empty, 5, 5), 0);
-    assert_eq!(pixel(Look::Grass, 1, 0), 6);
-    assert_eq!(pixel(Look::Grass, 3, 3), 4);
-    assert_eq!(pixel(Look::Grass, 2, 4), 3);
-    assert_eq!(pixel(Look::Ground, 2, 4), 3);
-    assert_eq!(pixel(Look::Ground, 0, 0), 2);
-    assert_eq!(pixel(Look::Bridge, 0, 5), 12);
-    assert_eq!(pixel(Look::Bridge, 0, 6), 0);
-    assert_eq!(pixel(Look::Bed, 6, 8), 13);
-    assert_eq!(pixel(Look::Fruit, 4, 7), 14);
+fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() {
+    let level = Level::from_ascii("S....\n===B.\n#####").unwrap();
+    let ground = usize::from(open_sides(&level, 0, 0));
+    let bridge_end: &[&str] = &drawings::BRIDGE_END;
+
+    assert_eq!(
+        placed(tile_stamp(&level, 0, 0)),
+        Some((&drawings::GROUNDS[ground][..], 0, 0, false))
+    );
+    assert_eq!(
+        placed(tile_stamp(&level, 0, 1)),
+        Some((bridge_end, 0, 0, false))
+    );
+    assert_eq!(
+        placed(tile_stamp(&level, 1, 1)),
+        Some((&drawings::BRIDGE[..], 0, 0, false))
+    );
+    assert_eq!(
+        placed(tile_stamp(&level, 2, 1)),
+        Some((bridge_end, 0, 0, true))
+    );
+    assert_eq!(
+        placed(tile_stamp(&level, 3, 1)),
+        Some((&drawings::BED[..], -5, 0, false))
+    );
+    assert_eq!(tile_stamp(&level, 4, 1), None);
+}
+
+#[test]
+fn given_every_stamp_when_reading_its_words_then_they_are_its_drawing_made_ready() {
+    let level = Level::from_ascii("S....\n===B.\n#####").unwrap();
+    let stamps = (0..5)
+        .flat_map(|x| (0..2).map(move |y| (x, y)))
+        .filter_map(|(x, y)| tile_stamp(&level, x, y))
+        .chain(Food::ALL.map(food_stamp));
+    for stamp in stamps {
+        let shift = usize::try_from(stamp.left.rem_euclid(16)).unwrap();
+        let rows = stamp.rows.len();
+        assert_eq!(stamp.words.len(), rows * stamp.width);
+        for (row, text) in stamp.rows.iter().enumerate() {
+            for (column, point) in text.bytes().enumerate() {
+                let source = if stamp.mirrored {
+                    text.len() - 1 - column
+                } else {
+                    column
+                };
+                let colour = symbol(text.as_bytes()[source]);
+                let bit = shift + column;
+                let word = stamp.words[row * stamp.width + bit / 16];
+                let mask = 0x8000 >> (bit % 16);
+                assert_eq!(word[0] & mask != 0, colour != 0, "{point}");
+                for plane in 0..PLANES {
+                    assert_eq!(word[1 + plane] & mask != 0, colour >> plane & 1 == 1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn given_each_food_when_stamping_it_then_its_drawing_sits_in_the_middle_of_the_tile() {
+    for (index, food) in Food::ALL.into_iter().enumerate() {
+        let stamp = food_stamp(food);
+        assert_eq!(stamp.rows, &drawings::FOODS[index][..]);
+        assert_eq!((stamp.left, stamp.top, stamp.mirrored), (2, 2, false));
+    }
 }
 
 #[test]
