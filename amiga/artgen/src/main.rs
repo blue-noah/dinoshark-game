@@ -13,11 +13,14 @@ use dinoshark_amiga_artgen::{
 };
 use dinoshark_core::{Food, Species};
 
-/// Il dinoshark è largo 4/3 di una casella e alto una, come nel gioco: 21 × 16 punti.
-const DINOSHARK_SIZE: (usize, usize) = (21, 16);
+/// Il lato di una casella, in punti: 24, perché sull'Amiga si vedano 10,7 caselle in altezza,
+/// come le 10 del gioco (ADR 0032).
+const TILE: usize = 24;
+/// Il dinoshark è largo 4/3 di una casella e alto una, come nel gioco: 32 × 24 punti.
+const DINOSHARK_SIZE: (usize, usize) = (TILE * 4 / 3, TILE);
 /// Gli animaletti sono grandi una casella.
-const CRITTER_SIZE: (usize, usize) = (16, 16);
-/// I colori di uno sprite agganciato sono 15, ma gli ultimi sette servono agli animaletti.
+const CRITTER_SIZE: (usize, usize) = (TILE, TILE);
+/// I colori di uno sprite agganciato sono 15, ma gli ultimi otto servono agli animaletti.
 const DINOSHARK_MOST_COLOURS: usize = 8;
 /// Uno sprite da solo ha tre colori.
 const CRITTER_COLOURS: usize = 3;
@@ -35,9 +38,9 @@ const DINOSHARK_FRAMES: [(&str, &str); 8] = [
 /// I bitplane sono sei: 63 colori più lo 0, che è il cielo.
 const SCENERY_COLOURS: usize = 63;
 /// Il letto è largo 1,6 caselle, come nel gioco.
-const BED_SIZE: (usize, usize) = (26, 16);
+const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
 /// I cibi sono grandi 0,7 caselle, come nel gioco.
-const FOOD_SIZE: (usize, usize) = (11, 11);
+const FOOD_SIZE: (usize, usize) = (TILE * 7 / 10, TILE * 7 / 10);
 /// Le varianti delle caselle di terra: una per ogni combinazione di lati liberi.
 const GROUND_VARIANTS: usize = 16;
 
@@ -81,7 +84,7 @@ fn generate(art: &Path) -> Result<String, String> {
     }
     out.push_str(&colours_const(
         "DINOSHARK_COLORS",
-        "I colori del dinoshark, negli sprite agganciati da 0 a 3.",
+        "I colori del dinoshark, nella coppia di sprite agganciati 0 e 1.",
         &palette,
     ));
     let (width, height) = DINOSHARK_SIZE;
@@ -156,7 +159,7 @@ impl Piece {
 /// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane: tutti con gli stessi 63
 /// colori, i più fedeli all'insieme dei disegni.
 fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
-    let tile = (16, 16);
+    let tile = (TILE, TILE);
     let mut pieces: Vec<Piece> = (0..GROUND_VARIANTS)
         .map(|open| {
             Piece::new(
@@ -234,7 +237,7 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     let _ = write!(
         out,
         "\n/// Le caselle di terra, per lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra.\n\
-         pub const GROUNDS: [&[&str; 16]; {GROUND_VARIANTS}] = [{grounds}];\n\
+         pub const GROUNDS: [&[&str; {TILE}]; {GROUND_VARIANTS}] = [{grounds}];\n\
          \n/// I cibi, nell'ordine di `Food::ALL`.\n\
          pub const FOODS: [&[&str; {}]; {}] = [{foods}];\n",
         FOOD_SIZE.1,

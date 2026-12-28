@@ -15,9 +15,10 @@ pub fn screen_point(point: FixedVec2) -> (i32, i32) {
     (pixels(point.x), SCREEN_HEIGHT - pixels(point.y))
 }
 
-/// Una coordinata in caselle, in punti per difetto: 16 punti a casella, 65 536 passi a casella.
+/// Una coordinata in caselle, in punti per difetto: [`TILE`] punti a casella, 65 536 passi a
+/// casella.
 fn pixels(coordinate: Fixed) -> i32 {
-    coordinate.raw() >> 12
+    i32::try_from((i64::from(coordinate.raw()) * i64::from(TILE)) >> 16).unwrap_or(0)
 }
 
 /// Il primo punto del livello sul bordo sinistro dello schermo: il dinoshark sta in mezzo, finché
