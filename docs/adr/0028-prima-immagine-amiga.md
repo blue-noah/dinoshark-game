@@ -38,7 +38,8 @@ sprite.
 - **`amiga/rt`** raccoglie memoria, panico, console e orologio, usati dalla sonda e dalla spiaggia.
   La stessa ricetta del Makefile costruisce entrambi i programmi.
 - I disegni a 16 punti del dinoshark, degli animaletti e delle caselle sono provvisori, fatti a
-  mano a caratteri: la conversione dagli SVG del gioco è un passo successivo.
+  mano a caratteri: la conversione dagli SVG del gioco è un passo successivo (fatta per gli sprite
+  nell'[ADR 0029](0029-sprite-dagli-svg.md)).
 
 ## Misure
 

@@ -49,3 +49,34 @@ fn given_a_sprite_off_the_screen_when_drawing_it_then_it_is_switched_off() {
     hide(&mut buffer);
     assert_eq!(buffer[..2], [0, 0]);
 }
+
+#[test]
+fn given_a_wide_drawing_when_taking_its_pieces_then_each_holds_sixteen_columns_and_two_colour_bits()
+{
+    // Ventun punti: colore 5 (0101) nella prima colonna, 10 (1010) nell'ultima.
+    let art = ["5...................a"];
+    // Il pari della prima coppia, bit 0 e 1: il 5 dà il bit basso, il 10 è nel secondo pezzo.
+    assert_eq!(data(&art, true, 0, 0), [0x8000, 0x0000]);
+    // Il dispari della prima coppia, bit 2 e 3: il 5 dà ancora il bit basso.
+    assert_eq!(data(&art, true, 0, 2), [0x8000, 0x0000]);
+    // Il secondo pezzo comincia alla colonna 16: il 10 è nella sua quinta colonna.
+    assert_eq!(data(&art, true, 16, 0), [0x0000, 0x0800]);
+    assert_eq!(data(&art, true, 16, 2), [0x0000, 0x0800]);
+}
+
+#[test]
+fn given_a_wide_drawing_facing_left_when_taking_its_pieces_then_it_mirrors_over_its_whole_width() {
+    let art = ["1...................2"];
+    // Girato a sinistra, il 2 dell'ultima colonna va nella prima, l'1 nella colonna 20.
+    assert_eq!(data(&art, false, 0, 0), [0x0000, 0x8000]);
+    assert_eq!(data(&art, false, 16, 0), [0x0800, 0x0000]);
+}
+
+#[test]
+fn given_an_attached_sprite_when_placing_it_then_its_control_word_has_the_attach_bit() {
+    let mut buffer = [0xFFFF; words(1)];
+    place(&mut buffer, &[0x1234, 0x5678], 0, 0, true);
+    assert_eq!(buffer, [0x2C40, 0x2D80, 0x1234, 0x5678, 0, 0]);
+    place(&mut buffer, &[0x1234, 0x5678], 400, 0, true);
+    assert_eq!(buffer[..2], [0, 0]);
+}

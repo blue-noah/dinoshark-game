@@ -59,9 +59,35 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
         Some(halves(DINOSHARK_COLORS[0]).0)
     );
     assert_eq!(
-        moved(&words, register::COLOR00 + 2 * 27),
-        Some(halves(CALM_COLORS[2]).0)
+        moved(&words, register::COLOR00 + 2 * 23),
+        Some(halves(DINOSHARK_COLORS[6]).0)
     );
+    assert_eq!(moved(&words, register::COLOR00 + 2 * 24), None);
+}
+
+#[test]
+fn given_critter_colours_when_painting_them_then_both_halves_land_in_their_registers() {
+    let (mut words, layout) = build(Geometry::new(10), [0; 8]);
+    let colours = [
+        [0x12_3456, 0x65_4321, 0xAB_CDEF],
+        [0x11_1111, 0x22_2222, 0x33_3333],
+    ];
+    paint_critters(&mut words, layout, colours);
+
+    let list = instructions(&words);
+    for (index, colour) in [25, 26, 27, 29, 30, 31]
+        .into_iter()
+        .zip(colours.into_iter().flatten())
+    {
+        let register = register::COLOR00 + 2 * index;
+        let writes: Vec<u16> = list
+            .iter()
+            .filter(|[target, _]| *target == register)
+            .map(|[_, value]| *value)
+            .collect();
+        let (high, low) = halves(colour);
+        assert_eq!(writes, [high, low], "colore {index}");
+    }
 }
 
 #[test]

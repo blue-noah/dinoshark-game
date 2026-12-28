@@ -1,13 +1,11 @@
 use super::*;
 
-const ROWS: [&[&str]; 8] = [
+const ROWS: [&[&str]; 6] = [
     &GROUND,
     &GRASS_TOP,
     &BRIDGE,
     &BED,
     &FRUIT,
-    &DINOSHARK,
-    &CRITTER,
     &["0123456789abcdef"],
 ];
 
@@ -25,10 +23,45 @@ fn given_every_drawing_when_reading_it_then_rows_are_sixteen_points_of_known_cha
 }
 
 #[test]
-fn given_the_sprites_when_reading_their_colours_then_only_three_are_used() {
-    for row in DINOSHARK.iter().chain(CRITTER.iter()) {
-        assert!(row.bytes().all(|c| digit(c) <= 3), "{row}");
+fn given_every_pose_when_reading_it_then_it_is_twenty_one_points_wide_in_the_dinoshark_colours() {
+    let most = u8::try_from(DINOSHARK_COLORS.len()).unwrap();
+    for pose in Pose::ALL {
+        for row in pose.drawing() {
+            assert_eq!(row.len(), 21, "{pose:?}");
+            assert!(row.bytes().all(|c| digit(c) <= most), "{pose:?}: {row}");
+        }
     }
+    // A terra le zampe toccano l'ultima riga: il disegno poggia dove poggia il dinoshark. Nel
+    // salto le zampe sono raccolte.
+    for pose in [Pose::Stand, Pose::Breathe, Pose::Fall]
+        .into_iter()
+        .chain(Pose::WALK)
+    {
+        assert!(pose.drawing()[15].bytes().any(|c| c != b'.'), "{pose:?}");
+    }
+    // Le pose sono tutte diverse.
+    for (index, pose) in Pose::ALL.into_iter().enumerate() {
+        for other in &Pose::ALL[index + 1..] {
+            assert_ne!(pose.drawing(), other.drawing(), "{pose:?} {other:?}");
+        }
+    }
+}
+
+#[test]
+fn given_every_critter_when_reading_it_then_it_is_a_tile_wide_in_three_colours() {
+    for species in Species::ALL {
+        let calm = critter(species, false);
+        let demonic = critter(species, true);
+        assert_ne!(calm, demonic, "{species:?}");
+        for art in [calm, demonic] {
+            for row in art.rows {
+                assert_eq!(row.len(), 16, "{species:?}");
+                assert!(row.bytes().all(|c| digit(c) <= 3), "{species:?}: {row}");
+            }
+        }
+    }
+    // Il granchio demoniaco è viola, come nel gioco.
+    assert!(critter(Species::Crab, true).colours.contains(&0x6A_2FA0));
 }
 
 #[test]

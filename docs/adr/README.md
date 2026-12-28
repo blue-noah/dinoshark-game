@@ -29,3 +29,4 @@
 | [0026](0026-amiga.md) | Amiga 1200: il core in Rust così com'è, misurato da una sonda |
 | [0027](0027-virgola-fissa.md) | La fisica del core a virgola fissa |
 | [0028](0028-prima-immagine-amiga.md) | La prima immagine sull'Amiga: copper, bitplane e sprite |
+| [0029](0029-sprite-dagli-svg.md) | Gli sprite dell'Amiga ridotti dagli SVG del gioco |
