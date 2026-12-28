@@ -13,9 +13,8 @@ use std::time::Duration;
 use bevy::app::AppExit;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
-use dinoshark_core::Intent;
 use dinoshark_game::GamePlugin;
-use dinoshark_game::day::Journey;
+use dinoshark_game::day::{Journey, PlayerIntent};
 use dinoshark_game::map::WorldMap;
 
 #[derive(Resource)]
@@ -68,10 +67,17 @@ fn walk_right(mut keys: ResMut<ButtonInput<KeyCode>>) {
     keys.press(KeyCode::ArrowRight);
 }
 
-fn open_map(time: Res<Time>, plan: Res<Plan>, journey: Res<Journey>, mut map: ResMut<WorldMap>) {
+fn open_map(
+    time: Res<Time>,
+    plan: Res<Plan>,
+    journey: Res<Journey>,
+    intent: Res<PlayerIntent>,
+    mut map: ResMut<WorldMap>,
+) {
     let map_at = plan.shoot_at.saturating_sub(Duration::from_secs(1));
     if plan.open_map && !map.open && time.elapsed() >= map_at {
-        map.open_on(journey.0.world(), Intent::default());
+        // Con l'intenzione del momento, come fa il gioco: la freccia tenuta non sposta il dinoshark.
+        map.open_on(journey.0.world(), intent.0);
     }
 }
 
