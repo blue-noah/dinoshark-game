@@ -10,8 +10,9 @@ publish = false
 rust-version = "1.101.0"
 
 [workspace.dependencies]
-# Solo quello che il gioco usa: sprite 2D, finestra, tastiera, touch e gamepad, su desktop e web.
-# Niente 3D, UI, testo, gizmo, scene, picking e stati, che peserebbero sul web (ADR 0014, 0024).
+# Solo quello che il gioco usa: sprite 2D, finestra, tastiera, touch e gamepad e audio, su desktop
+# e web. Niente 3D, UI, testo, gizmo, scene, picking e stati, che peserebbero sul web (ADR 0014,
+# 0024). L'audio è senza decoder: i suoni sono sintetizzati dal codice (ADR 0022).
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "async_executor",
@@ -28,6 +29,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_core_pipeline",
     "bevy_sprite",
     "bevy_sprite_render",
+    "bevy_audio",
     "webgl2",
     "x11",
     "wayland",

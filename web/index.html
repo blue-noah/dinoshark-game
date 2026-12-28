@@ -82,6 +82,28 @@
     <div id="rotate" aria-hidden="true">📱↻</div>
     <canvas id="dinoshark"></canvas>
     <script>
+      // Il browser tiene l'audio spento finché non si tocca la pagina (ADR 0022): si tiene nota
+      // dei contesti audio che il gioco apre e li si riaccende a ogni tocco o tasto, anche dopo che
+      // iOS li ha sospesi tornando dalla Home.
+      const audioContexts = [];
+      for (const name of ["AudioContext", "webkitAudioContext"]) {
+        if (!(name in window)) continue;
+        window[name] = new Proxy(window[name], {
+          construct(target, args) {
+            const context = new target(...args);
+            audioContexts.push(context);
+            return context;
+          },
+        });
+      }
+      const wakeAudio = () => {
+        for (const context of audioContexts) {
+          if (context.state === "suspended" || context.state === "interrupted") context.resume();
+        }
+      };
+      for (const event of ["pointerdown", "touchend", "keydown"]) {
+        addEventListener(event, wakeAudio, { capture: true, passive: true });
+      }
       // Il gioco ha preso la tela: via il dinoshark che saltella.
       addEventListener("TrunkApplicationStarted", () => document.getElementById("loading").remove());
       if ("serviceWorker" in navigator) {

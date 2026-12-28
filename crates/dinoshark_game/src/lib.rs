@@ -26,6 +26,7 @@ pub mod save;
 pub mod shadow;
 pub mod shake;
 pub mod sky;
+pub mod sound;
 pub mod svg_asset;
 pub mod swallow;
 pub mod touch;
@@ -67,7 +68,8 @@ impl Plugin for GamePlugin {
             touch::TouchControlsPlugin,
             map::WorldMapPlugin,
             window::WindowModePlugin,
-        ));
+        ))
+        .add_plugins(sound::SoundPlugin);
     }
 }
 
