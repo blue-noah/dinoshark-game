@@ -10,9 +10,13 @@ rust-version.workspace = true
 [dependencies]
 bevy.workspace = true
 dinoshark_game.workspace = true
+# Non usati direttamente: alzano il livello minimo dei log in release, per tutto il gioco.
+log.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
-# L'esempio della schermata apre la mappa con un'intenzione vuota.
+# L'esempio della schermata salva in PNG e apre la mappa con un'intenzione vuota.
+bevy = { workspace = true, features = ["png"] }
 dinoshark_core.workspace = true
 
 [lints]
