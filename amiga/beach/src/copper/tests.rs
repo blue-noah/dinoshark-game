@@ -47,18 +47,27 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
     let critters = [
         [0x12_3456, 0x65_4321, 0xAB_CDEF],
         [0x11_1111, 0x22_2222, 0x33_3333],
+        [0x44_4444, 0x55_5555, 0x66_6666],
+        [0x77_7777, 0x88_8888, 0x99_9999],
+        [0xAA_AAAA, 0xBB_BBBB, 0xCC_CCCC],
     ];
     paint_critters(&mut words, layout, critters);
 
     let colours = palette(&words);
     assert_eq!(colours[0], sky(0));
     assert_eq!(colours[1..64], SCENERY_COLORS);
+    // Il dinoshark nel banco dei dispari, da 64; gli animaletti negli sprite 2, 4, 5, 6 e 7: i pari
+    // nel banco da 80, i dispari in quello da 64, quattro colori a coppia.
     assert_eq!(colours[65..65 + DINOSHARK_COLORS.len()], DINOSHARK_COLORS);
-    assert_eq!(colours[73..76], critters[0]);
-    assert_eq!(colours[77..80], critters[1]);
-    assert_eq!(colours[64], 0);
-    assert_eq!(colours[72], 0);
-    assert!(colours[80..].iter().all(|colour| *colour == 0));
+    assert_eq!(colours[85..88], critters[0]);
+    assert_eq!(colours[89..92], critters[1]);
+    assert_eq!(colours[73..76], critters[2]);
+    assert_eq!(colours[93..96], critters[3]);
+    assert_eq!(colours[77..80], critters[4]);
+    for unused in [64, 72, 76, 80, 81, 82, 83, 84, 88, 92] {
+        assert_eq!(colours[unused], 0, "{unused}");
+    }
+    assert!(colours[96..].iter().all(|colour| *colour == 0));
 }
 
 #[test]
@@ -74,15 +83,15 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     assert_eq!(moved(&words, register::DDFSTRT), Some(0x0030));
     assert_eq!(moved(&words, register::BPLCON0), Some(BPLCON0));
     assert_eq!(moved(&words, register::BPLCON3), Some(BPLCON3));
-    assert_eq!(moved(&words, register::FMODE), Some(0));
-    assert_eq!(moved(&words, register::BPL1MOD), Some(146 - 42));
-    assert_eq!(moved(&words, register::BPL2MOD), Some(146 - 42));
+    assert_eq!(moved(&words, register::FMODE), Some(FMODE));
+    assert_eq!(moved(&words, register::BPLCON4), Some(BPLCON4));
+    assert_eq!(moved(&words, register::BPL1MOD), Some(220 - 42));
+    assert_eq!(moved(&words, register::BPL2MOD), Some(220 - 42));
     assert_eq!(moved(&words, register::SPR0PTH), Some(0x0001));
     assert_eq!(moved(&words, register::SPR0PTH + 2), Some(0x2340));
     assert_eq!(moved(&words, register::SPR0PTH + 28), Some(0x0005));
     assert_eq!(moved(&words, register::SPR0PTH + 30), Some(0x6780));
     assert_eq!(moved(&words, register::BPLCON2), Some(0x0224));
-    assert_eq!(moved(&words, register::BPLCON4), Some(0x0044));
     // Un colore del banco 0 si scrive in quattro MOVE: i 4 bit alti, poi con LOCT i 4 bassi.
     let colour_one: Vec<[u16; 2]> = instructions(&words)
         .into_iter()
@@ -145,7 +154,7 @@ fn given_a_scroll_when_aiming_the_list_then_scroll_and_plane_pointers_follow() {
     };
     for index in 0..4 {
         let offset = u32::try_from(fetch.offset).unwrap();
-        let expected = 0x0002_0000 + u32::from(index) * 146 * 256 + offset;
+        let expected = 0x0002_0000 + u32::from(index) * 220 * 256 + offset;
         assert_eq!(plane(index), expected, "piano {index}");
     }
 }

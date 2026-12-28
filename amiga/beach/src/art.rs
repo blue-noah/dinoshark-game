@@ -11,8 +11,8 @@ mod drawings;
 
 pub use drawings::{DINOSHARK_COLORS, SCENERY_COLORS};
 
-use crate::SCREEN_HEIGHT;
 use crate::planes::{PLANES, PlanarWord, planar};
+use crate::{SCREEN_HEIGHT, TILE};
 
 /// Il colore del cielo in cima allo schermo, all'orizzonte e in fondo.
 const SKY_TOP: u32 = 0x4A_7FC1;
@@ -89,54 +89,86 @@ pub fn open_sides(level: &Level, x: i32, y: i32) -> u8 {
 /// Un disegno dello scenario e dove metterlo: lo scostamento, in punti, dall'angolo in alto a
 /// sinistra della sua casella, e se va girato. Con lui le sue parole per i bitplane, già pronte:
 /// `width` parole per riga, che cominciano dalla parola dei bitplane in cui cade `left`.
+///
+/// Una casella è larga 24 punti e una parola 16: le caselle pari cominciano all'inizio di una
+/// parola, quelle dispari a metà. Le parole sono quindi due, `words[0]` per le caselle pari e
+/// `words[1]` per le dispari, spostate di 8 punti.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stamp {
     pub rows: &'static [&'static str],
     pub left: i32,
     pub top: i32,
     pub mirrored: bool,
-    pub words: &'static [PlanarWord],
+    pub words: [&'static [PlanarWord]; 2],
     pub width: usize,
 }
 
 impl Stamp {
-    fn new<const WORDS: usize>(
+    fn new<const ROWS: usize, const WORDS: usize>(
         rows: &'static [&'static str],
         (left, top): (i32, i32),
         mirrored: bool,
-        words: &'static [[PlanarWord; WORDS]],
+        words: &'static [[[PlanarWord; WORDS]; ROWS]; 2],
     ) -> Self {
         Self {
             rows,
             left,
             top,
             mirrored,
-            words: words.as_flattened(),
+            words: [words[0].as_flattened(), words[1].as_flattened()],
             width: WORDS,
         }
     }
 }
 
+/// Dove cade il punto `left` di una casella pari e di una dispari dentro la sua parola dei
+/// bitplane, che hanno una parola vuota prima del livello.
+// Nel calcolo del compilatore non si può usare `try_from`: i valori stanno fra 0 e 15.
+#[allow(clippy::cast_possible_truncation)]
+const fn shifts(left: i32) -> [usize; 2] {
+    let even = (16 + left).rem_euclid(16).unsigned_abs() as usize;
+    let odd = (16 + TILE + left).rem_euclid(16).unsigned_abs() as usize;
+    [even, odd]
+}
+
+/// Le parole del disegno `rows` per le caselle pari e per quelle dispari, con lo scostamento `left`.
+const fn variants<const ROWS: usize, const WORDS: usize>(
+    rows: &[&str; ROWS],
+    left: i32,
+    mirrored: bool,
+) -> [[[PlanarWord; WORDS]; ROWS]; 2] {
+    let [even, odd] = shifts(left);
+    [planar(rows, even, mirrored), planar(rows, odd, mirrored)]
+}
+
+/// Lo scostamento del letto, largo 1,6 caselle e centrato sulla sua, e quello dei cibi, larghi 0,7.
+const BED_LEFT: i32 = -(BED_WIDTH - TILE) / 2;
+const BED_WIDTH: i32 = TILE * 8 / 5;
+const FOOD_CORNER: i32 = (TILE - TILE * 7 / 10) / 2;
+
 /// Le parole per i bitplane di ogni disegno dello scenario, calcolate dal compilatore.
-static GROUND_WORDS: [[[PlanarWord; 1]; 16]; 16] = {
-    let mut all = [[[[0; 1 + PLANES]; 1]; 16]; 16];
+type Tile24<const WORDS: usize> = [[[PlanarWord; WORDS]; TILE_POINTS]; 2];
+const TILE_POINTS: usize = TILE.unsigned_abs() as usize;
+const FOOD_POINTS: usize = drawings::FOODS[0].len();
+
+static GROUND_WORDS: [Tile24<2>; 16] = {
+    let mut all = [[[[[0; 1 + PLANES]; 2]; TILE_POINTS]; 2]; 16];
     let mut index = 0;
     while index < all.len() {
-        all[index] = planar(drawings::GROUNDS[index], 0, false);
+        all[index] = variants(drawings::GROUNDS[index], 0, false);
         index += 1;
     }
     all
 };
-static BRIDGE_WORDS: [[PlanarWord; 1]; 16] = planar(&drawings::BRIDGE, 0, false);
-static BRIDGE_START_WORDS: [[PlanarWord; 1]; 16] = planar(&drawings::BRIDGE_END, 0, false);
-static BRIDGE_FINISH_WORDS: [[PlanarWord; 1]; 16] = planar(&drawings::BRIDGE_END, 0, true);
-/// Il letto comincia cinque punti prima della sua casella: undici punti dentro la parola prima.
-static BED_WORDS: [[PlanarWord; 3]; 16] = planar(&drawings::BED, 11, false);
-static FOOD_WORDS: [[[PlanarWord; 1]; 11]; 31] = {
-    let mut all = [[[[0; 1 + PLANES]; 1]; 11]; 31];
+static BRIDGE_WORDS: Tile24<2> = variants(&drawings::BRIDGE, 0, false);
+static BRIDGE_START_WORDS: Tile24<2> = variants(&drawings::BRIDGE_END, 0, false);
+static BRIDGE_FINISH_WORDS: Tile24<2> = variants(&drawings::BRIDGE_END, 0, true);
+static BED_WORDS: Tile24<3> = variants(&drawings::BED, BED_LEFT, false);
+static FOOD_WORDS: [[[[PlanarWord; 2]; FOOD_POINTS]; 2]; 31] = {
+    let mut all = [[[[[0; 1 + PLANES]; 2]; FOOD_POINTS]; 2]; 31];
     let mut index = 0;
     while index < all.len() {
-        all[index] = planar(drawings::FOODS[index], 2, false);
+        all[index] = variants(drawings::FOODS[index], FOOD_CORNER, false);
         index += 1;
     }
     all
@@ -172,8 +204,7 @@ pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
             &BRIDGE_FINISH_WORDS,
         )),
         Tile::Bridge => Some(Stamp::new(&drawings::BRIDGE, corner, false, &BRIDGE_WORDS)),
-        // Il letto è largo 1,6 caselle, centrato sulla sua.
-        Tile::Bed => Some(Stamp::new(&drawings::BED, (-5, 0), false, &BED_WORDS)),
+        Tile::Bed => Some(Stamp::new(&drawings::BED, (BED_LEFT, 0), false, &BED_WORDS)),
         Tile::Empty => None,
     }
 }
@@ -185,7 +216,12 @@ pub fn food_stamp(food: Food) -> Stamp {
         .iter()
         .position(|other| *other == food)
         .unwrap_or(0);
-    Stamp::new(drawings::FOODS[index], (2, 2), false, &FOOD_WORDS[index])
+    Stamp::new(
+        drawings::FOODS[index],
+        (FOOD_CORNER, FOOD_CORNER),
+        false,
+        &FOOD_WORDS[index],
+    )
 }
 
 /// Le pose del dinoshark, come nel gioco.
@@ -215,10 +251,10 @@ impl Pose {
     /// I quattro passi, in ordine.
     pub const WALK: [Self; 4] = [Self::Walk0, Self::Walk1, Self::Walk2, Self::Walk3];
 
-    /// Il disegno del dinoshark in questa posa, girato a destra: 21 × 16 punti, con i colori di
+    /// Il disegno del dinoshark in questa posa, girato a destra: 32 × 24 punti, con i colori di
     /// [`DINOSHARK_COLORS`].
     #[must_use]
-    pub const fn drawing(self) -> &'static [&'static str; 16] {
+    pub const fn drawing(self) -> &'static [&'static str; 24] {
         match self {
             Self::Stand => &drawings::DINOSHARK_STAND,
             Self::Breathe => &drawings::DINOSHARK_BREATHE,
@@ -236,7 +272,7 @@ impl Pose {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CritterArt {
     pub colours: [u32; 3],
-    pub rows: &'static [&'static str; 16],
+    pub rows: &'static [&'static str; 24],
 }
 
 /// Il disegno di un animaletto di quella specie, demoniaco o tornato normale.

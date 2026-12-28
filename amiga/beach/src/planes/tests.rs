@@ -23,11 +23,14 @@ fn stamp_colour(stamp: Stamp, x: usize, y: usize) -> u8 {
 fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_word_more() {
     let geometry = Geometry::new(72);
 
-    assert_eq!(geometry.row_bytes, 146);
-    assert_eq!(geometry.plane_bytes(), 146 * 256);
-    assert_eq!(geometry.bytes(), 146 * 256 * 6);
-    assert_eq!(Geometry::new(-3).row_bytes, 42);
-    assert_eq!(Geometry::new(20).row_bytes, 42);
+    // La parola vuota, 72 caselle da 24 punti (108 parole) e una parola in più.
+    assert_eq!(geometry.row_bytes, 220);
+    assert_eq!(geometry.plane_bytes(), 220 * 256);
+    assert_eq!(geometry.bytes(), 220 * 256 * 6);
+    // Almeno quanto lo schermo: 14 caselle.
+    assert_eq!(Geometry::new(-3).row_bytes, 46);
+    assert_eq!(Geometry::new(14).row_bytes, 46);
+    assert_eq!(Geometry::new(15).row_bytes, 50);
     assert_eq!(SCENERY_COLORS.len() + 1, 1 << PLANES);
 }
 
@@ -39,13 +42,14 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
 
     paint_level(&mut planes, geometry, &level);
 
-    // Ogni casella del fondo occupa le ultime 16 righe dello schermo, punto per punto.
+    // Ogni casella del fondo occupa le ultime 24 righe dello schermo, punto per punto: le pari e
+    // le dispari, che cominciano a metà di una parola.
     for x in 0..4 {
         let stamp = tile_stamp(&level, x, 0).unwrap();
-        for (row, line) in (240..256).enumerate() {
-            for column in 0..16 {
+        for (row, line) in (232..256).enumerate() {
+            for column in 0..24 {
                 let expected = stamp_colour(stamp, column, row);
-                let at = 16 * x + i32::try_from(column).unwrap();
+                let at = 24 * x + i32::try_from(column).unwrap();
                 assert_eq!(
                     colour_at(&planes, geometry, at, line),
                     expected,
@@ -54,13 +58,13 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
             }
         }
     }
-    // Il cibo in (2, 1) è centrato nella sua casella, due punti dentro.
+    // Il cibo in (2, 1) è centrato nella sua casella, quattro punti dentro.
     let food = food_stamp(Food::ALL[0]);
-    for row in 0..11 {
-        for column in 0..11 {
-            let at = 32 + 2 + i32::try_from(column).unwrap();
+    for row in 0..16 {
+        for column in 0..16 {
+            let at = 48 + 4 + i32::try_from(column).unwrap();
             let expected = stamp_colour(food, column, row);
-            assert_eq!(colour_at(&planes, geometry, at, 224 + 2 + row), expected);
+            assert_eq!(colour_at(&planes, geometry, at, 208 + 4 + row), expected);
         }
     }
     // Il cielo e la parola vuota a sinistra restano colore 0.
@@ -68,17 +72,19 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
     assert!((-16..0).all(|x| colour_at(&planes, geometry, x, 250) == 0));
 }
 
-/// Un disegno di prova, con le sue parole, che vive per tutto il test.
+/// Un disegno di prova, con le sue parole per le caselle pari e dispari, che vive per tutto il test.
 fn stamp<const WORDS: usize>(rows: &'static [&'static str; 1], left: i32, mirrored: bool) -> Stamp {
-    let shift = usize::try_from(left.rem_euclid(16)).unwrap();
-    let words: &'static [[PlanarWord; WORDS]; 1] =
-        Box::leak(Box::new(planar(rows, shift, mirrored)));
+    let shift = |tile: i32| usize::try_from((16 + tile + left).rem_euclid(16)).unwrap();
+    let words: &'static [[[PlanarWord; WORDS]; 1]; 2] = Box::leak(Box::new([
+        planar(rows, shift(0), mirrored),
+        planar(rows, shift(TILE), mirrored),
+    ]));
     Stamp {
         rows,
         left,
         top: 0,
         mirrored,
-        words: words.as_flattened(),
+        words: [words[0].as_flattened(), words[1].as_flattened()],
         width: WORDS,
     }
 }
@@ -103,35 +109,46 @@ fn given_a_drawing_when_making_its_words_then_mask_and_planes_follow_the_points(
 #[test]
 fn given_a_drawing_across_words_when_painting_it_then_clear_points_keep_what_was_there() {
     let geometry = Geometry::new(4);
+    // La riga 9 del livello comincia alla riga 16 dello schermo.
     let mut planes = vec![0; geometry.bytes()];
-    // Otto punti nel colore 63 dal punto 10 della casella 0: a cavallo della casella 1.
+    // Otto punti nel colore 63 dal punto 10 della casella 0: a cavallo di due parole.
     paint_stamp(
         &mut planes,
         geometry,
         0,
-        15,
+        9,
         stamp::<2>(&["@@@@@@@@"], 10, false),
     );
 
-    assert!((10..18).all(|x| colour_at(&planes, geometry, x, 0) == 63));
-    assert_eq!(colour_at(&planes, geometry, 9, 0), 0);
-    assert_eq!(colour_at(&planes, geometry, 18, 0), 0);
+    assert!((10..18).all(|x| colour_at(&planes, geometry, x, 16) == 63));
+    assert_eq!(colour_at(&planes, geometry, 9, 16), 0);
+    assert_eq!(colour_at(&planes, geometry, 18, 16), 0);
 
     // Un disegno girato con buchi trasparenti: dove è trasparente resta il 63.
     paint_stamp(
         &mut planes,
         geometry,
         0,
-        15,
+        9,
         stamp::<2>(&["1.2....."], 10, true),
     );
-    assert_eq!(colour_at(&planes, geometry, 17, 0), 1);
-    assert_eq!(colour_at(&planes, geometry, 16, 0), 63);
-    assert_eq!(colour_at(&planes, geometry, 15, 0), 2);
+    assert_eq!(colour_at(&planes, geometry, 17, 16), 1);
+    assert_eq!(colour_at(&planes, geometry, 16, 16), 63);
+    assert_eq!(colour_at(&planes, geometry, 15, 16), 2);
 
-    // Cinque punti prima della casella 1: nella parola della casella 0.
-    paint_stamp(&mut planes, geometry, 1, 15, stamp::<2>(&["3"], -5, false));
-    assert_eq!(colour_at(&planes, geometry, 11, 0), 3);
+    // Nella casella dispari 1, che comincia al punto 24, a metà di una parola; e sette punti prima
+    // della casella 3, che comincia al 72.
+    paint_stamp(
+        &mut planes,
+        geometry,
+        1,
+        9,
+        stamp::<2>(&["4...4"], 0, false),
+    );
+    assert_eq!(colour_at(&planes, geometry, 24, 16), 4);
+    assert_eq!(colour_at(&planes, geometry, 28, 16), 4);
+    paint_stamp(&mut planes, geometry, 3, 9, stamp::<2>(&["3"], -7, false));
+    assert_eq!(colour_at(&planes, geometry, 65, 16), 3);
 }
 
 #[test]
@@ -143,23 +160,26 @@ fn given_a_drawing_off_the_planes_when_painting_it_then_nothing_outside_is_writt
     paint_stamp(&mut planes, geometry, -3, 0, point);
     paint_stamp(&mut planes, geometry, 0, 16, point);
     paint_stamp(&mut planes, geometry, 0, -1, point);
-    paint_stamp(&mut planes, geometry, 20, 0, point);
+    paint_stamp(&mut planes, geometry, 30, 0, point);
     paint_stamp(&mut planes, geometry, 0, 0, stamp::<1>(&["...."], 0, false));
 
     assert!(planes.iter().all(|byte| *byte == 0));
 }
 
 #[test]
-fn given_a_painted_tile_when_clearing_it_then_it_is_sky_again() {
+fn given_a_painted_food_when_erasing_it_then_only_its_points_are_sky_again() {
     let level = Level::from_ascii("S*\n##").unwrap();
     let geometry = Geometry::new(level.width());
     let mut planes = vec![0; geometry.bytes()];
     paint_level(&mut planes, geometry, &level);
-    assert!((0..16).any(|x| colour_at(&planes, geometry, 16 + x, 224 + 7) != 0));
+    let food = food_stamp(level.foods()[0].1);
+    assert!((0..24).any(|x| colour_at(&planes, geometry, 24 + x, 208 + 10) != 0));
+    // Un punto della stessa casella dopo il cibo, nella stessa parola dei bitplane.
+    paint_stamp(&mut planes, geometry, 1, 1, stamp::<2>(&["7"], 20, false));
 
-    clear_tile(&mut planes, geometry, 1, 1);
-    clear_tile(&mut planes, geometry, 0, 16);
+    erase_stamp(&mut planes, geometry, 1, 1, food);
 
-    assert!((0..16).all(|y| (0..16).all(|x| colour_at(&planes, geometry, 16 + x, 224 + y) == 0)));
+    assert!((0..24).all(|y| (0..20).all(|x| colour_at(&planes, geometry, 24 + x, 208 + y) == 0)));
+    assert_eq!(colour_at(&planes, geometry, 44, 208), 7);
     assert!((4..12).all(|x| colour_at(&planes, geometry, x, 248) != 0));
 }

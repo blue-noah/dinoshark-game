@@ -13,14 +13,15 @@ use dinoshark_amiga_rt::{frames, print};
 use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
-use crate::art::critter;
-use crate::cast::{Kind, Shown, cast};
+use crate::TILE;
+use crate::art::{critter, food_stamp};
+use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
 use crate::gallery::{Gallery, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::pilot::Pilot;
-use crate::planes::{Geometry, clear_tile, paint_level};
+use crate::planes::{Geometry, erase_stamp, paint_level};
 use crate::sprite;
 use crate::view::{Fetch, Pacer, camera, screen_point};
 
@@ -175,10 +176,12 @@ impl Drop for Chip {
     }
 }
 
-/// Le parole degli otto sprite in Chip, uno dopo l'altro: da 0 a 3 i pezzi del dinoshark, da 4 a 7
-/// gli animaletti.
+/// Le parole degli otto sprite in Chip, uno dopo l'altro: 0 e 1 i pezzi del dinoshark, gli altri
+/// gli animaletti (vedi [`SPRITES`]). Di ognuno si ricorda quali dati ha già, per non ricopiarli in
+/// Chip, che sull'A1200 di serie è lenta, finché non cambiano.
 struct Sprites {
     chip: Chip,
+    drawn: [usize; 8],
 }
 
 impl Sprites {
@@ -194,6 +197,23 @@ impl Sprites {
 
     fn sprite(&mut self, index: usize) -> &mut [u16] {
         &mut self.chip.words()[index * Self::EACH..(index + 1) * Self::EACH]
+    }
+
+    /// Mostra nello sprite `index` i dati `data` nel punto `(x, y)`: li copia solo se sono nuovi.
+    fn show(&mut self, index: usize, data: &'static [u16], x: i32, y: i32, attach: bool) {
+        let key = data.as_ptr() as usize;
+        if self.drawn[index] == key {
+            sprite::move_to(
+                self.sprite(index),
+                data.len() / sprite::ROW_WORDS,
+                x,
+                y,
+                attach,
+            );
+        } else {
+            self.drawn[index] = key;
+            sprite::place(self.sprite(index), data, x, y, attach);
+        }
     }
 }
 
@@ -307,6 +327,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     let mut planes = Chip::new(exec, geometry.bytes())?;
     let mut sprites = Sprites {
         chip: Chip::new(exec, 2 * Sprites::WORDS)?,
+        drawn: [0; 8],
     };
     paint_level(planes.bytes(), geometry, &level);
     let (list, layout) = copper::build(geometry, sprites.pointers());
@@ -464,60 +485,53 @@ impl Day {
             planes.address,
             Fetch::new(scroll),
         );
-        // Il dinoshark, 21 punti centrati su `x`, poggia l'ultima riga del disegno sulla riga sopra
-        // `feet`: quattro sprite, due coppie agganciate affiancate.
+        // Il dinoshark, 32 punti centrati su `x`, poggia l'ultima riga del disegno sulla riga sopra
+        // `feet`: una coppia agganciata, gli sprite 0 e 1.
         let pose = self.gait.pose(dinoshark);
         let pieces = self.gallery.dinoshark(pose, self.facing_right);
-        let (left, top) = (x - scroll - 10, feet - 16);
+        let (left, top) = (x - scroll - TILE * 2 / 3, feet - TILE);
         for (index, piece) in pieces.into_iter().enumerate() {
-            let offset = if index < 2 { 0 } else { 16 };
-            sprite::place(
-                sprites.sprite(index),
-                piece,
-                left + offset,
-                top,
-                index % 2 == 1,
-            );
+            sprites.show(index, piece, left, top, index == 1);
         }
 
         let shown = self.simulation.critters().iter().filter_map(|critter| {
             let (x, feet) = screen_point(critter.position);
             let x = x - scroll;
-            (-8..crate::SCREEN_WIDTH + 8).contains(&x).then_some(Shown {
-                kind: Kind {
-                    species: critter.species,
-                    demonic: critter.demonic,
-                },
-                x: x - 8,
-                y: feet - 16,
-                facing_right: critter.direction >= 0,
+            (-TILE / 2..crate::SCREEN_WIDTH + TILE / 2)
+                .contains(&x)
+                .then_some(Shown {
+                    kind: Kind {
+                        species: critter.species,
+                        demonic: critter.demonic,
+                    },
+                    x: x - TILE / 2,
+                    y: feet - TILE,
+                    facing_right: critter.direction >= 0,
+                })
+        });
+        let slots = cast(shown);
+        let colours = slots.map(|slot| {
+            slot.map_or([0; 3], |shown| {
+                critter(shown.kind.species, shown.kind.demonic).colours
             })
         });
-        let pairs = cast(shown);
-        let colours = pairs.map(|pair| {
-            pair.kind
-                .map_or([0; 3], |kind| critter(kind.species, kind.demonic).colours)
-        });
         copper::paint_critters(copper.words(), layout, colours);
-        for (index, pair) in pairs.iter().enumerate() {
-            for (slot, shown) in pair.shown.iter().enumerate() {
-                let buffer = sprites.sprite(4 + 2 * index + slot);
-                match shown {
-                    Some(shown) => {
-                        let data = self.gallery.critter(shown.kind, shown.facing_right);
-                        sprite::place(buffer, data, shown.x, shown.y, false);
-                    }
-                    None => sprite::hide(buffer),
+        for (sprite, slot) in SPRITES.into_iter().zip(slots) {
+            match slot {
+                Some(shown) => {
+                    let data = self.gallery.critter(shown.kind, shown.facing_right);
+                    sprites.show(sprite, data, shown.x, shown.y, false);
                 }
+                None => sprite::hide(sprites.sprite(sprite)),
             }
         }
     }
 
     /// Cancella dai bitplane i cibi mangiati da poco.
     fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Chip) {
-        for (index, (tile, _)) in self.simulation.level().foods().iter().enumerate() {
+        for (index, (tile, food)) in self.simulation.level().foods().iter().enumerate() {
             if self.simulation.is_eaten(index) && !self.erased[index] {
-                clear_tile(planes.bytes(), geometry, tile.x, tile.y);
+                erase_stamp(planes.bytes(), geometry, tile.x, tile.y, food_stamp(*food));
                 self.erased[index] = true;
             }
         }

@@ -12,13 +12,13 @@ fn assert_drawing(rows: &[&str], width: usize, height: usize) {
 #[test]
 fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_symbols() {
     for ground in drawings::GROUNDS {
-        assert_drawing(ground, 16, 16);
+        assert_drawing(ground, 24, 24);
     }
-    assert_drawing(&drawings::BRIDGE, 16, 16);
-    assert_drawing(&drawings::BRIDGE_END, 16, 16);
-    assert_drawing(&drawings::BED, 26, 16);
+    assert_drawing(&drawings::BRIDGE, 24, 24);
+    assert_drawing(&drawings::BRIDGE_END, 24, 24);
+    assert_drawing(&drawings::BED, 38, 24);
     for food in drawings::FOODS {
-        assert_drawing(food, 11, 11);
+        assert_drawing(food, 16, 16);
     }
     // Ogni casella di terra è diversa dalle altre.
     for (index, ground) in drawings::GROUNDS.iter().enumerate() {
@@ -27,11 +27,11 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
 }
 
 #[test]
-fn given_every_pose_when_reading_it_then_it_is_twenty_one_points_wide_in_the_dinoshark_colours() {
+fn given_every_pose_when_reading_it_then_it_is_thirty_two_points_wide_in_the_dinoshark_colours() {
     let most = u8::try_from(DINOSHARK_COLORS.len()).unwrap();
     for pose in Pose::ALL {
         for row in pose.drawing() {
-            assert_eq!(row.len(), 21, "{pose:?}");
+            assert_eq!(row.len(), 32, "{pose:?}");
             assert!(row.bytes().all(|c| symbol(c) <= most), "{pose:?}: {row}");
         }
     }
@@ -41,7 +41,7 @@ fn given_every_pose_when_reading_it_then_it_is_twenty_one_points_wide_in_the_din
         .into_iter()
         .chain(Pose::WALK)
     {
-        assert!(pose.drawing()[15].bytes().any(|c| c != b'.'), "{pose:?}");
+        assert!(pose.drawing()[23].bytes().any(|c| c != b'.'), "{pose:?}");
     }
     // Le pose sono tutte diverse.
     for (index, pose) in Pose::ALL.into_iter().enumerate() {
@@ -59,7 +59,7 @@ fn given_every_critter_when_reading_it_then_it_is_a_tile_wide_in_three_colours()
         assert_ne!(calm, demonic, "{species:?}");
         for art in [calm, demonic] {
             for row in art.rows {
-                assert_eq!(row.len(), 16, "{species:?}");
+                assert_eq!(row.len(), 24, "{species:?}");
                 assert!(row.bytes().all(|c| symbol(c) <= 3), "{species:?}: {row}");
             }
         }
@@ -123,7 +123,7 @@ fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() 
     );
     assert_eq!(
         placed(tile_stamp(&level, 3, 1)),
-        Some((&drawings::BED[..], -5, 0, false))
+        Some((&drawings::BED[..], -7, 0, false))
     );
     assert_eq!(tile_stamp(&level, 4, 1), None);
 }
@@ -136,23 +136,27 @@ fn given_every_stamp_when_reading_its_words_then_they_are_its_drawing_made_ready
         .filter_map(|(x, y)| tile_stamp(&level, x, y))
         .chain(Food::ALL.map(food_stamp));
     for stamp in stamps {
-        let shift = usize::try_from(stamp.left.rem_euclid(16)).unwrap();
-        let rows = stamp.rows.len();
-        assert_eq!(stamp.words.len(), rows * stamp.width);
-        for (row, text) in stamp.rows.iter().enumerate() {
-            for (column, point) in text.bytes().enumerate() {
-                let source = if stamp.mirrored {
-                    text.len() - 1 - column
-                } else {
-                    column
-                };
-                let colour = symbol(text.as_bytes()[source]);
-                let bit = shift + column;
-                let word = stamp.words[row * stamp.width + bit / 16];
-                let mask = 0x8000 >> (bit % 16);
-                assert_eq!(word[0] & mask != 0, colour != 0, "{point}");
-                for plane in 0..PLANES {
-                    assert_eq!(word[1 + plane] & mask != 0, colour >> plane & 1 == 1);
+        for (parity, words) in stamp.words.into_iter().enumerate() {
+            // Nei bitplane la casella pari comincia all'inizio di una parola, la dispari a metà.
+            let start = 16 + 24 * i32::try_from(parity).unwrap() + stamp.left;
+            let shift = usize::try_from(start.rem_euclid(16)).unwrap();
+            let rows = stamp.rows.len();
+            assert_eq!(words.len(), rows * stamp.width);
+            for (row, text) in stamp.rows.iter().enumerate() {
+                for (column, point) in text.bytes().enumerate() {
+                    let source = if stamp.mirrored {
+                        text.len() - 1 - column
+                    } else {
+                        column
+                    };
+                    let colour = symbol(text.as_bytes()[source]);
+                    let bit = shift + column;
+                    let word = words[row * stamp.width + bit / 16];
+                    let mask = 0x8000 >> (bit % 16);
+                    assert_eq!(word[0] & mask != 0, colour != 0, "{point}");
+                    for plane in 0..PLANES {
+                        assert_eq!(word[1 + plane] & mask != 0, colour >> plane & 1 == 1);
+                    }
                 }
             }
         }
@@ -164,7 +168,7 @@ fn given_each_food_when_stamping_it_then_its_drawing_sits_in_the_middle_of_the_t
     for (index, food) in Food::ALL.into_iter().enumerate() {
         let stamp = food_stamp(food);
         assert_eq!(stamp.rows, &drawings::FOODS[index][..]);
-        assert_eq!((stamp.left, stamp.top, stamp.mirrored), (2, 2, false));
+        assert_eq!((stamp.left, stamp.top, stamp.mirrored), (4, 4, false));
     }
 }
 

@@ -23,9 +23,11 @@ impl Geometry {
     /// I bitplane per un livello largo `width` caselle, e almeno quanto lo schermo.
     #[must_use]
     pub fn new(width: i32) -> Self {
-        let tiles = usize::try_from(width.max(SCREEN_WIDTH / TILE)).unwrap_or(0);
+        let tiles = width.max((SCREEN_WIDTH + TILE - 1) / TILE).unsigned_abs() as usize;
+        let points = 16 + tiles * TILE.unsigned_abs() as usize;
+        // La parola vuota prima del livello, il livello e una parola in più per l'ultima lettura.
         Self {
-            row_bytes: (tiles + 1) * 2,
+            row_bytes: (points.div_ceil(16) + 1) * 2,
         }
     }
 
@@ -39,15 +41,6 @@ impl Geometry {
     #[must_use]
     pub fn bytes(self) -> usize {
         self.plane_bytes() * PLANES
-    }
-
-    /// Dove comincia la casella `(x, y)` del livello nel primo piano, se sta sullo schermo: le righe
-    /// del livello si contano dal fondo, quelle dello schermo dalla cima.
-    fn tile_offset(self, x: i32, y: i32) -> Option<usize> {
-        let top = SCREEN_HEIGHT - TILE * (y + 1);
-        let column = usize::try_from(x + 1).ok()?;
-        let line = usize::try_from(top).ok()?;
-        Some(line * self.row_bytes + column * 2)
     }
 }
 
@@ -115,11 +108,43 @@ pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
 /// già pronte: ogni parola di ogni piano si legge e si scrive una volta sola. I punti trasparenti
 /// lasciano quello che c'è; le parole fuori dai bitplane non si disegnano.
 pub fn paint_stamp(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, stamp: Stamp) {
+    each_word(geometry, x, y, stamp, |at, word| {
+        for plane in 0..PLANES {
+            let start = plane * geometry.plane_bytes() + at;
+            let old = u16::from_be_bytes([planes[start], planes[start + 1]]);
+            let new = old & !word[0] | word[1 + plane];
+            planes[start..start + 2].copy_from_slice(&new.to_be_bytes());
+        }
+    });
+}
+
+/// Toglie `stamp` dalla casella `(x, y)` del livello: dove era disegnato torna il cielo, il resto
+/// resta com'è.
+pub fn erase_stamp(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, stamp: Stamp) {
+    each_word(geometry, x, y, stamp, |at, word| {
+        for plane in 0..PLANES {
+            let start = plane * geometry.plane_bytes() + at;
+            let old = u16::from_be_bytes([planes[start], planes[start + 1]]);
+            planes[start..start + 2].copy_from_slice(&(old & !word[0]).to_be_bytes());
+        }
+    });
+}
+
+/// Chiama `visit` con il byte del primo piano e la parola pronta di ogni parola di `stamp` nella
+/// casella `(x, y)` che sta nei bitplane e ha qualcosa di disegnato.
+fn each_word(
+    geometry: Geometry,
+    x: i32,
+    y: i32,
+    stamp: Stamp,
+    mut visit: impl FnMut(usize, &PlanarWord),
+) {
     let top = SCREEN_HEIGHT - TILE * (y + 1) + stamp.top;
-    // La parola vuota a sinistra sposta il livello di una parola nei bitplane.
-    let first = x + 1 + stamp.left.div_euclid(16);
+    // La parola vuota a sinistra sposta il livello di 16 punti nei bitplane.
+    let first = (16 + TILE * x + stamp.left).div_euclid(16);
+    let words = stamp.words[x.rem_euclid(2).unsigned_abs() as usize];
     let columns = geometry.row_bytes / 2;
-    for (row, words) in stamp.words.chunks(stamp.width.max(1)).enumerate() {
+    for (row, words) in words.chunks(stamp.width.max(1)).enumerate() {
         let Ok(line) = usize::try_from(top + i32::try_from(row).unwrap_or(0)) else {
             continue;
         };
@@ -134,26 +159,7 @@ pub fn paint_stamp(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, stamp:
             if column >= columns || word[0] == 0 {
                 continue;
             }
-            let at = line * geometry.row_bytes + 2 * column;
-            for plane in 0..PLANES {
-                let start = plane * geometry.plane_bytes() + at;
-                let old = u16::from_be_bytes([planes[start], planes[start + 1]]);
-                let new = old & !word[0] | word[1 + plane];
-                planes[start..start + 2].copy_from_slice(&new.to_be_bytes());
-            }
-        }
-    }
-}
-
-/// Rimette il cielo nella casella `(x, y)` del livello, se sta sullo schermo.
-pub fn clear_tile(planes: &mut [u8], geometry: Geometry, x: i32, y: i32) {
-    let Some(start) = geometry.tile_offset(x, y) else {
-        return;
-    };
-    for row in 0..TILE.unsigned_abs() as usize {
-        for plane in 0..PLANES {
-            let at = plane * geometry.plane_bytes() + start + row * geometry.row_bytes;
-            planes[at..at + 2].fill(0);
+            visit(line * geometry.row_bytes + 2 * column, word);
         }
     }
 }

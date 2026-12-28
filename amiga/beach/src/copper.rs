@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 
 use crate::SCREEN_HEIGHT;
 use crate::art::{DINOSHARK_COLORS, SCENERY_COLORS, halves, sky};
+use crate::cast::{SLOTS, SPRITES};
 use crate::planes::{Geometry, PLANES};
 use crate::view::{FETCH_BYTES, Fetch};
 
@@ -57,11 +58,24 @@ pub struct Layout {
     critters: usize,
 }
 
-/// Il primo colore degli sprite: con `BPLCON4` = `$0044` usano il banco da 64 a 79, sopra i 64
-/// colori dei bitplane.
-const SPRITE_COLOURS: usize = 64;
-/// I primi colori delle due coppie di sprite degli animaletti: 4 e 5 usano 73–75, 6 e 7 77–79.
-const CRITTER_COLOURS: [usize; 2] = [SPRITE_COLOURS + 9, SPRITE_COLOURS + 13];
+/// I banchi dei colori degli sprite, sopra i 64 dei bitplane: con `BPLCON4` = `$0054` i dispari, e
+/// le coppie agganciate, usano i colori da 64 a 79, i pari quelli da 80 a 95.
+const ODD_SPRITE_COLOURS: usize = 64;
+const EVEN_SPRITE_COLOURS: usize = 80;
+const BPLCON4: u16 = 0x0054;
+/// `FMODE`: sprite larghi 32 punti, letti a parole lunghe; i bitplane come sull'OCS.
+const FMODE: u16 = 0x0004;
+
+/// Il primo dei tre colori dello sprite `sprite`, da solo: ogni coppia ha quattro colori nel banco
+/// del pari e quattro in quello del dispari, e il primo è il trasparente.
+const fn critter_colour(sprite: usize) -> usize {
+    let bank = if sprite % 2 == 0 {
+        EVEN_SPRITE_COLOURS
+    } else {
+        ODD_SPRITE_COLOURS
+    };
+    bank + 4 * (sprite / 2) + 1
+}
 /// Le parole di un colore sopra il 31 nella lista: cinque `MOVE`, vedi [`List::colour`].
 const COLOUR_WORDS: usize = 10;
 
@@ -76,14 +90,14 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     list.mov(register::DDFSTRT, 0x0030);
     list.mov(register::DDFSTOP, 0x00D0);
     // Sei bitplane a colori; gli sprite davanti ai bitplane e 64 colori veri invece dell'Extra
-    // Half-Brite (`KILLEHB`); i valori AGA di base, con la lettura a 16 bit dell'OCS e gli sprite nei
-    // colori da 64 a 79.
+    // Half-Brite (`KILLEHB`); i valori AGA di base, con gli sprite larghi 32 punti nei colori da 64
+    // a 95.
     list.mov(register::BPLCON0, BPLCON0);
     let scroll = list.mov(register::BPLCON1, 0);
     list.mov(register::BPLCON2, 0x0224);
     list.mov(register::BPLCON3, BPLCON3);
-    list.mov(register::BPLCON4, 0x0044);
-    list.mov(register::FMODE, 0);
+    list.mov(register::BPLCON4, BPLCON4);
+    list.mov(register::FMODE, FMODE);
     let modulo = u16::try_from(geometry.row_bytes - FETCH_BYTES).unwrap_or(0);
     list.mov(register::BPL1MOD, modulo);
     list.mov(register::BPL2MOD, modulo);
@@ -92,13 +106,14 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     for (index, colour) in SCENERY_COLORS.into_iter().enumerate() {
         list.colour(1 + index, colour);
     }
-    // Il dinoshark, negli sprite agganciati da 0 a 3, usa i colori da 65 a 71; gli ultimi della
-    // tavolozza degli sprite restano agli animaletti.
+    // Il dinoshark, nella coppia agganciata 0 e 1, usa i colori da 65 a 71: gli altri del banco
+    // restano agli sprite dispari degli animaletti.
     for (index, colour) in DINOSHARK_COLORS.into_iter().enumerate() {
-        list.colour(SPRITE_COLOURS + 1 + index, colour);
+        list.colour(ODD_SPRITE_COLOURS + 1 + index, colour);
     }
     let mut critters = None;
-    for first in CRITTER_COLOURS {
+    for sprite in SPRITES {
+        let first = critter_colour(sprite);
         for index in first..first + 3 {
             let at = list.colour(index, 0);
             critters.get_or_insert(at);
@@ -117,8 +132,8 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     )
 }
 
-/// Dà alle due coppie di sprite degli animaletti, 4 e 5 poi 6 e 7, i loro tre colori.
-pub fn paint_critters(words: &mut [u16], layout: Layout, colours: [[u32; 3]; 2]) {
+/// Dà agli sprite degli animaletti, nell'ordine di [`SPRITES`], i loro tre colori.
+pub fn paint_critters(words: &mut [u16], layout: Layout, colours: [[u32; 3]; SLOTS]) {
     for (index, colour) in colours.into_iter().flatten().enumerate() {
         let (high, low) = halves(colour);
         let at = layout.critters + COLOUR_WORDS * index;
