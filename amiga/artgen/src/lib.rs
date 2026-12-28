@@ -5,6 +5,8 @@
 //! quello che compare più spesso: così i bordi restano netti, senza le sfumature dell'antialias,
 //! che un'Amiga con pochi colori non saprebbe mostrare.
 
+pub mod background;
+
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 

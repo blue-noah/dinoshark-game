@@ -4,7 +4,7 @@ use dinoshark_core::Food;
 
 /// Il colore del punto `(x, y)` dei bitplane, con `x` dal bordo sinistro del livello.
 fn colour_at(planes: &[u8], geometry: Geometry, x: i32, y: usize) -> u8 {
-    let bit = usize::try_from(x + 16).unwrap();
+    let bit = usize::try_from(x + crate::view::BLOCK).unwrap();
     let byte = y * geometry.row_bytes + bit / 8;
     (0..PLANES).fold(0, |colour, plane| {
         let value = planes[plane * geometry.plane_bytes() + byte] >> (7 - bit % 8) & 1;
@@ -20,17 +20,17 @@ fn stamp_colour(stamp: Stamp, x: usize, y: usize) -> u8 {
 }
 
 #[test]
-fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_word_more() {
+fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_block_more() {
     let geometry = Geometry::new(72);
 
-    // La parola vuota, 72 caselle da 24 punti (108 parole) e una parola in più.
-    assert_eq!(geometry.row_bytes, 220);
-    assert_eq!(geometry.plane_bytes(), 220 * 256);
-    assert_eq!(geometry.bytes(), 220 * 256 * 6);
-    // Almeno quanto lo schermo: 14 caselle.
-    assert_eq!(Geometry::new(-3).row_bytes, 46);
-    assert_eq!(Geometry::new(14).row_bytes, 46);
-    assert_eq!(Geometry::new(15).row_bytes, 50);
+    // Il margine di 64 punti, 72 caselle da 24 punti (27 blocchi da 64) e un blocco in più.
+    assert_eq!(geometry.row_bytes, 232);
+    assert_eq!(geometry.plane_bytes(), 232 * 256);
+    assert_eq!(geometry.bytes(), 232 * 256 * 4);
+    // Almeno quanto lo schermo, 14 caselle, e sempre a blocchi interi di 8 byte.
+    assert_eq!(Geometry::new(-3).row_bytes, 64);
+    assert_eq!(Geometry::new(16).row_bytes, 64);
+    assert_eq!(Geometry::new(17).row_bytes, 72);
     assert_eq!(SCENERY_COLORS.len() + 1, 1 << PLANES);
 }
 
@@ -69,7 +69,7 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
     }
     // Il cielo e la parola vuota a sinistra restano colore 0.
     assert_eq!(colour_at(&planes, geometry, 0, 100), 0);
-    assert!((-16..0).all(|x| colour_at(&planes, geometry, x, 250) == 0));
+    assert!((-64..0).all(|x| colour_at(&planes, geometry, x, 250) == 0));
 }
 
 /// Un disegno di prova, con le sue parole per le caselle pari e dispari, che vive per tutto il test.
@@ -91,19 +91,16 @@ fn stamp<const WORDS: usize>(rows: &'static [&'static str; 1], left: i32, mirror
 
 #[test]
 fn given_a_drawing_when_making_its_words_then_mask_and_planes_follow_the_points() {
-    // Il colore 5 (000101) al primo punto, il 63 al terzo, spostati di 14 punti: a cavallo di due parole.
-    let words: [[PlanarWord; 2]; 1] = planar(&["5.@"], 14, false);
-    assert_eq!(words[0][0], [0x0002, 0x0002, 0, 0x0002, 0, 0, 0]);
-    assert_eq!(words[0][1], [0x8000; 7]);
-    // Girato, il 63 passa davanti.
-    let mirrored: [[PlanarWord; 1]; 1] = planar(&["5.@"], 0, true);
-    assert_eq!(
-        mirrored[0][0],
-        [0xA000, 0xA000, 0x8000, 0xA000, 0x8000, 0x8000, 0x8000]
-    );
+    // Il colore 5 (0101) al primo punto, il 15 al terzo, spostati di 14 punti: a cavallo di due parole.
+    let words: [[PlanarWord; 2]; 1] = planar(&["5.f"], 14, false);
+    assert_eq!(words[0][0], [0x0002, 0x0002, 0, 0x0002, 0]);
+    assert_eq!(words[0][1], [0x8000; 5]);
+    // Girato, il 15 passa davanti.
+    let mirrored: [[PlanarWord; 1]; 1] = planar(&["5.f"], 0, true);
+    assert_eq!(mirrored[0][0], [0xA000, 0xA000, 0x8000, 0xA000, 0x8000]);
     // I punti oltre le parole chieste si perdono.
-    let short: [[PlanarWord; 1]; 1] = planar(&["5.@"], 15, false);
-    assert_eq!(short[0][0], [0x0001, 0x0001, 0, 0x0001, 0, 0, 0]);
+    let short: [[PlanarWord; 1]; 1] = planar(&["5.f"], 15, false);
+    assert_eq!(short[0][0], [0x0001, 0x0001, 0, 0x0001, 0]);
 }
 
 #[test]
@@ -111,20 +108,20 @@ fn given_a_drawing_across_words_when_painting_it_then_clear_points_keep_what_was
     let geometry = Geometry::new(4);
     // La riga 9 del livello comincia alla riga 16 dello schermo.
     let mut planes = vec![0; geometry.bytes()];
-    // Otto punti nel colore 63 dal punto 10 della casella 0: a cavallo di due parole.
+    // Otto punti nel colore 15 dal punto 10 della casella 0: a cavallo di due parole.
     paint_stamp(
         &mut planes,
         geometry,
         0,
         9,
-        stamp::<2>(&["@@@@@@@@"], 10, false),
+        stamp::<2>(&["ffffffff"], 10, false),
     );
 
-    assert!((10..18).all(|x| colour_at(&planes, geometry, x, 16) == 63));
+    assert!((10..18).all(|x| colour_at(&planes, geometry, x, 16) == 15));
     assert_eq!(colour_at(&planes, geometry, 9, 16), 0);
     assert_eq!(colour_at(&planes, geometry, 18, 16), 0);
 
-    // Un disegno girato con buchi trasparenti: dove è trasparente resta il 63.
+    // Un disegno girato con buchi trasparenti: dove è trasparente resta il 15.
     paint_stamp(
         &mut planes,
         geometry,
@@ -133,7 +130,7 @@ fn given_a_drawing_across_words_when_painting_it_then_clear_points_keep_what_was
         stamp::<2>(&["1.2....."], 10, true),
     );
     assert_eq!(colour_at(&planes, geometry, 17, 16), 1);
-    assert_eq!(colour_at(&planes, geometry, 16, 16), 63);
+    assert_eq!(colour_at(&planes, geometry, 16, 16), 15);
     assert_eq!(colour_at(&planes, geometry, 15, 16), 2);
 
     // Nella casella dispari 1, che comincia al punto 24, a metà di una parola; e sette punti prima

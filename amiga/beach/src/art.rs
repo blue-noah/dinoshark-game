@@ -9,9 +9,23 @@ use dinoshark_core::{Food, Level, Species, Tile};
 
 mod drawings;
 
-pub use drawings::{DINOSHARK_COLORS, SCENERY_COLORS};
+pub use drawings::{BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, DINOSHARK_COLORS, SCENERY_COLORS};
+
+/// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
+/// [`BACKGROUND_WIDTH`] punti (ADR 0033).
+pub static BACKGROUND: &[u8] = include_bytes!("art/background.bin");
+
+/// Una fascia dello sfondo: dalla riga `line` in giù scorre di `speed` 256esimi dei punti del
+/// terreno, e da sola di `drift` punti ogni 256 quadri.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Band {
+    pub line: usize,
+    pub speed: i32,
+    pub drift: i32,
+}
 
 use crate::planes::{PLANES, PlanarWord, planar};
+use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, TILE};
 
 /// Il colore del cielo in cima allo schermo, all'orizzonte e in fondo.
@@ -122,12 +136,12 @@ impl Stamp {
 }
 
 /// Dove cade il punto `left` di una casella pari e di una dispari dentro la sua parola dei
-/// bitplane, che hanno una parola vuota prima del livello.
+/// bitplane, che hanno un margine vuoto di 64 punti prima del livello.
 // Nel calcolo del compilatore non si può usare `try_from`: i valori stanno fra 0 e 15.
 #[allow(clippy::cast_possible_truncation)]
 const fn shifts(left: i32) -> [usize; 2] {
-    let even = (16 + left).rem_euclid(16).unsigned_abs() as usize;
-    let odd = (16 + TILE + left).rem_euclid(16).unsigned_abs() as usize;
+    let even = (BLOCK + left).rem_euclid(16).unsigned_abs() as usize;
+    let odd = (BLOCK + TILE + left).rem_euclid(16).unsigned_abs() as usize;
     [even, odd]
 }
 

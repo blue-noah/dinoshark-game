@@ -20,30 +20,38 @@ fn given_the_dinoshark_when_placing_the_camera_then_it_stays_in_the_middle_insid
 
 #[test]
 fn given_scrolls_when_reading_the_planes_then_the_left_edge_shows_the_wanted_point() {
-    for scroll in [0, 1, 7, 15, 16, 17, 31, 32, 340, 1408] {
+    for scroll in [0, 1, 7, 15, 16, 17, 63, 64, 65, 340, 1408] {
         let fetch = Fetch::new(scroll);
-        let delay = i32::from(fetch.delay & 0xF);
-        let word = i32::try_from(fetch.offset / 2).unwrap();
+        let shift = i32::from(fetch.shift);
+        let block = i32::try_from(fetch.offset / 8).unwrap();
 
-        assert_eq!(16 * word + 16 - delay, scroll + 16, "scorrimento {scroll}");
-        assert!((0..16).contains(&delay));
-        assert_eq!(fetch.delay >> 4, fetch.delay & 0xF);
+        assert_eq!(64 * block + 64 - shift, scroll + 64, "scorrimento {scroll}");
+        assert!((0..64).contains(&shift));
+        assert_eq!(fetch.offset % 8, 0);
     }
     assert_eq!(
         Fetch::new(0),
         Fetch {
             offset: 0,
-            delay: 0
+            shift: 0
         }
     );
-    assert_eq!(
-        Fetch::new(17),
-        Fetch {
-            offset: 4,
-            delay: 0xFF
-        }
-    );
-    assert_eq!(Fetch::new(-5), Fetch::new(0));
+}
+
+#[test]
+fn given_a_delay_when_splitting_it_for_bplcon1_then_each_playfield_gets_its_bits() {
+    let fetch = Fetch {
+        offset: 0,
+        shift: 63,
+    };
+    assert_eq!(fetch.front(), 0x0C0F);
+    assert_eq!(fetch.back(), 0xC0F0);
+    let fetch = Fetch {
+        offset: 0,
+        shift: 21,
+    };
+    assert_eq!(fetch.front(), 0x0405);
+    assert_eq!(fetch.back(), 0x4050);
 }
 
 #[test]

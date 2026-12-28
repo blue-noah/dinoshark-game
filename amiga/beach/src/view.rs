@@ -4,9 +4,11 @@ use dinoshark_core::{Fixed, FixedVec2};
 
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 
-/// I bitplane si leggono una parola prima del bordo sinistro, per lo scorrimento fine: 21 parole a
-/// riga invece di 20.
-pub const FETCH_BYTES: usize = 42;
+/// I bitplane si leggono a blocchi di 64 punti (`FMODE` = 3), uno prima del bordo sinistro per lo
+/// scorrimento fine: sei blocchi a riga, 48 byte, invece di cinque.
+pub const FETCH_BYTES: usize = 48;
+/// I punti di un blocco letto, e il margine vuoto prima del livello nei bitplane.
+pub const BLOCK: i32 = 64;
 
 /// Il punto dello schermo di un punto del livello, in caselle: `x` da sinistra nel livello, `y`
 /// dalla cima dello schermo. Il livello sta in fondo allo schermo.
@@ -32,28 +34,40 @@ pub fn camera(dinoshark_x: i32, level_width: i32) -> i32 {
 /// Come leggere i bitplane per uno scorrimento: da quale byte di ogni riga e con quale ritardo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fetch {
-    /// Il primo byte letto di ogni riga.
+    /// Il primo byte letto di ogni riga: un multiplo di 8.
     pub offset: usize,
-    /// Il valore di `BPLCON1`: lo stesso ritardo, da 0 a 15 punti, per i piani pari e dispari.
-    pub delay: u16,
+    /// Il ritardo, da 0 a 63 punti.
+    pub shift: u16,
 }
 
 impl Fetch {
     /// La lettura che mette il punto `scroll` del livello sul bordo sinistro dello schermo.
     ///
-    /// Si leggono 21 parole a riga, una prima del bordo, e il ritardo sposta l'immagine a destra
-    /// di 0–15 punti: con la parola `word` e il ritardo `delay` il bordo mostra il punto
-    /// `16 × word + 16 − delay` della riga. Nei piani il livello parte dal punto 16, dopo la
-    /// parola vuota, quindi il punto `scroll` del livello è il punto `scroll + 16` della riga.
+    /// Si leggono sei blocchi da 64 punti a riga, uno prima del bordo, e il ritardo sposta
+    /// l'immagine a destra di 0–63 punti: con il blocco `block` e il ritardo `shift` il bordo mostra
+    /// il punto `64 × block + 64 − shift` della riga. Nei piani il livello parte dal punto 64, dopo
+    /// il margine vuoto, quindi il punto `scroll` del livello è il punto `scroll + 64` della riga.
     #[must_use]
     pub fn new(scroll: i32) -> Self {
-        let point = scroll.max(0).unsigned_abs() + 16;
-        let word = point.div_ceil(16) - 1;
-        let delay = u16::try_from(16 * (word + 1) - point).unwrap_or(0);
+        let block = BLOCK.unsigned_abs();
+        let point = scroll.max(0).unsigned_abs() + block;
+        let first = point.div_ceil(block) - 1;
         Self {
-            offset: word as usize * 2,
-            delay: delay | delay << 4,
+            offset: first as usize * 8,
+            shift: u16::try_from(block * (first + 1) - point).unwrap_or(0),
         }
+    }
+
+    /// I bit di `BPLCON1` del ritardo per il primo playfield: `PF1H2–5` e `PF1H6–7`.
+    #[must_use]
+    pub fn front(self) -> u16 {
+        self.shift & 0xF | (self.shift >> 4 & 3) << 10
+    }
+
+    /// I bit di `BPLCON1` del ritardo per il secondo playfield: `PF2H2–5` e `PF2H6–7`.
+    #[must_use]
+    pub fn back(self) -> u16 {
+        (self.shift & 0xF) << 4 | (self.shift >> 4 & 3) << 14
     }
 }
 

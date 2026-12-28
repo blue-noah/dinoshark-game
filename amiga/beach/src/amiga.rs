@@ -15,6 +15,7 @@ use dinoshark_core::{Intent, Level, Simulation, Tuning};
 use crate::LEVEL;
 use crate::TILE;
 use crate::art::{critter, food_stamp};
+use crate::backdrop;
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
@@ -330,11 +331,14 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
         drawn: [0; 8],
     };
     paint_level(planes.bytes(), geometry, &level);
+    let mut background = Chip::new(exec, backdrop::BYTES)?;
+    backdrop::paint(background.bytes());
     let (list, layout) = copper::build(geometry, sprites.pointers());
     let mut copper_chip = Chip::new(exec, 2 * list.len())?;
     copper_chip.words().copy_from_slice(&list);
 
     let mut day = Day::new(level, play);
+    day.background = background.address;
     day.draw(&mut copper_chip, layout, geometry, &planes, &mut sprites);
 
     // SAFETY: Forbid di exec.library.
@@ -391,6 +395,8 @@ struct Day {
     gait: Gait,
     gallery: Gallery,
     frames: u32,
+    /// I bitplane dello sfondo, in Chip.
+    background: u32,
     ticks: u32,
 }
 
@@ -408,6 +414,7 @@ impl Day {
             gait: Gait::default(),
             gallery: Gallery,
             frames: 0,
+            background: 0,
             ticks: 0,
         }
     }
@@ -482,8 +489,12 @@ impl Day {
             copper.words(),
             layout,
             geometry,
-            planes.address,
-            Fetch::new(scroll),
+            copper::Aim {
+                planes: planes.address,
+                front: Fetch::new(scroll),
+                background: self.background,
+                back: backdrop::fetches(scroll, self.frames),
+            },
         );
         // Il dinoshark, 32 punti centrati su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata, gli sprite 0 e 1.

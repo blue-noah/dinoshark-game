@@ -14,3 +14,10 @@ chip = "2M"
 [chipset]
 revision = "AGA"
 video = "PAL"
+
+# I punti si ingrandiscono di un numero intero di volte, quadrati e senza sfumare: la pixel art
+# resta netta (ADR 0032).
+[display]
+scaling = "integer"
+pixel_aspect = "square"
+window_scale = 3

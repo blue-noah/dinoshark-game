@@ -1,4 +1,5 @@
-//! I sei bitplane del livello: 64 colori, disegnati una volta sola e poi fatti scorrere.
+//! I quattro bitplane del livello, il primo playfield: 15 colori, disegnati una volta sola e poi
+//! fatti scorrere.
 //!
 //! Ogni piano è largo quanto tutto il livello più una parola vuota a sinistra, che serve allo
 //! scorrimento fine quando lo schermo è all'inizio del livello (vedi [`crate::view::Fetch`]), e alto
@@ -7,10 +8,11 @@
 use dinoshark_core::Level;
 
 use crate::art::{Stamp, food_stamp, symbol, tile_stamp};
+use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 
-/// I bitplane: 64 colori, con `KILLEHB` acceso (vedi [`crate::copper`]).
-pub const PLANES: usize = 6;
+/// I bitplane del livello: il primo playfield, 15 colori più il trasparente (vedi [`crate::copper`]).
+pub const PLANES: usize = 4;
 
 /// Le misure dei bitplane di un livello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,10 +26,12 @@ impl Geometry {
     #[must_use]
     pub fn new(width: i32) -> Self {
         let tiles = width.max((SCREEN_WIDTH + TILE - 1) / TILE).unsigned_abs() as usize;
-        let points = 16 + tiles * TILE.unsigned_abs() as usize;
-        // La parola vuota prima del livello, il livello e una parola in più per l'ultima lettura.
+        let block = BLOCK.unsigned_abs() as usize;
+        let points = block + tiles * TILE.unsigned_abs() as usize;
+        // Il margine vuoto prima del livello, il livello e un blocco in più per l'ultima lettura:
+        // l'hardware legge a blocchi da 64 punti, 8 byte, e ogni riga ne è un multiplo.
         Self {
-            row_bytes: (points.div_ceil(16) + 1) * 2,
+            row_bytes: (points.div_ceil(block) + 1) * 8,
         }
     }
 
@@ -140,8 +144,8 @@ fn each_word(
     mut visit: impl FnMut(usize, &PlanarWord),
 ) {
     let top = SCREEN_HEIGHT - TILE * (y + 1) + stamp.top;
-    // La parola vuota a sinistra sposta il livello di 16 punti nei bitplane.
-    let first = (16 + TILE * x + stamp.left).div_euclid(16);
+    // Il margine vuoto a sinistra sposta il livello di un blocco nei bitplane.
+    let first = (BLOCK + TILE * x + stamp.left).div_euclid(16);
     let words = stamp.words[x.rem_euclid(2).unsigned_abs() as usize];
     let columns = geometry.row_bytes / 2;
     for (row, words) in words.chunks(stamp.width.max(1)).enumerate() {

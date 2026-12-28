@@ -1,0 +1,59 @@
+//! Lo sfondo a fasce, il secondo playfield: nuvole, isole, mare e dune dei piani del gioco, ognuna
+//! con la sua velocità (ADR 0033).
+//!
+//! I suoi quattro bitplane sono larghi un margine di 64 punti, lo sfondo, che si ripete, e altri
+//! 384 punti, la sua copia, perché lo schermo e l'ultimo blocco letto non escano mai dalla riga.
+
+use crate::art::{BACKGROUND, BACKGROUND_WIDTH, BANDS, Band};
+use crate::view::{BLOCK, Fetch};
+use crate::{SCREEN_HEIGHT, SCREEN_WIDTH};
+
+/// I bitplane dello sfondo.
+pub const PLANES: usize = 4;
+/// I byte di una riga di un piano dello sfondo.
+pub const ROW_BYTES: usize = (2 * BLOCK as usize + BACKGROUND_WIDTH + SCREEN_WIDTH as usize) / 8;
+/// I byte di un piano.
+pub const PLANE_BYTES: usize = ROW_BYTES * SCREEN_HEIGHT as usize;
+/// I byte di tutti i piani.
+pub const BYTES: usize = PLANE_BYTES * PLANES;
+/// I byte di una riga dello sfondo, senza margine e senza copia.
+const SOURCE_ROW_BYTES: usize = BACKGROUND_WIDTH / 8;
+
+/// Scrive lo sfondo in `planes`, lungo [`BYTES`]: ogni riga ripete lo sfondo dal margine in poi.
+pub fn paint(planes: &mut [u8]) {
+    let margin = BLOCK.unsigned_abs() as usize / 8;
+    let lines = SCREEN_HEIGHT.unsigned_abs() as usize;
+    for plane in 0..PLANES {
+        for line in 0..lines {
+            let source =
+                &BACKGROUND[(plane * lines + line) * SOURCE_ROW_BYTES..][..SOURCE_ROW_BYTES];
+            let row = &mut planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
+            // Il margine è la fine dello sfondo, poi lo sfondo intero e di nuovo il suo inizio.
+            let (start, rest) = row.split_at_mut(margin);
+            start.copy_from_slice(&source[SOURCE_ROW_BYTES - margin..]);
+            let (picture, copy) = rest.split_at_mut(SOURCE_ROW_BYTES);
+            picture.copy_from_slice(source);
+            copy.copy_from_slice(&source[..copy.len()]);
+        }
+    }
+}
+
+/// Dove è arrivata la fascia `band` con il terreno scorso di `scroll` punti, dopo `frames` quadri:
+/// un punto dello sfondo, che si ripete ogni [`BACKGROUND_WIDTH`].
+#[must_use]
+pub fn scroll(band: Band, scroll: i32, frames: u32) -> i32 {
+    let width = i32::try_from(BACKGROUND_WIDTH).unwrap_or(1);
+    let frames = i64::from(frames);
+    let point = (i64::from(scroll) * i64::from(band.speed) + frames * i64::from(band.drift)) >> 8;
+    i32::try_from(point.rem_euclid(i64::from(width))).unwrap_or(0)
+}
+
+/// Come leggere ogni fascia, dall'alto, con il terreno scorso di `ground` punti dopo `frames`
+/// quadri.
+#[must_use]
+pub fn fetches(ground: i32, frames: u32) -> [Fetch; BANDS.len()] {
+    BANDS.map(|band| Fetch::new(scroll(band, ground, frames)))
+}
+
+#[cfg(test)]
+mod tests;
