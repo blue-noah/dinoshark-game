@@ -101,6 +101,7 @@ fn given_fewer_colours_than_allowed_when_keeping_them_then_all_stay() {
 fn given_points_when_writing_rows_then_dots_are_clear_and_digits_start_at_one() {
     let points = [None, Some(0), Some(9), Some(14)];
     assert_eq!(rows(&points, 2), [".1", "af"]);
+    assert_eq!(rows(&[Some(15), Some(60), Some(62)], 3), ["gZ@"]);
 }
 
 #[test]
@@ -114,5 +115,25 @@ fn given_a_drawing_and_colours_when_writing_rust_then_the_constants_are_ready_to
     assert_eq!(
         colours,
         "/// I colori.\npub const CRAB_COLORS: [u32; 2] = [0x12_3456, 0x00_00AB];\n"
+    );
+}
+
+#[test]
+fn given_too_many_colours_when_merging_them_then_the_cheapest_to_lose_go_first() {
+    let counts = [
+        (0x00_0000, 10),
+        (0x01_0101, 1),
+        (0xFF_FFFF, 10),
+        (0xFE_FEFE, 50),
+        (0xFF_0000, 3),
+        (0x00_0000, 5),
+    ];
+    // Il quasi nero e il bianco, poco usati e vicini a un altro colore, se ne vanno per primi.
+    assert_eq!(merge_colours(&counts, 3), [0x00_0000, 0xFE_FEFE, 0xFF_0000]);
+    // Il bianco ha preso i punti del quasi bianco: con un colore in meno se ne va il rosso.
+    assert_eq!(merge_colours(&counts, 2), [0x00_0000, 0xFE_FEFE]);
+    assert_eq!(
+        merge_colours(&counts, 9),
+        [0x00_0000, 0x01_0101, 0xFE_FEFE, 0xFF_0000, 0xFF_FFFF]
     );
 }

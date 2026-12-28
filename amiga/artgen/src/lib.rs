@@ -194,21 +194,60 @@ pub fn keep_closest(
     (colours, remapped)
 }
 
-/// Il disegno a righe di caratteri: `.` per il trasparente, poi `1`, `2`, ... per i colori.
+/// I simboli dei disegni: `.` è il trasparente, poi uno per colore, fino al 63. Fino al 15 sono le
+/// cifre esadecimali.
+pub const ALPHABET: &str = ".123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ#@";
+
+/// Il disegno a righe di caratteri: `.` per il trasparente, poi `1`, `2`, ... per i colori, con i
+/// simboli di [`ALPHABET`].
 #[must_use]
 pub fn rows(points: &[Option<usize>], width: usize) -> Vec<String> {
+    let symbols: Vec<char> = ALPHABET.chars().collect();
     points
         .chunks(width)
         .map(|row| {
             row.iter()
                 .map(|point| {
-                    point.map_or('.', |index| {
-                        char::from_digit(u32::try_from(index + 1).unwrap_or(0), 16).unwrap_or('?')
-                    })
+                    point.map_or('.', |index| symbols.get(index + 1).copied().unwrap_or('?'))
                 })
                 .collect()
         })
         .collect()
+}
+
+/// Riduce i colori `counts`, ognuno con i punti che lo usano, a `most`: toglie ogni volta il
+/// colore che costa meno passare al più vicino tra quelli che restano, contando i suoi punti, e gli
+/// lascia i suoi punti. Restituisce i colori rimasti, in ordine.
+#[must_use]
+pub fn merge_colours(counts: &[(Colour, u64)], most: usize) -> Vec<Colour> {
+    let mut left: Vec<(Colour, u64)> = counts.to_vec();
+    left.sort_unstable();
+    left.dedup_by(|a, b| {
+        let same = a.0 == b.0;
+        if same {
+            b.1 += a.1;
+        }
+        same
+    });
+    while left.len() > most.max(1) {
+        let closest = |index: usize| {
+            (0..left.len())
+                .filter(|&other| other != index)
+                .min_by_key(|&other| (distance(left[index].0, left[other].0), other))
+                .unwrap_or(index)
+        };
+        let cost = |index: usize| {
+            left[index].1
+                * u64::from(distance(left[index].0, left[closest(index)].0).unsigned_abs())
+        };
+        let Some(gone) = (0..left.len()).min_by_key(|&index| (cost(index), index)) else {
+            break;
+        };
+        let heir = closest(gone);
+        left[heir].1 += left[gone].1;
+        left.remove(gone);
+    }
+    left.into_iter().map(|(colour, _)| colour).collect()
 }
 
 /// Una costante Rust con le righe del disegno.

@@ -9,6 +9,9 @@ edition = "2024"
 publish = false
 license = "MIT"
 
+[dependencies]
+dinoshark_core = { path = "../../crates/dinoshark_core" }
+
 [lints.rust]
 unsafe_code = "forbid"
 

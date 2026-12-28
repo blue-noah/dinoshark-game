@@ -1,9 +1,8 @@
-//! I dati di tutti gli sprite, preparati una volta sola all'avvio.
+//! I dati di tutti gli sprite, calcolati dal compilatore.
 //!
 //! Ogni posa del dinoshark e ogni animaletto, girati a destra e a sinistra, già nelle parole che
-//! legge l'hardware: a ogni quadro basta copiarle in memoria Chip, senza ridisegnare punto per punto.
-
-use alloc::vec::Vec;
+//! legge l'hardware: a ogni quadro basta copiarle in memoria Chip, e all'avvio non c'è niente da
+//! preparare.
 
 use dinoshark_core::Species;
 
@@ -13,81 +12,79 @@ use crate::sprite;
 
 /// Le righe di ogni sprite: i disegni sono alti una casella.
 pub const ROWS: usize = 16;
-/// Le parole di dati di uno sprite, due per riga.
-const PIECE: usize = 2 * ROWS;
 /// I pezzi del dinoshark: il pari e il dispari della coppia di sinistra, poi quelli di destra.
 const DINOSHARK_PIECES: usize = 4;
 
-/// I dati di tutti gli sprite.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Gallery {
-    dinoshark: Vec<u16>,
-    critters: Vec<u16>,
-}
+/// Le parole di dati di uno sprite, due per riga.
+type Piece = [[u16; 2]; ROWS];
 
-impl Default for Gallery {
-    fn default() -> Self {
-        Self::new()
+/// Il dinoshark per posa, verso (prima a destra) e pezzo.
+static DINOSHARK: [[[Piece; DINOSHARK_PIECES]; 2]; Pose::ALL.len()] = {
+    let mut all = [[[[[0; 2]; ROWS]; DINOSHARK_PIECES]; 2]; Pose::ALL.len()];
+    let mut pose = 0;
+    while pose < Pose::ALL.len() {
+        let mut facing = 0;
+        while facing < 2 {
+            let mut piece = 0;
+            while piece < DINOSHARK_PIECES {
+                let from = 16 * (piece / 2);
+                let shift = if piece % 2 == 1 { 2 } else { 0 };
+                all[pose][facing][piece] =
+                    sprite::data(Pose::ALL[pose].drawing(), facing == 0, from, shift);
+                piece += 1;
+            }
+            facing += 1;
+        }
+        pose += 1;
     }
-}
+    all
+};
+
+/// Gli animaletti per specie, demoniaci o no, e verso (prima a destra).
+static CRITTERS: [[[Piece; 2]; 2]; Species::ALL.len()] = {
+    let mut all = [[[[[0; 2]; ROWS]; 2]; 2]; Species::ALL.len()];
+    let mut species = 0;
+    while species < Species::ALL.len() {
+        let mut demonic = 0;
+        while demonic < 2 {
+            let mut facing = 0;
+            while facing < 2 {
+                let art = critter(Species::ALL[species], demonic == 1);
+                all[species][demonic][facing] = sprite::data(art.rows, facing == 0, 0, 0);
+                facing += 1;
+            }
+            demonic += 1;
+        }
+        species += 1;
+    }
+    all
+};
+
+/// I dati di tutti gli sprite.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Gallery;
 
 impl Gallery {
-    /// Prepara i dati di ogni posa e di ogni animaletto, nei due versi.
-    #[must_use]
-    pub fn new() -> Self {
-        let mut dinoshark = Vec::new();
-        for pose in Pose::ALL {
-            for facing_right in [true, false] {
-                for piece in 0..DINOSHARK_PIECES {
-                    let from = 16 * (piece / 2);
-                    let shift = u32::try_from(2 * (piece % 2)).unwrap_or(0);
-                    dinoshark.extend(sprite::data(pose.drawing(), facing_right, from, shift));
-                }
-            }
-        }
-        let mut critters = Vec::new();
-        for species in Species::ALL {
-            for demonic in [false, true] {
-                for facing_right in [true, false] {
-                    critters.extend(sprite::data(
-                        critter(species, demonic).rows,
-                        facing_right,
-                        0,
-                        0,
-                    ));
-                }
-            }
-        }
-        Self {
-            dinoshark,
-            critters,
-        }
-    }
-
     /// I quattro pezzi del dinoshark in quella posa e verso: il pari e il dispari della coppia di
     /// sinistra, poi quelli della coppia di destra, 16 punti più in là.
     #[must_use]
-    pub fn dinoshark(&self, pose: Pose, facing_right: bool) -> [&[u16]; DINOSHARK_PIECES] {
+    pub fn dinoshark(self, pose: Pose, facing_right: bool) -> [&'static [u16]; DINOSHARK_PIECES] {
         let pose = Pose::ALL
             .iter()
             .position(|other| *other == pose)
             .unwrap_or(0);
-        let first = (2 * pose + usize::from(!facing_right)) * DINOSHARK_PIECES;
-        core::array::from_fn(|piece| {
-            let start = (first + piece) * PIECE;
-            &self.dinoshark[start..start + PIECE]
-        })
+        let pieces = &DINOSHARK[pose][usize::from(!facing_right)];
+        core::array::from_fn(|piece| pieces[piece].as_flattened())
     }
 
     /// I dati di un animaletto di quel tipo, nel verso dato.
     #[must_use]
-    pub fn critter(&self, kind: Kind, facing_right: bool) -> &[u16] {
+    pub fn critter(self, kind: Kind, facing_right: bool) -> &'static [u16] {
         let species = Species::ALL
             .iter()
             .position(|other| *other == kind.species)
             .unwrap_or(0);
-        let index = (2 * species + usize::from(kind.demonic)) * 2 + usize::from(!facing_right);
-        &self.critters[index * PIECE..(index + 1) * PIECE]
+        CRITTERS[species][usize::from(kind.demonic)][usize::from(!facing_right)].as_flattened()
     }
 }
 

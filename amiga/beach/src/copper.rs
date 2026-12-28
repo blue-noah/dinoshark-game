@@ -1,6 +1,6 @@
 //! La lista del copper: rifà lo schermo a ogni quadro.
 //!
-//! In cima imposta la finestra PAL in bassa risoluzione, i quattro bitplane, gli otto sprite e i
+//! In cima imposta la finestra PAL in bassa risoluzione, i sei bitplane, gli otto sprite e i
 //! colori, a 24 bit come li ha l'AGA; poi, riga dopo riga, cambia il colore di fondo, che fa il
 //! cielo, così fine che non si vedono le strisce dei 12 bit dell'OCS. Le sole parole che
 //! cambiano da un quadro all'altro sono lo scorrimento e i puntatori dei bitplane: [`aim`] le
@@ -9,7 +9,7 @@
 use alloc::vec::Vec;
 
 use crate::SCREEN_HEIGHT;
-use crate::art::{DINOSHARK_COLORS, PALETTE, halves, sky};
+use crate::art::{DINOSHARK_COLORS, SCENERY_COLORS, halves, sky};
 use crate::planes::{Geometry, PLANES};
 use crate::view::{FETCH_BYTES, Fetch};
 
@@ -43,8 +43,8 @@ const TOP: i32 = 0x2C;
 /// fuori dalla finestra Copperline mostra il colore di fondo a 12 bit: il cielo lì sarebbe a strisce.
 const BPLCON3: u16 = 0x0C20;
 const LOCT: u16 = 0x0200;
-/// `BPLCON0`: quattro bitplane, il colore, e `ECSENA`, senza il quale `BRDRBLNK` non conta.
-const BPLCON0: u16 = 0x4201;
+/// `BPLCON0`: sei bitplane, il colore, e `ECSENA`, senza il quale `BRDRBLNK` non conta.
+const BPLCON0: u16 = 0x6201;
 
 /// Dove stanno, nella lista, le parole che cambiano a ogni quadro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,10 +57,13 @@ pub struct Layout {
     critters: usize,
 }
 
-/// I primi colori delle due coppie di sprite degli animaletti: 4 e 5 usano 25–27, 6 e 7 29–31.
-const CRITTER_COLOURS: [usize; 2] = [25, 29];
-/// Le parole di un colore nella lista: quattro `MOVE`, vedi [`List::colour`].
-const COLOUR_WORDS: usize = 8;
+/// Il primo colore degli sprite: con `BPLCON4` = `$0044` usano il banco da 64 a 79, sopra i 64
+/// colori dei bitplane.
+const SPRITE_COLOURS: usize = 64;
+/// I primi colori delle due coppie di sprite degli animaletti: 4 e 5 usano 73–75, 6 e 7 77–79.
+const CRITTER_COLOURS: [usize; 2] = [SPRITE_COLOURS + 9, SPRITE_COLOURS + 13];
+/// Le parole di un colore sopra il 31 nella lista: cinque `MOVE`, vedi [`List::colour`].
+const COLOUR_WORDS: usize = 10;
 
 /// La lista per i bitplane di `geometry`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
 /// scorrimento e i bitplane si puntano poi con [`aim`].
@@ -72,33 +75,36 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     // Una parola prima del bordo sinistro, per lo scorrimento fine: vedi `Fetch`.
     list.mov(register::DDFSTRT, 0x0030);
     list.mov(register::DDFSTOP, 0x00D0);
-    // Quattro bitplane a colori; gli sprite davanti ai bitplane; i valori AGA di base, con la
-    // lettura a 16 bit dell'OCS e gli sprite nei colori 16–31.
+    // Sei bitplane a colori; gli sprite davanti ai bitplane e 64 colori veri invece dell'Extra
+    // Half-Brite (`KILLEHB`); i valori AGA di base, con la lettura a 16 bit dell'OCS e gli sprite nei
+    // colori da 64 a 79.
     list.mov(register::BPLCON0, BPLCON0);
     let scroll = list.mov(register::BPLCON1, 0);
-    list.mov(register::BPLCON2, 0x0024);
+    list.mov(register::BPLCON2, 0x0224);
     list.mov(register::BPLCON3, BPLCON3);
-    list.mov(register::BPLCON4, 0x0011);
+    list.mov(register::BPLCON4, 0x0044);
     list.mov(register::FMODE, 0);
     let modulo = u16::try_from(geometry.row_bytes - FETCH_BYTES).unwrap_or(0);
     list.mov(register::BPL1MOD, modulo);
     list.mov(register::BPL2MOD, modulo);
     let planes = list.pointers(register::BPL1PTH, &[0; PLANES]);
     list.pointers(register::SPR0PTH, &sprites);
-    for (index, colour) in PALETTE.iter().enumerate().skip(1) {
-        list.colour(index, *colour);
+    for (index, colour) in SCENERY_COLORS.into_iter().enumerate() {
+        list.colour(1 + index, colour);
     }
-    // Il dinoshark, negli sprite agganciati da 0 a 3, usa i colori da 17 in poi; gli ultimi sette
-    // della tavolozza degli sprite restano agli animaletti.
+    // Il dinoshark, negli sprite agganciati da 0 a 3, usa i colori da 65 a 71; gli ultimi della
+    // tavolozza degli sprite restano agli animaletti.
     for (index, colour) in DINOSHARK_COLORS.into_iter().enumerate() {
-        list.colour(17 + index, colour);
+        list.colour(SPRITE_COLOURS + 1 + index, colour);
     }
-    let critters = list.0.len() + 1;
+    let mut critters = None;
     for first in CRITTER_COLOURS {
         for index in first..first + 3 {
-            list.colour(index, 0);
+            let at = list.colour(index, 0);
+            critters.get_or_insert(at);
         }
     }
+    let critters = critters.unwrap_or(0);
     list.sky();
     list.0.extend(END);
     (
@@ -165,13 +171,22 @@ impl List {
     }
 
     /// Il colore `index` a 24 bit: i 4 bit alti di ogni canale, poi, con `LOCT`, i 4 bassi.
-    fn colour(&mut self, index: usize, colour: u32) {
-        let offset = u16::try_from(2 * index).unwrap_or(0);
+    ///
+    /// I registri dei colori sono 32: i 256 colori dell'AGA stanno in otto banchi, scelti dai tre bit
+    /// alti di `BPLCON3`. Sopra il 31 si sceglie prima il banco. Restituisce dove sta la metà alta;
+    /// quella bassa è quattro parole dopo.
+    fn colour(&mut self, index: usize, colour: u32) -> usize {
+        let offset = u16::try_from(2 * (index % 32)).unwrap_or(0);
+        let bank = u16::try_from(index / 32).unwrap_or(0) << 13;
         let (high, low) = halves(colour);
-        self.mov(register::COLOR00 + offset, high);
-        self.mov(register::BPLCON3, BPLCON3 | LOCT);
+        if bank != 0 {
+            self.mov(register::BPLCON3, BPLCON3 | bank);
+        }
+        let at = self.mov(register::COLOR00 + offset, high);
+        self.mov(register::BPLCON3, BPLCON3 | bank | LOCT);
         self.mov(register::COLOR00 + offset, low);
         self.mov(register::BPLCON3, BPLCON3);
+        at
     }
 
     /// Il cielo: il colore di fondo di ogni riga dello schermo, cambiato solo quando cambia.

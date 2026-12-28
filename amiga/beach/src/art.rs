@@ -2,36 +2,17 @@
 //!
 //! I colori sono quelli dei disegni SVG del gioco. I disegni sono a caratteri, una cifra
 //! esadecimale per punto: il colore nella tavolozza, `.` per il trasparente o lo sfondo. Quelli
-//! degli sprite vengono dagli SVG del gioco, ridotti da `make art` (ADR 0029); quelli delle caselle
-//! sono ancora fatti a mano.
+//! degli sprite (ADR 0029) e dello scenario (ADR 0030) vengono dagli SVG del gioco, ridotti da
+//! `make art`.
 
-use dinoshark_core::{Level, Species, Tile};
+use dinoshark_core::{Food, Level, Species, Tile};
 
 mod drawings;
 
-pub use drawings::DINOSHARK_COLORS;
+pub use drawings::{DINOSHARK_COLORS, SCENERY_COLORS};
 
 use crate::SCREEN_HEIGHT;
-
-/// I colori dei bitplane. Lo 0 è il cielo: lo cambia il copper riga per riga.
-pub const PALETTE: [u32; 16] = [
-    0x00_0000, // il cielo, scritto dal copper
-    0x6E_4426, // terra scura
-    0x9A_6640, // terra
-    0xC4_925F, // terra chiara
-    0x3F_8A32, // erba scura
-    0x6C_C04A, // erba
-    0x9B_E07A, // erba chiara
-    0xFF_8E86, // ponte: rosso
-    0xFC_9E47, // ponte: arancio
-    0xFF_D84A, // ponte: giallo
-    0x75_D079, // ponte: verde
-    0x7F_C8F8, // ponte: azzurro
-    0xD5_9BFF, // ponte: viola
-    0xF1_9CC0, // coperta
-    0xF7_E8F0, // cuscino e lucido della frutta
-    0xE8_344E, // frutta
-];
+use crate::planes::{PLANES, PlanarWord, planar};
 
 /// Il colore del cielo in cima allo schermo, all'orizzonte e in fondo.
 const SKY_TOP: u32 = 0x4A_7FC1;
@@ -82,126 +63,129 @@ pub fn halves(colour: u32) -> (u16, u16) {
     (nibbles(4), nibbles(0))
 }
 
-/// Come appare una casella.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Look {
-    Empty,
-    /// Terra con l'erba in cima: un blocco solido senza un altro blocco solido sopra.
-    Grass,
-    /// Terra: un blocco solido sotto un altro.
-    Ground,
-    Bridge,
-    Bed,
-    Fruit,
+/// I lati liberi di una casella di terra, come nel gioco: ognuno è un bit dell'indice in
+/// [`drawings::GROUNDS`].
+pub const OPEN_TOP: u8 = 1;
+pub const OPEN_RIGHT: u8 = 2;
+pub const OPEN_BOTTOM: u8 = 4;
+pub const OPEN_LEFT: u8 = 8;
+
+/// Quali lati della casella `(x, y)` sono liberi. Ai lati il mondo continua e sotto il livello c'è
+/// altra terra: lì il bordo non si vede.
+#[must_use]
+pub fn open_sides(level: &Level, x: i32, y: i32) -> u8 {
+    let open = |x, y| y >= 0 && !level.is_solid(x, y);
+    [
+        (OPEN_TOP, open(x, y + 1)),
+        (OPEN_RIGHT, open(x + 1, y)),
+        (OPEN_BOTTOM, open(x, y - 1)),
+        (OPEN_LEFT, open(x - 1, y)),
+    ]
+    .into_iter()
+    .filter(|(_, free)| *free)
+    .fold(0, |sides, (side, _)| sides | side)
 }
 
-/// Come appare la casella `(x, y)` del livello. I cibi non sono caselle: si disegnano a parte.
-#[must_use]
-pub fn look(level: &Level, x: i32, y: i32) -> Look {
-    match level.tile(x, y) {
-        Tile::Solid if level.is_solid(x, y + 1) => Look::Ground,
-        Tile::Solid => Look::Grass,
-        Tile::Bridge => Look::Bridge,
-        Tile::Bed => Look::Bed,
-        Tile::Empty => Look::Empty,
+/// Un disegno dello scenario e dove metterlo: lo scostamento, in punti, dall'angolo in alto a
+/// sinistra della sua casella, e se va girato. Con lui le sue parole per i bitplane, già pronte:
+/// `width` parole per riga, che cominciano dalla parola dei bitplane in cui cade `left`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stamp {
+    pub rows: &'static [&'static str],
+    pub left: i32,
+    pub top: i32,
+    pub mirrored: bool,
+    pub words: &'static [PlanarWord],
+    pub width: usize,
+}
+
+impl Stamp {
+    fn new<const WORDS: usize>(
+        rows: &'static [&'static str],
+        (left, top): (i32, i32),
+        mirrored: bool,
+        words: &'static [[PlanarWord; WORDS]],
+    ) -> Self {
+        Self {
+            rows,
+            left,
+            top,
+            mirrored,
+            words: words.as_flattened(),
+            width: WORDS,
+        }
     }
 }
 
-const GROUND: [&str; 16] = [
-    "2222222222222222",
-    "2223222222222322",
-    "2222222212222222",
-    "2222222222222222",
-    "2232222222222222",
-    "2222222222322222",
-    "2222122222222222",
-    "2222222222222212",
-    "2222222222222222",
-    "2222232222222222",
-    "2122222222222222",
-    "2222222222232222",
-    "2222222122222222",
-    "2222222222222222",
-    "2232222222222222",
-    "2222222222221222",
-];
+/// Le parole per i bitplane di ogni disegno dello scenario, calcolate dal compilatore.
+static GROUND_WORDS: [[[PlanarWord; 1]; 16]; 16] = {
+    let mut all = [[[[0; 1 + PLANES]; 1]; 16]; 16];
+    let mut index = 0;
+    while index < all.len() {
+        all[index] = planar(drawings::GROUNDS[index], 0, false);
+        index += 1;
+    }
+    all
+};
+static BRIDGE_WORDS: [[PlanarWord; 1]; 16] = planar(&drawings::BRIDGE, 0, false);
+static BRIDGE_START_WORDS: [[PlanarWord; 1]; 16] = planar(&drawings::BRIDGE_END, 0, false);
+static BRIDGE_FINISH_WORDS: [[PlanarWord; 1]; 16] = planar(&drawings::BRIDGE_END, 0, true);
+/// Il letto comincia cinque punti prima della sua casella: undici punti dentro la parola prima.
+static BED_WORDS: [[PlanarWord; 3]; 16] = planar(&drawings::BED, 11, false);
+static FOOD_WORDS: [[[PlanarWord; 1]; 11]; 31] = {
+    let mut all = [[[[0; 1 + PLANES]; 1]; 11]; 31];
+    let mut index = 0;
+    while index < all.len() {
+        all[index] = planar(drawings::FOODS[index], 2, false);
+        index += 1;
+    }
+    all
+};
 
-const GRASS_TOP: [&str; 4] = [
-    "5655565556555655",
-    "5555555555555555",
-    "5545554555455545",
-    "4444444444444444",
-];
-
-const BRIDGE: [&str; 16] = [
-    "7777777777777777",
-    "8888888888888888",
-    "9999999999999999",
-    "aaaaaaaaaaaaaaaa",
-    "bbbbbbbbbbbbbbbb",
-    "cccccccccccccccc",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-];
-
-const BED: [&str; 16] = [
-    "................",
-    "................",
-    "................",
-    "................",
-    "11..............",
-    "11..............",
-    "11..............",
-    "11eeee..........",
-    "11eeeedddddddddd",
-    "11eedddddddddddd",
-    "11dddddddddddddd",
-    "11dddddddddddddd",
-    "1111111111111111",
-    "11............11",
-    "11............11",
-    "11............11",
-];
-
-const FRUIT: [&str; 16] = [
-    "................",
-    "................",
-    "........4.......",
-    ".......455......",
-    "........4.......",
-    "....fff..fff....",
-    "...ffffffffff...",
-    "...feffffffff...",
-    "...feffffffff...",
-    "...ffffffffff...",
-    "...ffffffffff...",
-    "....ffffffff....",
-    ".....ffffff.....",
-    "......f..f......",
-    "................",
-    "................",
-];
-
-/// Il colore del punto `(x, y)` di una casella, da 0 a 15, con `y` da 0 in cima.
+/// Il disegno della casella `(x, y)` del livello, se c'è. I cibi non sono caselle: vedi
+/// [`food_stamp`].
 #[must_use]
-pub fn pixel(look: Look, x: usize, y: usize) -> u8 {
-    let row = match look {
-        Look::Empty => return 0,
-        Look::Grass if y < GRASS_TOP.len() => GRASS_TOP[y],
-        Look::Grass | Look::Ground => GROUND[y],
-        Look::Bridge => BRIDGE[y],
-        Look::Bed => BED[y],
-        Look::Fruit => FRUIT[y],
-    };
-    digit(row.as_bytes()[x])
+pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
+    let bridge = |x| level.tile(x, y) == Tile::Bridge;
+    let corner = (0, 0);
+    match level.tile(x, y) {
+        Tile::Solid => {
+            let open = usize::from(open_sides(level, x, y));
+            Some(Stamp::new(
+                drawings::GROUNDS[open],
+                corner,
+                false,
+                &GROUND_WORDS[open],
+            ))
+        }
+        // I capi del ponte: la nuvola sta dalla parte dove il ponte finisce.
+        Tile::Bridge if !bridge(x - 1) => Some(Stamp::new(
+            &drawings::BRIDGE_END,
+            corner,
+            false,
+            &BRIDGE_START_WORDS,
+        )),
+        Tile::Bridge if !bridge(x + 1) => Some(Stamp::new(
+            &drawings::BRIDGE_END,
+            corner,
+            true,
+            &BRIDGE_FINISH_WORDS,
+        )),
+        Tile::Bridge => Some(Stamp::new(&drawings::BRIDGE, corner, false, &BRIDGE_WORDS)),
+        // Il letto è largo 1,6 caselle, centrato sulla sua.
+        Tile::Bed => Some(Stamp::new(&drawings::BED, (-5, 0), false, &BED_WORDS)),
+        Tile::Empty => None,
+    }
+}
+
+/// Il disegno di un cibo, largo 0,7 caselle, al centro della sua casella.
+#[must_use]
+pub fn food_stamp(food: Food) -> Stamp {
+    let index = Food::ALL
+        .iter()
+        .position(|other| *other == food)
+        .unwrap_or(0);
+    Stamp::new(drawings::FOODS[index], (2, 2), false, &FOOD_WORDS[index])
 }
 
 /// Le pose del dinoshark, come nel gioco.
@@ -234,7 +218,7 @@ impl Pose {
     /// Il disegno del dinoshark in questa posa, girato a destra: 21 × 16 punti, con i colori di
     /// [`DINOSHARK_COLORS`].
     #[must_use]
-    pub fn drawing(self) -> &'static [&'static str; 16] {
+    pub const fn drawing(self) -> &'static [&'static str; 16] {
         match self {
             Self::Stand => &drawings::DINOSHARK_STAND,
             Self::Breathe => &drawings::DINOSHARK_BREATHE,
@@ -257,7 +241,7 @@ pub struct CritterArt {
 
 /// Il disegno di un animaletto di quella specie, demoniaco o tornato normale.
 #[must_use]
-pub fn critter(species: Species, demonic: bool) -> CritterArt {
+pub const fn critter(species: Species, demonic: bool) -> CritterArt {
     use drawings::{
         CRAB, CRAB_COLORS, CRAB_DEMON, CRAB_DEMON_COLORS, HEDGEHOG, HEDGEHOG_COLORS,
         HEDGEHOG_DEMON, HEDGEHOG_DEMON_COLORS, IMP, IMP_COLORS, IMP_DEMON, IMP_DEMON_COLORS,
@@ -279,14 +263,28 @@ pub fn critter(species: Species, demonic: bool) -> CritterArt {
     CritterArt { colours, rows }
 }
 
-/// Il valore di una cifra esadecimale di un disegno; `.` e ogni altro carattere valgono 0.
-#[must_use]
-pub fn digit(character: u8) -> u8 {
-    match character {
-        b'0'..=b'9' => character - b'0',
-        b'a'..=b'f' => character - b'a' + 10,
-        _ => 0,
+/// I simboli dei disegni, come li scrive `amiga/artgen`: `.` vale 0, poi uno per colore fino al
+/// 63; fino al 15 sono le cifre esadecimali.
+pub const ALPHABET: &[u8; 64] = b".123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ#@";
+
+/// Il colore di ogni carattere, calcolato dal compilatore: 0 per quelli fuori da [`ALPHABET`].
+const SYMBOLS: [u8; 256] = {
+    let mut table = [0; 256];
+    let mut index = 0;
+    while index < ALPHABET.len() {
+        // Nel calcolo del compilatore non si può usare `try_from`; l'indice è sotto 64.
+        #[allow(clippy::cast_possible_truncation)]
+        let value = index as u8;
+        table[ALPHABET[index] as usize] = value;
+        index += 1;
     }
+    table
+};
+
+/// Il colore di un simbolo di un disegno; ogni carattere fuori da [`ALPHABET`] vale 0.
+#[must_use]
+pub const fn symbol(character: u8) -> u8 {
+    SYMBOLS[character as usize]
 }
 
 #[cfg(test)]

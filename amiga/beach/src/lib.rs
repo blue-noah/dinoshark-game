@@ -3,7 +3,7 @@
 //! Il primo livello della spiaggia in bassa risoluzione PAL, 320 × 256 punti:
 //!
 //! - **il cielo** è una sfumatura del copper, che cambia il colore di fondo riga per riga;
-//! - **il livello** è disegnato una volta sola in quattro bitplane larghi quanto tutto il livello,
+//! - **il livello** è disegnato una volta sola in sei bitplane larghi quanto tutto il livello,
 //!   e scorre spostando i puntatori dei bitplane e il ritardo fine di `BPLCON1`;
 //! - **il dinoshark e gli animaletti** sono sprite hardware, con i disegni del gioco ridotti dagli
 //!   SVG (ADR 0029), mossi dal core vero (`dinoshark_core`), con un pilota automatico al posto delle

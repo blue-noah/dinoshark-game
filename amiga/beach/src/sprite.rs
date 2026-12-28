@@ -8,8 +8,6 @@
 //! il pari dà i due bit bassi del colore e il dispari i due alti, e i colori diventano 15. Un
 //! disegno più largo di 16 punti si fa con più pezzi affiancati.
 
-use alloc::vec::Vec;
-
 /// Il punto dello schermo che per gli sprite è il bordo sinistro, e la riga che è la prima: quelli
 /// della finestra PAL standard, `DIWSTRT` = `$2C81`.
 const LEFT: i32 = 128;
@@ -42,33 +40,43 @@ const ATTACH: u16 = 0x0080;
 
 /// Le parole di dati, due per riga, del pezzo largo 16 punti del disegno `art` che comincia alla
 /// colonna `from`, girato a destra o a sinistra: i bit del colore `shift` e `shift + 1`. Il pari di
-/// una coppia agganciata prende i bit 0 e 1, il dispari i bit 2 e 3.
+/// una coppia agganciata prende i bit 0 e 1, il dispari i bit 2 e 3. Si può calcolare già al
+/// momento della compilazione.
 #[must_use]
-pub fn data(art: &[&str], facing_right: bool, from: usize, shift: u32) -> Vec<u16> {
-    let mut words = Vec::with_capacity(2 * art.len());
-    for line in art {
-        let points = line.as_bytes();
-        let (mut low, mut high) = (0u16, 0u16);
-        for column in 0..16 {
+pub const fn data<const ROWS: usize>(
+    art: &[&str; ROWS],
+    facing_right: bool,
+    from: usize,
+    shift: u32,
+) -> [[u16; 2]; ROWS] {
+    let mut words = [[0; 2]; ROWS];
+    let mut row = 0;
+    while row < ROWS {
+        let points = art[row].as_bytes();
+        let mut column = 0;
+        while column < 16 {
             let at = from + column;
-            let source = if facing_right {
-                Some(at)
+            let inside = at < points.len();
+            let source = if facing_right || !inside {
+                at
             } else {
-                points.len().checked_sub(at + 1)
+                points.len() - 1 - at
             };
-            let colour = source
-                .and_then(|source| points.get(source))
-                .map_or(0, |&point| crate::art::digit(point) >> shift);
+            let colour = if inside {
+                crate::art::symbol(points[source]) >> shift
+            } else {
+                0
+            };
             let bit = 0x8000 >> column;
             if colour & 1 == 1 {
-                low |= bit;
+                words[row][0] |= bit;
             }
             if colour & 2 == 2 {
-                high |= bit;
+                words[row][1] |= bit;
             }
+            column += 1;
         }
-        words.push(low);
-        words.push(high);
+        row += 1;
     }
     words
 }
@@ -90,8 +98,20 @@ pub fn place(buffer: &mut [u16], data: &[u16], x: i32, y: i32, attach: bool) {
 
 /// Scrive in `buffer` lo sprite del disegno `art`, largo 16 punti e a tre colori, girato a destra o
 /// a sinistra, con l'angolo in alto a sinistra nel punto `(x, y)` dello schermo.
-pub fn draw(buffer: &mut [u16], art: &[&str], facing_right: bool, x: i32, y: i32) {
-    place(buffer, &data(art, facing_right, 0, 0), x, y, false);
+pub fn draw<const ROWS: usize>(
+    buffer: &mut [u16],
+    art: &[&str; ROWS],
+    facing_right: bool,
+    x: i32,
+    y: i32,
+) {
+    place(
+        buffer,
+        data(art, facing_right, 0, 0).as_flattened(),
+        x,
+        y,
+        false,
+    );
 }
 
 /// Spegne lo sprite in `buffer`: controllo a zero, come se finisse prima di cominciare.
