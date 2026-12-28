@@ -384,5 +384,14 @@ fn given_the_dinoshark_in_bed_when_a_frame_is_drawn_then_it_breathes_still_whate
     let elapsed = world.resource::<Time>().elapsed_secs();
     let expected = art().frame(pose(Vec2::ZERO, true, cycles, elapsed));
     assert_eq!(world.get::<Sprite>(scene.body).unwrap().image, expected);
-    assert!(world.resource::<Day>().simulation.dinoshark().velocity.x > 0.0);
+    assert!(
+        world
+            .resource::<Day>()
+            .simulation
+            .dinoshark()
+            .velocity
+            .x
+            .to_f32()
+            > 0.0
+    );
 }

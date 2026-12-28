@@ -4,8 +4,11 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use dinoshark_core::{Horizontal, Intent, Level, Simulation, Tuning};
+use dinoshark_core::{Fixed, Horizontal, Intent, Level, Simulation, Tuning};
 use proptest::prelude::*;
+
+/// Un millesimo di casella: quanto il corpo può sfiorare un bordo senza contare come dentro.
+const MARGIN: Fixed = Fixed::ratio(1, 1000);
 
 /// Tutti i livelli del gioco, letti una volta sola.
 static LEVELS: LazyLock<Vec<String>> = LazyLock::new(|| {
@@ -33,16 +36,14 @@ fn intent() -> impl Strategy<Value = (Intent, usize)> {
 
 /// Il corpo del dinoshark non è dentro alcuna casella solida.
 fn overlaps_solid(simulation: &Simulation, tuning: &Tuning) -> bool {
-    let margin = 1e-3;
     let position = simulation.dinoshark().position;
-    let half = tuning.body_size.x / 2.0;
-    let (left, right) = (position.x - half + margin, position.x + half - margin);
+    let half = tuning.body_size.x.half();
+    let (left, right) = (position.x - half + MARGIN, position.x + half - MARGIN);
     let (bottom, top) = (
-        position.y + margin,
-        position.y + tuning.body_size.y - margin,
+        position.y + MARGIN,
+        position.y + tuning.body_size.y - MARGIN,
     );
-    #[allow(clippy::cast_possible_truncation)]
-    let tiles = |min: f32, max: f32| (min.floor() as i32)..=(max.floor() as i32);
+    let tiles = |min: Fixed, max: Fixed| min.floor()..=max.floor();
     tiles(left, right).any(|x| tiles(bottom, top).any(|y| simulation.level().is_solid(x, y)))
 }
 
@@ -62,13 +63,10 @@ proptest! {
                 simulation.step(intent);
                 let position = simulation.dinoshark().position;
                 prop_assert!(!overlaps_solid(&simulation, &tuning), "dentro un blocco a {position}");
-                prop_assert!(position.is_finite());
-                prop_assert!(position.x >= tuning.body_size.x / 2.0 - 1e-3);
-                #[allow(clippy::cast_precision_loss)]
-                let right_wall = width as f32 - tuning.body_size.x / 2.0 + 1e-3;
+                prop_assert!(position.x >= tuning.body_size.x.half() - MARGIN);
+                let right_wall = Fixed::from_int(width) - tuning.body_size.x.half() + MARGIN;
                 prop_assert!(position.x <= right_wall);
-                #[allow(clippy::cast_precision_loss)]
-                let deepest = -(tuning.pit_depth as f32);
+                let deepest = Fixed::from_int(-tuning.pit_depth);
                 prop_assert!(position.y >= deepest, "il dinoshark non torna dalla buca: {position}");
             }
         }

@@ -12,11 +12,11 @@ pub enum Horizontal {
 impl Horizontal {
     /// -1 a sinistra, 0 fermo, +1 a destra.
     #[must_use]
-    pub fn sign(self) -> f32 {
+    pub fn sign(self) -> i32 {
         match self {
-            Self::Left => -1.0,
-            Self::Still => 0.0,
-            Self::Right => 1.0,
+            Self::Left => -1,
+            Self::Still => 0,
+            Self::Right => 1,
         }
     }
 }
@@ -44,9 +44,9 @@ mod tests {
     #[test]
     fn given_each_direction_when_asking_its_sign_then_left_is_negative_still_is_zero_right_is_positive()
      {
-        assert_eq!(Horizontal::Left.sign(), -1.0);
-        assert_eq!(Horizontal::Still.sign(), 0.0);
-        assert_eq!(Horizontal::Right.sign(), 1.0);
+        assert_eq!(Horizontal::Left.sign(), -1);
+        assert_eq!(Horizontal::Still.sign(), 0);
+        assert_eq!(Horizontal::Right.sign(), 1);
     }
 
     #[test]

@@ -160,7 +160,7 @@ fn flicker(day: Res<Day>, mut dinosharks: Query<&mut Visibility, With<DinosharkS
 /// Una placca appena accesa: una grande esplosione del suo colore dove il dinoshark si sveglia.
 fn celebrate_plates(mut commands: Commands, mut plates: MessageReader<PlateLit>, day: Res<Day>) {
     for PlateLit(color) in plates.read() {
-        let wake_up = day.simulation.level().start() + Vec2::new(0.0, 0.5);
+        let wake_up = day.simulation.level().start().to_vec2() + Vec2::new(0.0, 0.5);
         spawn_sparkles(&mut commands, wake_up, rainbow(*color), PLATE_SPARKLES);
     }
 }

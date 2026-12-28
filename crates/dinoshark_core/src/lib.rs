@@ -10,6 +10,7 @@ extern crate alloc;
 
 pub mod controller;
 pub mod critter;
+pub mod fixed;
 pub mod food;
 pub mod intent;
 pub mod level;
@@ -19,6 +20,7 @@ pub mod tuning;
 
 pub use controller::{Dinoshark, Event};
 pub use critter::{Critter, Species};
+pub use fixed::{Fixed, FixedVec2, TICKS_PER_SECOND};
 pub use food::{Food, Rainbow};
 pub use intent::{Horizontal, Intent};
 pub use level::{FOOD_SYMBOL, Level, LevelError, Tile};

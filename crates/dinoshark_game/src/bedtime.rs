@@ -5,7 +5,7 @@
 use std::f32::consts::PI;
 
 use bevy::prelude::*;
-use dinoshark_core::TICK_SECONDS;
+use dinoshark_core::{FixedVec2, TICK_SECONDS};
 
 use crate::day::Day;
 use crate::view::{DinosharkSprite, follow_dinoshark, place_dinoshark};
@@ -114,8 +114,8 @@ fn tuck_in(
     #[allow(clippy::cast_precision_loss)]
     let seconds = (day.night_ticks as f32 + time.overstep_fraction()) * TICK_SECONDS;
     let tucking = tucking(seconds);
-    let from = simulation.dinoshark().position;
-    let bed = simulation.level().bed().unwrap_or(from) + Vec2::new(0.0, SINK);
+    let from = simulation.dinoshark().position.to_vec2();
+    let bed = simulation.level().bed().map_or(from, FixedVec2::to_vec2) + Vec2::new(0.0, SINK);
     let drawn = from.lerp(bed, tucking.hop) + Vec2::new(0.0, tucking.lift);
     for mut transform in &mut dinoshark {
         transform.translation = drawn.extend(transform.translation.z);

@@ -58,7 +58,7 @@ fn given_a_position_from_the_core_when_bevy_uses_it_then_no_conversion_is_needed
     let level = dinoshark_core::Level::from_ascii("S\n#").unwrap();
 
     // Compila solo se core e Bevy usano lo stesso glam (ADR 0002).
-    let start: Vec2 = level.start();
+    let start: Vec2 = level.start().to_vec2();
 
     assert_eq!(start, Vec2::new(0.5, 1.0));
 }

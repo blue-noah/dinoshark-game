@@ -206,14 +206,14 @@ fn build_scenery(
                 CRITTER_DRAWING,
             ),
             Anchor::BOTTOM_CENTER,
-            Transform::from_translation(critter.position.extend(0.8)),
+            Transform::from_translation(critter.position.to_vec2().extend(0.8)),
         ));
     }
     commands
         .spawn((
             DayScenery,
             DinosharkSprite,
-            Transform::from_translation(day.simulation.dinoshark().position.extend(1.0)),
+            Transform::from_translation(day.simulation.dinoshark().position.to_vec2().extend(1.0)),
             Visibility::default(),
         ))
         .with_children(|dinoshark| {
@@ -347,7 +347,7 @@ fn bridge_piece(level: &Level, x: i32, y: i32) -> TileArt {
 
 /// Il dinoshark guarda dove va; da fermo resta girato com'era.
 fn face_where_going(day: Res<Day>, mut bodies: Query<&mut Transform, With<DinosharkBody>>) {
-    let direction = facing(day.simulation.dinoshark().velocity.x);
+    let direction = facing(day.simulation.dinoshark().velocity.x.to_f32());
     for mut transform in &mut bodies {
         transform.scale.x = direction.unwrap_or(transform.scale.x);
     }
@@ -369,7 +369,7 @@ pub(crate) fn place_dinoshark(
     time: Res<Time<Fixed>>,
     mut sprites: Query<&mut Transform, With<DinosharkSprite>>,
 ) {
-    let current = day.simulation.dinoshark().position;
+    let current = day.simulation.dinoshark().position.to_vec2();
     let drawn = day
         .previous_position
         .lerp(current, time.overstep_fraction());

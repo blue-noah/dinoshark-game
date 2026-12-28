@@ -27,7 +27,7 @@ impl Day {
     #[must_use]
     pub fn new(level: Level) -> Self {
         let simulation = Simulation::new(level, Tuning::default());
-        let previous_position = simulation.dinoshark().position;
+        let previous_position = simulation.dinoshark().position.to_vec2();
         let previous_critters = critter_positions(&simulation);
         Self {
             simulation,
@@ -43,7 +43,7 @@ fn critter_positions(simulation: &Simulation) -> Vec<Vec2> {
     simulation
         .critters()
         .iter()
-        .map(|critter| critter.position)
+        .map(|critter| critter.position.to_vec2())
         .collect()
 }
 
@@ -215,7 +215,7 @@ fn advance_day(
         }
         return;
     }
-    day.previous_position = day.simulation.dinoshark().position;
+    day.previous_position = day.simulation.dinoshark().position.to_vec2();
     day.previous_critters = critter_positions(&day.simulation);
     events.write_batch(day.simulation.step(intent.0).into_iter().map(DayEvent));
 }

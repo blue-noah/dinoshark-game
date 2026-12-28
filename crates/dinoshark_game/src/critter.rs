@@ -98,8 +98,8 @@ fn place_critters(
             .previous_critters
             .get(index.0)
             .copied()
-            .unwrap_or(critter.position);
-        let drawn = previous.lerp(critter.position, fixed.overstep_fraction());
+            .unwrap_or(critter.position.to_vec2());
+        let drawn = previous.lerp(critter.position.to_vec2(), fixed.overstep_fraction());
         let phase = phase(index.0);
         transform.translation.x = drawn.x;
         let lift = if critter.species.flies() {
@@ -109,7 +109,7 @@ fn place_critters(
         };
         transform.translation.y = drawn.y + lift;
         transform.rotation = Quat::from_rotation_z(sway(seconds, phase, critter.demonic));
-        sprite.flip_x = critter.direction < 0.0;
+        sprite.flip_x = critter.direction < 0;
         sprite.image = art.critter(critter.species, critter.demonic);
     }
 }
@@ -130,7 +130,7 @@ fn celebrate_purified(
         };
         spawn_rainbow_sparkles(
             &mut commands,
-            critter.position + Vec2::new(0.0, 0.4),
+            critter.position.to_vec2() + Vec2::new(0.0, 0.4),
             PURIFY_SPARKLES,
         );
         for (entity, sprite) in &sprites {

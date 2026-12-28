@@ -130,7 +130,8 @@ fn given_the_bed_just_reached_when_a_frame_is_drawn_then_the_dinoshark_starts_fr
         .resource::<Day>()
         .simulation
         .dinoshark()
-        .position;
+        .position
+        .to_vec2();
     let drawn = transform(&room.app, room.dinoshark).translation;
     assert!((drawn.x - stopped.x).abs() < 0.05, "{drawn}");
     assert!((drawn.z - 1.0).abs() < f32::EPSILON);
@@ -154,7 +155,8 @@ fn given_the_night_going_on_when_a_frame_is_drawn_then_the_dinoshark_is_in_bed_t
         .simulation
         .level()
         .bed()
-        .unwrap();
+        .unwrap()
+        .to_vec2();
     let drawn = transform(&room.app, room.dinoshark).translation;
     assert!(
         drawn.truncate().distance(bed + Vec2::new(0.0, SINK)) < 1e-4,

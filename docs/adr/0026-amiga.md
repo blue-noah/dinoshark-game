@@ -2,8 +2,8 @@
 
 ## Stato
 
-Proposta. La sonda è fatta e misurata; resta da scegliere come rendere il core abbastanza veloce
-sull'A1200 di serie (Conseguenze).
+Accettata. La scelta che ne segue, la virgola fissa nel core, è nell'[ADR 0027](0027-virgola-fissa.md),
+con le nuove misure.
 
 ## Contesto
 

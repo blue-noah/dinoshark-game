@@ -280,14 +280,14 @@ fn animate_dinoshark(
 ) {
     let dinoshark = day.simulation.dinoshark();
     for (mut sprite, mut transform, mut stride, mut chewing) in &mut bodies {
-        *stride = stride.walk_to(dinoshark.position.x);
+        *stride = stride.walk_to(dinoshark.position.x.to_f32());
         // A letto il dinoshark sta fermo e respira piano.
         let asleep = day.simulation.day_over();
         let frame = pose(
             if asleep {
                 Vec2::ZERO
             } else {
-                dinoshark.velocity
+                dinoshark.velocity.to_vec2()
             },
             asleep || dinoshark.grounded,
             stride.cycles,

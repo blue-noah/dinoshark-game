@@ -224,7 +224,7 @@ impl Plugin for DaylightPlugin {
 
 fn follow_the_day(day: Res<Day>, time: Res<Time>, mut daylight: ResMut<Daylight>) {
     *daylight = daylight.follow(
-        day.simulation.day_progress(),
+        day.simulation.day_progress().to_f32(),
         darkness(day.night_ticks),
         time.delta_secs(),
     );

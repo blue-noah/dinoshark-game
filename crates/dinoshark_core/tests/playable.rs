@@ -49,10 +49,10 @@ const MAX_STATES: usize = 200_000;
 fn key(simulation: &Simulation, jump_held: bool) -> (i32, i32, i32, i32, bool, bool) {
     let dinoshark = simulation.dinoshark();
     (
-        (dinoshark.position.x * 4.0).round() as i32,
-        (dinoshark.position.y * 4.0).round() as i32,
-        (dinoshark.velocity.x).round() as i32,
-        (dinoshark.velocity.y / 2.0).round() as i32,
+        (dinoshark.position.x.to_f32() * 4.0).round() as i32,
+        (dinoshark.position.y.to_f32() * 4.0).round() as i32,
+        dinoshark.velocity.x.to_f32().round() as i32,
+        (dinoshark.velocity.y.to_f32() / 2.0).round() as i32,
         dinoshark.grounded,
         jump_held,
     )
@@ -129,7 +129,7 @@ fn search(
 fn solve(level: Level) -> Option<usize> {
     search(
         level,
-        |simulation| simulation.dinoshark().position.x,
+        |simulation| simulation.dinoshark().position.x.to_f32(),
         Simulation::day_over,
     )
 }
@@ -142,7 +142,7 @@ fn feast(level: Level, index: usize) -> Option<usize> {
     let target = tile.as_vec2() + Vec2::new(0.5, 0.0);
     search(
         level,
-        |simulation| -simulation.dinoshark().position.distance(target),
+        |simulation| -simulation.dinoshark().position.to_vec2().distance(target),
         |simulation| simulation.meal().contains(&food),
     )
 }

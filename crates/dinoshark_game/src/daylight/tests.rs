@@ -165,7 +165,7 @@ fn given_a_day_under_way_when_frames_go_by_then_the_light_follows_it() {
     for _ in 0..30 {
         day.simulation.step(Intent::new(Horizontal::Right, false));
     }
-    let progress = day.simulation.day_progress();
+    let progress = day.simulation.day_progress().to_f32();
     app.insert_resource(day);
     app.world_mut().write_message(DayStarted);
     for _ in 0..3 {
