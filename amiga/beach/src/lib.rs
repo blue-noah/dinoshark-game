@@ -6,8 +6,8 @@
 //! - **il livello** è disegnato una volta sola in sei bitplane larghi quanto tutto il livello,
 //!   e scorre spostando i puntatori dei bitplane e il ritardo fine di `BPLCON1`;
 //! - **il dinoshark e gli animaletti** sono sprite hardware, con i disegni del gioco ridotti dagli
-//!   SVG (ADR 0029), mossi dal core vero (`dinoshark_core`), con un pilota automatico al posto delle
-//!   dita.
+//!   SVG (ADR 0029), mossi dal core vero (`dinoshark_core`): li comanda il joystick nella porta 2
+//!   (ADR 0031) o, finché nessuno lo tocca, un pilota automatico.
 //!
 //! Tutto ciò che si può calcolare senza l'Amiga sta qui e si prova sul Mac con `cargo test`.
 //! L'hardware, cioè la memoria Chip, i registri e le chiamate al sistema, è in `amiga.rs`.
@@ -21,6 +21,7 @@ pub mod cast;
 pub mod copper;
 pub mod gait;
 pub mod gallery;
+pub mod joystick;
 pub mod pilot;
 pub mod planes;
 pub mod sprite;
