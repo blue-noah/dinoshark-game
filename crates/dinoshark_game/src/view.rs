@@ -36,7 +36,7 @@ pub fn lit_tint(progress: f32, darkness: f32) -> Color {
 pub struct Lit;
 
 /// Caselle per unità dei disegni SVG.
-const TILES_PER_UNIT: f32 = 1.0 / 128.0;
+pub(crate) const TILES_PER_UNIT: f32 = 1.0 / 128.0;
 /// Un fotogramma del dinoshark è largo 192 unità e alto 128: più grande del corpo che urta, con i
 /// piedi al centro (ADR 0043).
 pub const DINOSHARK_SIZE: Vec2 = Vec2::new(192.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
@@ -220,7 +220,7 @@ fn build_scenery(
             CritterSprite(index),
             Lit,
             sprite(
-                art.critter(critter.species, critter.demonic),
+                art.critter(critter.species, critter.demonic, 0),
                 CRITTER_DRAWING,
             ),
             Anchor::BOTTOM_CENTER,

@@ -53,9 +53,16 @@ pub struct Art {
     pub layers: Vec<Vec<Handle<Image>>>,
     /// Nello stesso ordine di [`Food::ALL`].
     pub foods: Vec<Handle<Image>>,
-    /// Gli animaletti normali e quelli demoniaci, nello stesso ordine di [`Species::ALL`].
-    pub critters: Vec<Handle<Image>>,
-    pub demons: Vec<Handle<Image>>,
+    /// I fotogrammi degli animaletti che servono adesso (vedi [`Art::keep_critters`]).
+    pub critters: Vec<CritterArt>,
+}
+
+/// I fotogrammi di una specie, normali e demoniaci.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CritterArt {
+    pub species: Species,
+    pub calm: Vec<Handle<Image>>,
+    pub demonic: Vec<Handle<Image>>,
 }
 
 impl Art {
@@ -69,21 +76,54 @@ impl Art {
             .unwrap_or_default()
     }
 
-    /// Il disegno di un animaletto, demoniaco o normale; quello vuoto se non è ancora caricato.
+    /// Il fotogramma `frame` di un animaletto, demoniaco o normale; quello vuoto se la sua specie
+    /// non è caricata.
     #[must_use]
-    pub fn critter(&self, species: Species, demonic: bool) -> Handle<Image> {
-        let drawings = if demonic {
-            &self.demons
-        } else {
-            &self.critters
-        };
-        let index = Species::ALL
+    pub fn critter(&self, species: Species, demonic: bool, frame: usize) -> Handle<Image> {
+        self.critters
             .iter()
-            .position(|candidate| *candidate == species);
-        index
-            .and_then(|index| drawings.get(index))
+            .find(|art| art.species == species)
+            .and_then(|art| {
+                let frames = if demonic { &art.demonic } else { &art.calm };
+                frames.get(frame)
+            })
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// Se sono caricate proprio le specie `wanted`, in qualunque ordine.
+    #[must_use]
+    pub fn has_critters(&self, wanted: &[Species]) -> bool {
+        self.critters.len() == wanted.len()
+            && self
+                .critters
+                .iter()
+                .all(|art| wanted.contains(&art.species))
+    }
+
+    /// Tiene i fotogrammi delle sole specie `wanted`: chiede con `load` quelli che mancano e lascia
+    /// andare gli altri. Tutte e cinque le specie sarebbero 37,5 MiB di memoria grafica (ADR 0046).
+    pub fn keep_critters(
+        &mut self,
+        wanted: &[Species],
+        mut load: impl FnMut(String) -> Handle<Image>,
+    ) {
+        self.critters.retain(|art| wanted.contains(&art.species));
+        for species in wanted {
+            if self.critters.iter().any(|art| art.species == *species) {
+                continue;
+            }
+            let mut frames = |demonic| {
+                (0..CRITTER_FRAMES)
+                    .map(|frame| load(critter_path(*species, demonic, frame)))
+                    .collect()
+            };
+            self.critters.push(CritterArt {
+                species: *species,
+                calm: frames(false),
+                demonic: frames(true),
+            });
+        }
     }
 
     /// Il disegno di un fotogramma del dinoshark; quello vuoto se non è ancora caricato.
@@ -150,11 +190,14 @@ pub fn food_path(food: Food) -> String {
     format!("art/food/{}.svg", food.name())
 }
 
-/// Il percorso del disegno di un animaletto, dentro `assets`.
+/// I fotogrammi del ciclo di un animaletto: un passo intero, o un battito d'ali.
+pub const CRITTER_FRAMES: usize = 8;
+
+/// Il percorso di un fotogramma di un animaletto, dentro `assets`.
 #[must_use]
-pub fn critter_path(species: Species, demonic: bool) -> String {
+pub fn critter_path(species: Species, demonic: bool, frame: usize) -> String {
     let suffix = if demonic { "_demon" } else { "" };
-    format!("art/critters/{}{suffix}.svg", species.name())
+    format!("art/critters/{}{suffix}_{frame}.svg", species.name())
 }
 
 /// Carica i disegni all'avvio.
@@ -229,14 +272,8 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
             .into_iter()
             .map(|food| rounded(&assets, food_path(food)))
             .collect(),
-        critters: Species::ALL
-            .into_iter()
-            .map(|species| rounded(&assets, critter_path(species, false)))
-            .collect(),
-        demons: Species::ALL
-            .into_iter()
-            .map(|species| rounded(&assets, critter_path(species, true)))
-            .collect(),
+        // Quelli degli animaletti si caricano con il livello.
+        critters: Vec::new(),
     };
 }
 

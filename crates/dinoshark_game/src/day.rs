@@ -143,7 +143,7 @@ fn serve(level: Level, place: Place, progress: &Progress) -> Level {
 }
 
 /// Il livello numero `variant` di un posto, se è già caricato e valido.
-fn level_of(
+pub(crate) fn level_of(
     place: Place,
     variant: usize,
     levels: Option<&Levels>,
