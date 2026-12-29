@@ -347,15 +347,19 @@ const SCREEN_LINES: usize = 256;
 /// I colori dello sfondo: i 15 del secondo playfield.
 const BACKGROUND_COLOURS: usize = 15;
 /// I piani dello sfondo, dal più lontano (ADR 0050): il disegno, grande quanto lo schermo, quanto
-/// scorre rispetto al terreno, la foschia e il vento in caselle al secondo. Il nuvolone e il faro
+/// scorre rispetto al terreno, la foschia, il vento in caselle al secondo e quanto scende, in 256esimi
+/// del terreno, quando lo schermo sale (ADR 0054). Colline e mare scendono insieme, così l'orizzonte
+/// non si apre. Il nuvolone e il faro
 /// stanno nelle stesse righe delle colline e scorrono con loro, perché una riga ha una velocità
 /// sola.
-const BEACH_PLANES: [(&str, f32, f32, f32); 4] = [
-    ("clouds", 0.04, 0.3, 0.12),
-    ("islands", 0.1, 0.35, 0.0),
-    ("sea", 0.22, 0.15, 0.0),
-    ("dunes", 0.5, 0.05, 0.0),
+const BEACH_PLANES: [(&str, f32, f32, f32, usize); 4] = [
+    ("clouds", 0.04, 0.3, 0.12, 32),
+    ("islands", 0.1, 0.35, 0.0, 64),
+    ("sea", 0.22, 0.15, 0.0, 64),
+    ("dunes", 0.5, 0.05, 0.0, 128),
 ];
+/// Di quante righe al più sale lo schermo: i livelli sono alti una casella più di lui.
+const MOST_LIFT: usize = TILE;
 /// La riga dell'orizzonte, dove il mare incontra il cielo: `HORIZON_Y` del gioco, 4,2 caselle sopra
 /// il fondo dello schermo. La metà del cielo è a 6/10 della strada fino all'orizzonte, come nel gioco.
 const HORIZON_LINE: usize = 155;
@@ -405,9 +409,9 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
     });
     let bands = background::bands(&composite, planes.len(), SHORTEST_BAND);
     // Le fasce vicine che scorrono allo stesso modo diventano una.
-    let mut moving: Vec<(usize, i32, i32, &str)> = Vec::new();
+    let mut moving: Vec<(usize, i32, i32, usize)> = Vec::new();
     for &(line, plane) in &bands {
-        let (name, factor, _, wind) = BEACH_PLANES[plane];
+        let (_, factor, _, wind, _) = BEACH_PLANES[plane];
         #[allow(clippy::cast_possible_truncation)]
         let speed = (factor * 256.0).round() as i32;
         // Il vento, in punti ogni 256 quadri da 1/50 s.
@@ -417,41 +421,54 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
             .last()
             .is_none_or(|last| (last.1, last.2) != (speed, drift))
         {
-            moving.push((line, speed, drift, name));
+            moving.push((line, speed, drift, plane));
         }
     }
     // Ogni fascia ha i suoi 15 colori e la foschia media dei suoi punti.
-    let mut indices: Vec<Option<usize>> = vec![None; composite.points.len()];
+    //
+    // Le fasce si scrivono una sotto l'altra, ognuna con le righe in più che scopre quando la fascia
+    // sotto scende più di lei; sopra la prima, il cielo che entra dall'alto.
+    let drop = |plane: usize| MOST_LIFT * BEACH_PLANES[plane].4 / 256;
+    let sky_rows = drop(moving[0].3);
+    let mut indices: Vec<Option<usize>> = vec![None; sky_rows * BACKGROUND_WIDTH];
     let mut palettes = Vec::new();
     let mut rows = Vec::new();
-    for (index, (line, speed, drift, name)) in moving.iter().enumerate() {
+    for (index, &(line, speed, drift, plane)) in moving.iter().enumerate() {
         let end = moving.get(index + 1).map_or(SCREEN_LINES, |next| next.0);
-        let points = &composite.points[line * BACKGROUND_WIDTH..end * BACKGROUND_WIDTH];
+        let more = moving
+            .get(index + 1)
+            .map_or(0, |next| drop(next.3).saturating_sub(drop(plane)));
+        // Nelle righe in più ci sono solo i piani fino a questo.
+        let behind = background::compose(
+            &planes[..=plane],
+            BACKGROUND_WIDTH,
+            SCREEN_LINES,
+            0,
+            |line| sky(noon, line),
+        );
+        let points = [composite.rows(line..end), behind.rows(end..end + more)].concat();
+        let row = indices.len() / BACKGROUND_WIDTH;
         let palette = background::quantize(
             &tally(points.iter().flatten().map(|(c, _)| *c)),
             BACKGROUND_COLOURS,
         );
-        for (at, point) in points.iter().enumerate() {
-            indices[line * BACKGROUND_WIDTH + at] =
-                point.map(|(colour, _)| nearest(&palette, colour));
-        }
-        let owned: Vec<f32> = points
-            .iter()
-            .flatten()
-            .map(|(_, plane)| BEACH_PLANES[*plane].2)
-            .collect();
-        #[allow(clippy::cast_precision_loss)]
-        let haze = owned.iter().sum::<f32>() / owned.len().max(1) as f32;
-        #[allow(clippy::cast_possible_truncation)]
-        let haze = (haze * 256.0).round() as i32;
+        indices.extend(
+            points
+                .iter()
+                .map(|point| point.map(|(colour, _)| nearest(&palette, colour))),
+        );
+        let haze = haze(&points);
         rows.push(format!(
-            "    Band {{ line: {line}, speed: {speed}, drift: {drift}, haze: {haze} }}, // {name}\n"
+            "    Band {{ line: {line}, row: {row}, rise: {}, speed: {speed}, drift: {drift}, \
+             haze: {haze} }}, // {}\n",
+            BEACH_PLANES[plane].4, BEACH_PLANES[plane].0
         ));
         let mut padded = palette;
         padded.resize(BACKGROUND_COLOURS, 0);
         palettes.push(padded);
     }
-    let bytes = background::planar_bytes(&indices, BACKGROUND_WIDTH, SCREEN_LINES, 4);
+    let height = indices.len() / BACKGROUND_WIDTH;
+    let bytes = background::planar_bytes(&indices, BACKGROUND_WIDTH, height, 4);
     std::fs::write(bitplanes, bytes)
         .map_err(|error| format!("{}: {error}", bitplanes.display()))?;
     let palettes: Vec<String> = palettes
@@ -466,7 +483,12 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
         out,
         "\n/// La larghezza dello sfondo, in punti: si ripete.\n\
          pub const BACKGROUND_WIDTH: usize = {BACKGROUND_WIDTH};\n\
-         \n/// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno,\n\
+         \n/// Le righe di `background.bin`: più dello schermo, perché le fasce scendono (ADR 0054).\n\
+         pub const BACKGROUND_ROWS: usize = {height};\n\
+         \n/// Di quante righe al più sale lo schermo.\n\
+         pub const MOST_LIFT: i32 = {MOST_LIFT};\n\
+         \n/// Le fasce dello sfondo, dall'alto: la prima riga dello schermo e quella dei bitplane,\n\
+         /// quanto scende in 256esimi delle righe di cui lo schermo sale, quanto scorre in 256esimi del terreno,\n\
          /// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in\n\
          /// 256esimi.\n\
          pub const BANDS: [Band; {}] = [\n{}];\n\
@@ -487,6 +509,20 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
         moments.concat(),
     );
     Ok(())
+}
+
+/// La foschia media dei punti di una fascia, in 256esimi.
+fn haze(points: &[Option<(Colour, usize)>]) -> i32 {
+    let owned: Vec<f32> = points
+        .iter()
+        .flatten()
+        .map(|(_, plane)| BEACH_PLANES[*plane].2)
+        .collect();
+    #[allow(clippy::cast_precision_loss)]
+    let haze = owned.iter().sum::<f32>() / owned.len().max(1) as f32;
+    #[allow(clippy::cast_possible_truncation)]
+    let haze = (haze * 256.0).round() as i32;
+    haze
 }
 
 /// I piani della spiaggia, disegnati con `PixelLab` (ADR 0050).

@@ -4,13 +4,19 @@
 //! livello davanti e lo sfondo dietro, gli otto sprite e i colori, a 24 bit come li ha l'AGA; poi,
 //! riga dopo riga, cambia il colore di fondo, che fa il cielo, così fine che non si vedono le
 //! strisce dei 12 bit dell'OCS, e all'inizio di ogni fascia dello sfondo il suo scorrimento. Le
-//! sole parole che cambiano da un quadro all'altro sono gli scorrimenti e i puntatori dei bitplane:
-//! [`aim`] le riscrive mentre il pennello è fuori dallo schermo.
+//! sole parole che cambiano da un quadro all'altro sono gli scorrimenti, i puntatori dei bitplane e
+//! la riga in cui comincia ogni fascia: [`aim`] le riscrive mentre il pennello è fuori dallo schermo.
+//!
+//! Quando lo schermo sale le fasce scendono (ADR 0054), quindi una fascia può cominciare in una
+//! riga qualsiasi di una finestra. Ogni riga della finestra ha due posti: valgono per il cambio di
+//! fascia nella riga giusta, e nelle altre scrivono in un registro che non fa niente.
 
 use alloc::vec::Vec;
 
 use crate::SCREEN_HEIGHT;
-use crate::art::{BACKGROUND_COLORS, BANDS, Moment, SCENERY_COLORS, SPRITE_COLORS, halves};
+use crate::art::{
+    BACKGROUND_COLORS, BANDS, MOST_LIFT, Moment, SCENERY_COLORS, SPRITE_COLORS, halves,
+};
 use crate::backdrop;
 use crate::light::{hazy, sky_lines, tint};
 use crate::planes::{Geometry, PLANES};
@@ -33,6 +39,8 @@ pub mod register {
     pub const SPR0PTH: u16 = 0x120;
     pub const COLOR00: u16 = 0x180;
     pub const FMODE: u16 = 0x1FC;
+    /// Non fa niente.
+    pub const NO_OP: u16 = 0x1FE;
 }
 
 /// La fine della lista: aspetta una riga che non arriva mai.
@@ -68,9 +76,12 @@ pub struct Layout {
     /// Il valore di `BPL1PTH`; gli altri puntatori seguono, due parole di valore ogni quattro. I
     /// dispari, da `BPL1PT`, sono il livello, i pari lo sfondo.
     planes: usize,
-    /// Per ogni fascia dello sfondo dopo la prima: il `BPL2MOD` della riga prima, che porta i
-    /// puntatori dello sfondo dove legge la fascia, e il `BPLCON1` della sua prima riga.
-    bands: [(usize, usize); BANDS.len()],
+    /// Per ogni fascia dello sfondo dopo la prima, il primo posto della sua finestra, nella riga
+    /// prima di quella in cui comincia quando è più in alto; le altre righe seguono ogni
+    /// [`WINDOW_STEP`] parole.
+    windows: [usize; BANDS.len()],
+    /// Di quante righe è scesa adesso ogni fascia.
+    drops: [usize; BANDS.len()],
     /// Le metà alte dei colori che cambiano con la luce: il cielo di ogni riga, lo scenario, ogni
     /// fascia dello sfondo e gli sprite. La metà bassa è sempre quattro parole dopo.
     sky: [u16; SCREEN_LINES],
@@ -103,7 +114,8 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
         scroll: 0,
         sprites_at: 0,
         planes: 0,
-        bands: [(0, 0); BANDS.len()],
+        windows: [0; BANDS.len()],
+        drops: [0; BANDS.len()],
         sky: [0; SCREEN_LINES],
         scenery: [0; SCENERY_COLORS.len()],
         background: [[0; BAND_COLOURS]; BANDS.len()],
@@ -211,6 +223,45 @@ pub fn point_sprites(words: &mut [u16], layout: &Layout, sprites: [u32; 8]) {
 #[allow(clippy::cast_possible_truncation)]
 const BACK_MODULO: u16 = (backdrop::ROW_BYTES - FETCH_BYTES) as u16;
 
+/// Le parole di una riga di una finestra: l'attesa, i due posti e le quattro `MOVE` del cielo.
+const WINDOW_STEP: usize = 2 + 2 * 2 + 4 * 2;
+/// Dal primo posto di una riga ai suoi due valori di `BPLCON3`, dentro le `MOVE` del cielo.
+const WINDOW_CONTROLS: [usize; 2] = [4 + 3, 4 + 7];
+
+/// La fascia la cui finestra comprende la riga `line`, e se la riga ne è l'ultima.
+fn window(line: usize) -> Option<(usize, bool)> {
+    (1..BANDS.len()).find_map(|band| {
+        let first = BANDS[band].line - 1;
+        let last = BANDS[band].line + backdrop::drop(BANDS[band], MOST_LIFT);
+        (first..=last)
+            .contains(&line)
+            .then_some((band, line == last))
+    })
+}
+
+/// Fa cominciare la fascia `band` `drop` righe sotto la sua prima riga, invece che `old` righe sotto:
+/// riscrive i registri dei posti e la tavolozza delle righe in mezzo.
+fn slide(words: &mut [u16], start: usize, band: usize, old: usize, drop: usize) {
+    let at = |row: usize| start + WINDOW_STEP * row;
+    words[at(old)] = register::NO_OP;
+    words[at(old + 1)] = register::NO_OP;
+    words[at(old + 1) + 2] = register::NO_OP;
+    words[at(drop)] = register::BPL2MOD;
+    words[at(drop + 1)] = register::BPLCON1;
+    words[at(drop + 1) + 2] = register::BPL2MOD;
+    // Dalla prima riga della fascia in giù vale la sua tavolozza, sopra quella della fascia prima.
+    let (rows, slot) = if drop < old {
+        (drop + 1..old + 1, band % 2)
+    } else {
+        (old + 1..drop + 1, (band - 1) % 2)
+    };
+    for row in rows {
+        let [first, second] = WINDOW_CONTROLS.map(|control| at(row) + control);
+        words[first] = SLOT_BASES[slot] | LOCT;
+        words[second] = SLOT_BASES[slot];
+    }
+}
+
 /// Dove guardano i due playfield in un quadro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Aim {
@@ -224,8 +275,9 @@ pub struct Aim {
     pub back: [Fetch; BANDS.len()],
 }
 
-/// Punta la lista `words` sui bitplane del livello e dello sfondo, come dice `aim`.
-pub fn aim(words: &mut [u16], layout: &Layout, geometry: Geometry, aim: Aim) {
+/// Punta la lista `words` sui bitplane del livello e dello sfondo, come dice `aim`, e fa scendere le
+/// fasce di quanto lo schermo è salito.
+pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim) {
     words[layout.scroll] = aim.front.front() | aim.back[0].back();
     let mut point = |plane: usize, address: u32| {
         let at = layout.planes + 4 * plane;
@@ -237,7 +289,10 @@ pub fn aim(words: &mut [u16], layout: &Layout, geometry: Geometry, aim: Aim) {
     let first_line = (geometry.room() - aim.lift).clamp(0, geometry.room());
     let first_line = usize::try_from(first_line).unwrap_or(0);
     let front = u32::try_from(first_line * geometry.row_bytes + aim.front.offset).unwrap_or(0);
-    let back = u32::try_from(aim.back[0].offset).unwrap_or(0);
+    let drops = BANDS.map(|band| backdrop::drop(band, aim.lift));
+    // La prima fascia scende mostrando le righe che ha sopra.
+    let top = (BANDS[0].row - drops[0]) * backdrop::ROW_BYTES;
+    let back = u32::try_from(top + aim.back[0].offset).unwrap_or(0);
     let back_bytes = u32::try_from(backdrop::PLANE_BYTES).unwrap_or(0);
     for plane in 0..PLANES {
         let index = u32::try_from(plane).unwrap_or(0);
@@ -245,12 +300,23 @@ pub fn aim(words: &mut [u16], layout: &Layout, geometry: Geometry, aim: Aim) {
         point(2 * plane + 1, aim.background + index * back_bytes + back);
     }
     for band in 1..BANDS.len() {
-        let (modulo, scroll) = layout.bands[band];
-        let jump = aim.back[band].offset.cast_signed() - aim.back[band - 1].offset.cast_signed();
+        let (start, drop) = (layout.windows[band], drops[band]);
+        if drop != layout.drops[band] {
+            slide(words, start, band, layout.drops[band], drop);
+        }
+        // La fascia prima è scesa di meno: ha mostrato qualche riga in più, e poi si salta a questa.
+        let above = &BANDS[band - 1];
+        let shown = above.row + BANDS[band].line + drop - above.line - drops[band - 1];
+        let rows = BANDS[band].row.cast_signed() - shown.cast_signed();
+        let jump = rows * backdrop::ROW_BYTES.cast_signed() + aim.back[band].offset.cast_signed()
+            - aim.back[band - 1].offset.cast_signed();
         let value = i32::from(BACK_MODULO) + i32::try_from(jump).unwrap_or(0);
-        words[modulo] = u16::try_from(value.rem_euclid(0x1_0000)).unwrap_or(0);
-        words[scroll] = aim.front.front() | aim.back[band].back();
+        let at = start + WINDOW_STEP * drop;
+        words[at + 1] = u16::try_from(value.rem_euclid(0x1_0000)).unwrap_or(0);
+        words[at + WINDOW_STEP + 1] = aim.front.front() | aim.back[band].back();
+        words[at + WINDOW_STEP + 3] = BACK_MODULO;
     }
+    layout.drops = drops;
 }
 
 fn high(address: u32) -> u16 {
@@ -308,8 +374,8 @@ impl List {
         core::array::from_fn(|index| place(self.colour(first + index, 0)))
     }
 
-    /// Le righe dello schermo: il colore di fondo di ognuna, che fa il cielo, e all'inizio di ogni
-    /// fascia dello sfondo il suo scorrimento e la sua tavolozza. Scrive in `layout` dove stanno.
+    /// Le righe dello schermo: il colore di fondo di ognuna, che fa il cielo, e nella finestra di
+    /// ogni fascia dello sfondo i posti per il suo cambio, con la fascia più in alto che può. Scrive in `layout` dove stanno.
     fn lines(&mut self, layout: &mut Layout) {
         layout.sky[0] = place(self.colour(0, 0));
         let mut wrapped = false;
@@ -322,20 +388,28 @@ impl List {
             }
             let row = u16::try_from(beam & 0xFF).unwrap_or(0);
             self.0.extend([row << 8 | 0x07, 0xFFFE]);
-            // Prima lo scorrimento e la tavolozza, che devono arrivare prima dei punti della riga.
-            let starts = (1..BANDS.len()).find(|&band| BANDS[band].line == at);
-            if let Some(band) = starts {
-                layout.bands[band].1 = self.mov(register::BPLCON1, 0);
-                self.mov(register::BPL2MOD, BACK_MODULO);
-                self.1 = SLOT_BASES[band % 2];
-                self.mov(register::BPLCON3, self.1);
-            }
-            if let Some(band) = (1..BANDS.len()).find(|&band| BANDS[band].line == at + 1) {
-                layout.bands[band].0 = self.mov(register::BPL2MOD, BACK_MODULO);
+            // Prima i due posti, che devono arrivare prima dei punti della riga; la tavolozza cambia
+            // con il `BPLCON3` del cielo.
+            let window = window(at);
+            if let Some((band, _)) = window {
+                let row = at + 1 - BANDS[band].line;
+                let (first, second) = match row {
+                    0 => (register::BPL2MOD, register::NO_OP),
+                    1 => (register::BPLCON1, register::BPL2MOD),
+                    _ => (register::NO_OP, register::NO_OP),
+                };
+                let slot = self.mov(first, BACK_MODULO) - 1;
+                self.mov(second, BACK_MODULO);
+                if row == 0 {
+                    layout.windows[band] = slot;
+                } else {
+                    self.1 = SLOT_BASES[band % 2];
+                }
             }
             layout.sky[at] = place(self.colour(0, 0));
-            // La fascia di prima è finita: la sua tavolozza prende i colori della fascia dopo.
-            if let Some(band) = starts.filter(|band| band + 1 < BANDS.len()) {
+            // Finita la finestra, la fascia di prima non si vede più: la sua tavolozza prende i
+            // colori della fascia dopo.
+            if let Some((band, true)) = window.filter(|(band, _)| band + 1 < BANDS.len()) {
                 layout.background[band + 1] = self.palette(band + 1);
             }
         }

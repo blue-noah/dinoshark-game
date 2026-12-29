@@ -166,13 +166,13 @@ fn pointer(words: &[u16], index: u16) -> u32 {
 fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
     // Il livello è alto 9 caselle, una più dello schermo, che sale di 10 righe delle 32 possibili.
     let geometry = Geometry::new(72, 9);
-    let (mut words, layout) = build(geometry, [0; 8]);
+    let (mut words, mut layout) = build(geometry, [0; 8]);
     let front = Fetch::new(37);
     let back = backdrop::fetches(300, 7);
 
     aim(
         &mut words,
-        &layout,
+        &mut layout,
         geometry,
         Aim {
             planes: 0x0002_0000,
@@ -192,45 +192,59 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
         let offset = u32::try_from(front.offset).unwrap() + 22 * 304;
         let expected = 0x0002_0000 + u32::from(index) * 304 * 288 + offset;
         assert_eq!(pointer(&words, 2 * index), expected, "piano {index}");
-        let offset = u32::try_from(back[0].offset).unwrap();
-        let expected = 0x0010_0000 + u32::from(index) * 120 * 256 + offset;
+        // La prima fascia, scesa di una riga, comincia una riga più su.
+        let first = (BANDS[0].row - backdrop::drop(BANDS[0], 10)) * 120 + back[0].offset;
+        let expected = 0x0010_0000
+            + u32::from(index) * u32::try_from(backdrop::PLANE_BYTES).unwrap()
+            + u32::try_from(first).unwrap();
         assert_eq!(pointer(&words, 2 * index + 1), expected, "sfondo {index}");
     }
 }
 
 #[test]
 fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scroll_and_colours() {
-    let geometry = Geometry::new(72, 8);
-    let (mut words, layout) = build(geometry, [0; 8]);
+    let geometry = Geometry::new(72, 9);
+    let (mut words, mut layout) = build(geometry, [0; 8]);
     let front = Fetch::new(500);
     let back = backdrop::fetches(500, 1234);
     let moment = MOMENTS[30];
-    aim(
-        &mut words,
-        &layout,
-        geometry,
-        Aim {
-            planes: 0,
-            front,
-            lift: 0,
-            background: 0,
-            back,
-        },
-    );
     light(&mut words, &layout, moment);
+    // Lo schermo sale a poco a poco, scende, e salta da un capo all'altro: la stessa lista si
+    // riscrive ogni volta.
+    let lifts = (0..=MOST_LIFT)
+        .chain((0..MOST_LIFT).rev())
+        .chain([MOST_LIFT, 0, 17]);
+    for lift in lifts {
+        aim(
+            &mut words,
+            &mut layout,
+            geometry,
+            Aim {
+                planes: 0,
+                front,
+                lift,
+                background: 0,
+                back,
+            },
+        );
+        check(&words, front, back, lift, moment);
+    }
+}
 
-    // Si seguono le istruzioni. A ogni attesa si annota com'è finita la riga prima: il suo
-    // scorrimento, il byte dello sfondo da cui ha letto, `BPLCON3` e i colori. Il modulo di ogni
-    // riga sposta il puntatore dello sfondo per la riga dopo.
+/// Segue la lista come il copper e controlla ogni riga dello schermo salito di `lift`.
+fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, moment: Moment) {
+    // A ogni attesa si annota com'è finita la riga prima: il suo scorrimento, il byte dello sfondo
+    // da cui ha letto, `BPLCON3` e i colori. Il modulo di ogni riga sposta il puntatore dello
+    // sfondo per la riga dopo.
     let mut line = 0;
     let mut wrapped = false;
     let mut modulo: u16 = 120 - 48;
     let mut scroll = front.front() | back[0].back();
-    let mut offset = i32::try_from(back[0].offset).unwrap();
+    let mut offset = i32::try_from(pointer(words, 1)).unwrap();
     let mut colours = [0u32; 256];
     let mut control = 0;
     let mut seen = Vec::new();
-    for [first, second] in instructions(&words) {
+    for [first, second] in instructions(words) {
         if first & 1 == 0 {
             match first {
                 register::BPL2MOD => modulo = second,
@@ -249,15 +263,27 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
         let beam = i32::from(first >> 8) + if wrapped { 256 } else { 0 };
         while line < beam - TOP {
             seen.push((scroll, offset, control, colours));
-            offset += 48 + i32::from(modulo.cast_signed()) - 120;
+            offset += 48 + i32::from(modulo.cast_signed());
             line += 1;
         }
     }
-    for (index, (band, fetch)) in BANDS.iter().zip(back).enumerate() {
-        let (scroll, offset, control, colours) = seen[band.line];
-        let name = format!("fascia {index} dalla riga {}", band.line);
+    assert_eq!(seen.len(), 255);
+    let starts = BANDS.map(|band| band.line + backdrop::drop(band, lift));
+    for (line, (scroll, offset, control, colours)) in seen.into_iter().enumerate() {
+        let name = format!("riga {line}, schermo salito di {lift}");
+        // La fascia della riga, l'ultima già cominciata; la prima comincia in cima allo schermo.
+        let index = (1..BANDS.len())
+            .rev()
+            .find(|&band| starts[band] <= line)
+            .unwrap_or(0);
+        let (band, fetch) = (BANDS[index], back[index]);
         assert_eq!(scroll, front.front() | fetch.back(), "{name}");
-        assert_eq!(offset, i32::try_from(fetch.offset).unwrap(), "{name}");
+        let row = band.row + line - starts[index];
+        assert_eq!(
+            offset,
+            i32::try_from(row * 120 + fetch.offset).unwrap(),
+            "{name}"
+        );
         // La tavolozza a turno: `PF2OF` 4 per le pari, dal colore 16, 5 per le dispari, dal 32.
         let slot = index % 2;
         assert_eq!(
@@ -268,13 +294,10 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
         let first = 17 + 16 * slot;
         let wanted = lit(BACKGROUND_COLORS[index], hazy(moment, band.haze));
         assert_eq!(colours[first..first + 15], wanted, "{name}");
-        // Lo scenario resta com'è in tutte le righe.
+        // Lo scenario resta com'è in tutte le righe, e il cielo è quello della riga.
         assert_eq!(colours[1..16], lit(SCENERY_COLORS, moment.light), "{name}");
-    }
-    // Il cielo di ogni riga.
-    for (line, (_, _, _, colours)) in seen.iter().enumerate() {
-        let wanted = crate::light::sky(moment, i32::try_from(line).unwrap());
-        assert_eq!(colours[0], wanted, "riga {line}");
+        let sky = crate::light::sky(moment, i32::try_from(line).unwrap());
+        assert_eq!(colours[0], sky, "{name}");
     }
 }
 

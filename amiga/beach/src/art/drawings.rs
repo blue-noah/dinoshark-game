@@ -14988,30 +14988,45 @@ pub const FOODS: [[&[&str; 32]; 8]; 31] = [
 /// La larghezza dello sfondo, in punti: si ripete.
 pub const BACKGROUND_WIDTH: usize = 512;
 
-/// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno,
+/// Le righe di `background.bin`: più dello schermo, perché le fasce scendono (ADR 0054).
+pub const BACKGROUND_ROWS: usize = 272;
+
+/// Di quante righe al più sale lo schermo.
+pub const MOST_LIFT: i32 = 32;
+
+/// Le fasce dello sfondo, dall'alto: la prima riga dello schermo e quella dei bitplane,
+/// quanto scende in 256esimi delle righe di cui lo schermo sale, quanto scorre in 256esimi del terreno,
 /// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in
 /// 256esimi.
 pub const BANDS: [Band; 4] = [
     Band {
         line: 0,
+        row: 4,
+        rise: 32,
         speed: 10,
         drift: 20,
         haze: 77,
     }, // clouds
     Band {
         line: 87,
+        row: 95,
+        rise: 64,
         speed: 26,
         drift: 0,
         haze: 90,
     }, // islands
     Band {
         line: 155,
+        row: 163,
+        rise: 64,
         speed: 56,
         drift: 0,
         haze: 38,
     }, // sea
     Band {
         line: 179,
+        row: 195,
+        rise: 128,
         speed: 128,
         drift: 0,
         haze: 13,
@@ -15029,8 +15044,8 @@ pub const BACKGROUND_COLORS: [[u32; 15]; 4] = [
         0xCA_DDD1, 0xCD_BDC7, 0xDF_7677, 0xE4_D9D2, 0xED_E3D6, 0xF7_EED9, 0x00_0000,
     ],
     [
-        0x67_C0C6, 0x79_C9C9, 0x8C_D1CD, 0x9B_B5B6, 0x9B_D7D0, 0xAA_DDD3, 0xB9_E3D6, 0xCD_EBDA,
-        0xEC_F6E1, 0xF7_EED9, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        0x5A_B7C1, 0x67_C0C6, 0x79_C9C9, 0x8C_D1CD, 0x9B_B5B6, 0x9B_D7D0, 0xAA_DDD3, 0xB9_E3D6,
+        0xCD_EBDA, 0xEC_F6E1, 0xF7_EED9, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
     ],
     [
         0x5A_B7C1, 0x5E_9166, 0x79_C9C9, 0x80_AA5E, 0x8C_D1CD, 0xA9_C666, 0xBD_8765, 0xCD_BDC7,

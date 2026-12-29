@@ -26,6 +26,14 @@ pub struct Composite {
     pub points: Vec<Option<(Colour, usize)>>,
 }
 
+impl Composite {
+    /// I punti delle righe `lines`.
+    #[must_use]
+    pub fn rows(&self, lines: std::ops::Range<usize>) -> &[Option<(Colour, usize)>] {
+        &self.points[lines.start * self.width..lines.end * self.width]
+    }
+}
+
 /// Mescola `from` e `to`: `amount` 0 è `from`, 1 è `to`.
 #[must_use]
 pub fn blend(from: Colour, to: Colour, amount: f32) -> Colour {

@@ -5,7 +5,10 @@ fn given_the_background_when_measuring_it_then_its_rows_hold_margin_picture_and_
     // 64 punti di margine, 512 di sfondo, 320 di copia e un blocco in più: 960 punti, 120 byte.
     assert_eq!(ROW_BYTES, 120);
     assert_eq!(ROW_BYTES % 8, 0);
-    assert_eq!(BACKGROUND.len(), BACKGROUND_WIDTH / 8 * 256 * PLANES);
+    assert_eq!(
+        BACKGROUND.len(),
+        BACKGROUND_WIDTH / 8 * BACKGROUND_ROWS * PLANES
+    );
     assert_eq!(BANDS[0].line, 0);
     assert!(
         BANDS
@@ -20,9 +23,9 @@ fn given_the_background_when_painting_it_then_each_row_repeats_after_its_margin(
     paint(&mut planes);
     let source = BACKGROUND_WIDTH / 8;
     for plane in 0..PLANES {
-        for line in [0, 100, 255] {
+        for line in [0, 100, BACKGROUND_ROWS - 1] {
             let row = &planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
-            let picture = &BACKGROUND[(plane * 256 + line) * source..][..source];
+            let picture = &BACKGROUND[(plane * BACKGROUND_ROWS + line) * source..][..source];
             // Dopo il margine di 8 byte c'è lo sfondo, poi di nuovo il suo inizio.
             assert_eq!(&row[8..8 + source], picture);
             assert_eq!(&row[8 + source..], &picture[..ROW_BYTES - 8 - source]);
@@ -36,6 +39,8 @@ fn given_the_background_when_painting_it_then_each_row_repeats_after_its_margin(
 fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wraps() {
     let slow = Band {
         line: 0,
+        row: 0,
+        rise: 0,
         speed: 64,
         drift: 0,
         haze: 0,
@@ -43,6 +48,8 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
     assert_eq!(scroll(slow, 400, 0), 100);
     let windy = Band {
         line: 0,
+        row: 0,
+        rise: 0,
         speed: 0,
         drift: 512,
         haze: 0,
@@ -52,10 +59,39 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
     assert_eq!(scroll(windy, 0, 400), 800 - 512);
     let back = Band {
         line: 0,
+        row: 0,
+        rise: 0,
         speed: 0,
         drift: -256,
         haze: 0,
     };
     assert_eq!(scroll(back, 0, 1), 511);
     assert_eq!(fetches(0, 0).len(), BANDS.len());
+}
+
+#[test]
+fn given_the_screen_going_up_when_dropping_the_bands_then_the_near_ones_drop_more() {
+    let drops = |lift| BANDS.map(|band| drop(band, lift));
+    assert_eq!(drops(0), [0; BANDS.len()]);
+    assert_eq!(drops(-5), [0; BANDS.len()]);
+    assert_eq!(drops(MOST_LIFT + 9), drops(MOST_LIFT));
+    for lift in 0..=MOST_LIFT {
+        // Una fascia non scende mai meno di quella sopra: tra le due non resta un buco.
+        assert!(drops(lift).is_sorted(), "{lift}");
+    }
+    assert!(drops(MOST_LIFT)[0] > 0);
+    // Il mare e le colline scendono insieme, e l'orizzonte non si apre.
+    assert_eq!(BANDS[1].rise, BANDS[2].rise);
+}
+
+#[test]
+fn given_the_deepest_drop_when_looking_at_the_rows_then_every_band_has_enough() {
+    let drops = BANDS.map(|band| drop(band, MOST_LIFT));
+    assert!(BANDS[0].row >= drops[0]);
+    for (index, pair) in BANDS.windows(2).enumerate() {
+        let shown = pair[1].line + drops[index + 1] - pair[0].line - drops[index];
+        assert!(pair[0].row + shown <= pair[1].row, "fascia {index}");
+    }
+    let last = BANDS[BANDS.len() - 1];
+    assert!(last.row + 256 - last.line <= BACKGROUND_ROWS);
 }

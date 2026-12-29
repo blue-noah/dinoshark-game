@@ -56,15 +56,16 @@ for x0,x1 in ((34,96),(388,452)):
                 hit=next((src[k,y] for k in (x-d,x+d) if 0<=k<W and src[k,y][3] and src[k,y][:3] in SAND),None)
                 if hit: q[x,y]=hit; break
 # Dalla cima delle dune in giù il mare scorre con loro, così la cresta non si spezza: lì si
-# tolgono i riflessi a cavallo delle due fasce.
-CREST=157+DY
+# tolgono i riflessi a cavallo delle due fasce. Quando lo schermo sale le dune scendono più del mare e
+# ne scoprono altre righe, `MORE`, che restano anche nel piano del mare (ADR 0054).
+CREST,MORE=157+DY,16
 from collections import Counter
 sp=sea.load()
 for y in range(CREST-3,CREST+7):
     base=Counter(sp[x,y] for x in range(W)).most_common(1)[0][0]
     for x in range(W): sp[x,y]=base
 dunes=new(); dunes.paste(sea.crop((0,CREST,W,256)),(0,CREST))
-sea.paste((0,0,0,0),(0,CREST,W,256))
+sea.paste((0,0,0,0),(0,CREST+MORE,W,256))
 lay(dunes,n,140,216,DY)
 dunes.paste((0xed,0xbf,0x73,255),(0,216+DY,W,256))
 for name,im in (('clouds',clouds),('islands',islands),('sea',sea),('dunes',dunes)): im.save(D+name+'.png')

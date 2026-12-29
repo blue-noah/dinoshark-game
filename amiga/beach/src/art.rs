@@ -10,20 +10,23 @@ use dinoshark_core::{Level, Species, Tile};
 mod drawings;
 
 pub use drawings::{
-    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, BED, FOODS, HORIZON_LINE, MIDDLE_LINE, MOMENTS,
-    SCENERY_COLORS, SPRITE_COLORS,
+    BACKGROUND_COLORS, BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, BED, FOODS, HORIZON_LINE,
+    MIDDLE_LINE, MOMENTS, MOST_LIFT, SCENERY_COLORS, SPRITE_COLORS,
 };
 
-/// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
-/// [`BACKGROUND_WIDTH`] punti (ADR 0033).
+/// I bitplane dello sfondo, uno dopo l'altro: quattro piani di [`BACKGROUND_ROWS`]
+/// righe larghe [`BACKGROUND_WIDTH`] punti (ADR 0033).
 pub static BACKGROUND: &[u8] = include_bytes!("art/background.bin");
 
-/// Una fascia dello sfondo: dalla riga `line` in giù scorre di `speed` 256esimi dei punti del
-/// terreno, e da sola di `drift` punti ogni 256 quadri; prende `haze` 256esimi del colore
-/// dell'orizzonte.
+/// Una fascia dello sfondo, dalla riga `line` dello schermo in giù e dalla riga `row` dei bitplane.
+/// Quando lo schermo sale scende di `rise` 256esimi di quelle righe (ADR 0054). Scorre di `speed`
+/// 256esimi dei punti del terreno, e da sola di `drift` punti ogni 256 quadri; prende `haze`
+/// 256esimi del colore dell'orizzonte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Band {
     pub line: usize,
+    pub row: usize,
+    pub rise: i32,
     pub speed: i32,
     pub drift: i32,
     pub haze: u32,
