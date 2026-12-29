@@ -44,6 +44,21 @@ fn given_ground_two_tiles_deep_when_listing_its_tiles_then_grass_grows_only_unde
 }
 
 #[test]
+fn given_ground_at_the_sides_when_listing_the_tiles_beyond_them_then_it_goes_on_without_a_border() {
+    let tiles = edge_tiles(&level("S.B\n#.#\n#.#"));
+
+    assert_eq!(
+        tiles,
+        vec![
+            (Vec2::new(-0.5, 0.5), TileArt::Ground(0)),
+            (Vec2::new(-0.5, 1.5), TileArt::Ground(OPEN_TOP)),
+            (Vec2::new(3.5, 0.5), TileArt::Ground(0)),
+            (Vec2::new(3.5, 1.5), TileArt::Ground(OPEN_TOP)),
+        ]
+    );
+}
+
+#[test]
 fn given_a_dinoshark_in_the_middle_of_a_wide_level_when_aiming_the_camera_then_it_looks_a_bit_above_it()
  {
     let target = camera_target(
@@ -56,18 +71,18 @@ fn given_a_dinoshark_in_the_middle_of_a_wide_level_when_aiming_the_camera_then_i
 }
 
 #[test]
-fn given_a_dinoshark_near_the_edges_when_aiming_the_camera_then_it_never_shows_beyond_the_sides_or_below_the_level()
+fn given_a_dinoshark_near_the_edges_when_aiming_the_camera_then_it_shows_one_tile_beyond_the_sides_and_nothing_below()
  {
     let level_size = Vec2::new(72.0, 20.0);
     let view = Vec2::new(16.0, 10.0);
 
     assert_eq!(
         camera_target(Vec2::new(1.0, 1.0), level_size, view),
-        Vec2::new(8.0, 5.0)
+        Vec2::new(7.0, 5.0)
     );
     assert_eq!(
         camera_target(Vec2::new(71.0, 19.0), level_size, view),
-        Vec2::new(64.0, 19.0 + CAMERA_LIFT)
+        Vec2::new(65.0, 19.0 + CAMERA_LIFT)
     );
 }
 
@@ -149,7 +164,7 @@ fn camera_translation(app: &mut App) -> Vec3 {
 fn given_a_new_day_when_the_scenery_is_built_then_every_tile_and_the_dinoshark_are_drawn() {
     let mut app = app();
 
-    assert_eq!(scenery(&mut app), 7 + 1);
+    assert_eq!(scenery(&mut app), 7 + 2 + 1);
     assert_eq!(dinoshark_translation(&mut app), Vec3::new(0.5, 1.0, 1.0));
 }
 
@@ -160,7 +175,7 @@ fn given_another_day_when_the_scenery_is_rebuilt_then_the_old_one_is_gone() {
     app.world_mut().write_message(DayStarted);
     app.update();
 
-    assert_eq!(scenery(&mut app), 7 + 1);
+    assert_eq!(scenery(&mut app), 7 + 2 + 1);
 }
 
 #[test]
@@ -206,8 +221,8 @@ fn given_the_evening_light_when_a_frame_is_drawn_then_ground_food_and_dinoshark_
         .iter(app.world())
         .map(|sprite| sprite.color)
         .collect();
-    // Sei caselle, il cibo, il dinoshark, la coperta e la pediera del letto e il corpo.
-    assert_eq!(lit.len(), 6 + 1 + 1 + 2 + 1);
+    // Sei caselle e una oltre ogni lato, il cibo, il dinoshark, la coperta e la pediera del letto e il corpo.
+    assert_eq!(lit.len(), 6 + 2 + 1 + 1 + 2 + 1);
     assert!(lit.iter().all(|color| *color == tint));
     let plates = app
         .world_mut()
@@ -228,7 +243,7 @@ fn given_a_day_announced_before_it_exists_when_frames_go_by_then_the_scenery_is_
     app.insert_resource(Day::new(level(LEVEL)));
     app.update();
 
-    assert_eq!(scenery(&mut app), 7 + 1);
+    assert_eq!(scenery(&mut app), 7 + 2 + 1);
 }
 
 #[test]
@@ -423,7 +438,7 @@ fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_di
         .world_mut()
         .query_filtered::<(&Transform, &Sprite), With<DayScenery>>()
         .iter(app.world())
-        .filter(|(transform, _)| transform.translation.z == 0.0)
+        .filter(|(transform, _)| transform.translation.xz() == Vec2::new(0.5, 0.0))
         .map(|(transform, sprite)| (transform.translation.y, sprite.image.clone()))
         .collect();
     drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -554,7 +569,7 @@ fn given_a_level_with_critters_when_the_scenery_is_built_then_each_critter_and_t
         .iter(app.world())
         .map(|tile| tile.0)
         .collect();
-    assert_eq!(tiles.len(), 5);
+    assert_eq!(tiles.len(), 5 + 2);
     assert!(tiles.contains(&IVec2::new(4, 0)));
 }
 
