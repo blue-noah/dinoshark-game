@@ -43,3 +43,4 @@
 | [0040](0040-sprite-larghi-64.md) | Gli sprite dell'Amiga larghi 64 punti |
 | [0041](0041-animaletti-di-sunny-land.md) | Gli animaletti dell'Amiga da Sunny Land, in coppie di sprite agganciati |
 | [0042](0042-dinoshark-con-pixellab.md) | Il dinoshark dell'Amiga da PixelLab |
+| [0043](0043-dinoshark-vettoriale-dallo-sprite.md) | Il dinoshark del gioco ridisegnato dallo sprite |

@@ -16,7 +16,7 @@ pub const SWALLOW_SECONDS: f32 = 0.3;
 const ARC: f32 = 0.35;
 const LAST_SCALE: f32 = 0.2;
 /// Dov'è la bocca rispetto ai piedi del dinoshark che guarda a destra.
-pub const MOUTH: Vec2 = Vec2::new(0.5, 0.35);
+pub const MOUTH: Vec2 = Vec2::new(0.48, 0.45);
 /// Le briciole all'arrivo.
 pub const CRUMBS: usize = 5;
 

@@ -7,7 +7,7 @@ use bevy::sprite::Anchor;
 use dinoshark_core::Event;
 
 use crate::art::Art;
-use crate::bedtime::{CAP_DROP, Nightcap};
+use crate::bedtime::{CAP_DROP, CAP_SIZE, Nightcap};
 use crate::day::{Day, DayEvent};
 use crate::shake::{Shake, shake_offset};
 use crate::swallow::Swallowed;
@@ -22,19 +22,27 @@ pub enum Frame {
     Walk1,
     Walk2,
     Walk3,
+    Walk4,
+    Walk5,
+    Walk6,
+    Walk7,
     Jump,
     Fall,
 }
 
 impl Frame {
     /// Tutti i fotogrammi, nell'ordine dei disegni in [`Art`].
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Stand,
         Self::Breathe,
         Self::Walk0,
         Self::Walk1,
         Self::Walk2,
         Self::Walk3,
+        Self::Walk4,
+        Self::Walk5,
+        Self::Walk6,
+        Self::Walk7,
         Self::Jump,
         Self::Fall,
     ];
@@ -49,6 +57,10 @@ impl Frame {
             Self::Walk1 => "walk_1",
             Self::Walk2 => "walk_2",
             Self::Walk3 => "walk_3",
+            Self::Walk4 => "walk_4",
+            Self::Walk5 => "walk_5",
+            Self::Walk6 => "walk_6",
+            Self::Walk7 => "walk_7",
             Self::Jump => "jump",
             Self::Fall => "fall",
         }
@@ -102,10 +114,19 @@ pub fn pose(velocity: Vec2, grounded: bool, stride: f32, seconds: f32) -> Frame 
         };
     }
     if velocity.x.abs() > WALK_SPEED {
-        let walk = [Frame::Walk0, Frame::Walk1, Frame::Walk2, Frame::Walk3];
+        let walk = [
+            Frame::Walk0,
+            Frame::Walk1,
+            Frame::Walk2,
+            Frame::Walk3,
+            Frame::Walk4,
+            Frame::Walk5,
+            Frame::Walk6,
+            Frame::Walk7,
+        ];
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let step = (stride.rem_euclid(1.0) * 4.0) as usize;
-        return walk[step.min(3)];
+        let step = (stride.rem_euclid(1.0) * 8.0) as usize;
+        return walk[step.min(7)];
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let breath = (seconds / BREATH_SECONDS) as u32;
@@ -119,13 +140,37 @@ pub fn pose(velocity: Vec2, grounded: bool, stride: f32, seconds: f32) -> Frame 
 /// Di quanto si alza il corpo a ogni passo, in caselle.
 pub const WALK_BOB: f32 = 0.04;
 
-/// Il saltello del corpo: un po' in su quando le zampe passano sotto.
+/// Il saltello del corpo: sale mentre le zampe passano sotto, due volte per ciclo.
 #[must_use]
 pub fn bob(frame: Frame) -> f32 {
     match frame {
-        Frame::Walk1 | Frame::Walk3 => WALK_BOB,
+        Frame::Walk2 | Frame::Walk6 => WALK_BOB,
+        Frame::Walk1 | Frame::Walk3 | Frame::Walk5 | Frame::Walk7 => WALK_BOB / 2.0,
         _ => 0.0,
     }
+}
+
+/// Di quanti radianti si inclina il corpo per ogni casella al secondo di salita o di caduta, e al
+/// massimo quanto.
+const TILT_PER_SPEED: f32 = 0.025;
+const MOST_TILT: f32 = 0.3;
+/// Quanto in fretta il corpo arriva all'inclinazione giusta, al secondo.
+const TILT_RATE: f32 = 14.0;
+
+/// Quanto alza il muso il dinoshark: in su quando sale, un po' in giù quando cade, niente a terra.
+#[must_use]
+pub fn tilt(rising: f32, grounded: bool) -> f32 {
+    if grounded {
+        0.0
+    } else {
+        (rising * TILT_PER_SPEED).clamp(-MOST_TILT / 2.0, MOST_TILT)
+    }
+}
+
+/// L'inclinazione dopo `seconds`: si avvicina a `target` con dolcezza, senza scatti.
+#[must_use]
+pub fn follow_tilt(current: f32, target: f32, seconds: f32) -> f32 {
+    current + (target - current) * (1.0 - (-TILT_RATE * seconds).exp())
 }
 
 /// Le palpebre sono chiuse adesso?
@@ -237,7 +282,7 @@ fn dress_dinoshark(
                 body.spawn((Eyelid, face_part(art.blink.clone())));
                 body.spawn((Mouth, face_part(art.gnam.clone())));
                 // La cuffia sta sopra la palpebra.
-                body.spawn((Nightcap, face_part(art.nightcap.clone())))
+                body.spawn((Nightcap, part(art.nightcap.clone(), CAP_SIZE)))
                     .insert(Transform::from_xyz(0.0, CAP_DROP, 0.06));
             });
     }
@@ -245,10 +290,15 @@ fn dress_dinoshark(
 
 /// Un pezzo di faccia grande quanto il dinoshark, nascosto, da sovrapporre al fotogramma.
 fn face_part(image: Handle<Image>) -> impl Bundle {
+    part(image, DINOSHARK_SIZE)
+}
+
+/// Un pezzo da sovrapporre al dinoshark, nascosto, con lo stesso centro e lo stesso fondo.
+fn part(image: Handle<Image>, size: Vec2) -> impl Bundle {
     (
         Sprite {
             image,
-            custom_size: Some(DINOSHARK_SIZE),
+            custom_size: Some(size),
             ..default()
         },
         Anchor::BOTTOM_CENTER,
@@ -295,6 +345,12 @@ fn animate_dinoshark(
         );
         sprite.image = art.frame(frame);
         transform.translation.y = bob(frame);
+        // Girato a sinistra il disegno è allo specchio, e il muso si alza dall'altra parte.
+        let facing = transform.scale.x.signum();
+        let rising = tilt(dinoshark.velocity.y.to_f32(), asleep || dinoshark.grounded);
+        let tilted = transform.rotation.to_euler(EulerRot::ZYX).0;
+        let tilted = follow_tilt(tilted, rising * facing, time.delta_secs());
+        transform.rotation = Quat::from_rotation_z(tilted);
         chewing.0 = (chewing.0 - time.delta_secs()).max(0.0);
     }
 }
