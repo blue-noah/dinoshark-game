@@ -9,9 +9,9 @@
 use dinoshark_core::Level;
 
 use crate::art::{Stamp, symbol, tile_stamp};
-use crate::pantry;
 use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
+use crate::{bed, pantry};
 
 /// I bitplane del livello: il primo playfield, 15 colori più il trasparente (vedi [`crate::copper`]).
 pub const PLANES: usize = 4;
@@ -106,7 +106,7 @@ pub const fn planar<const ROWS: usize, const WORDS: usize>(
     out
 }
 
-/// Disegna tutto il livello, cibi compresi, in `planes`, che è vuoto e lungo [`Geometry::bytes`].
+/// Disegna tutto il livello, letto e cibi compresi, in `planes`, che è vuoto e lungo [`Geometry::bytes`].
 pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
     for y in 0..level.height() {
         for x in 0..level.width() {
@@ -114,6 +114,9 @@ pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
                 paint_stamp(planes, geometry, x, y, stamp);
             }
         }
+    }
+    if let Some(tile) = bed::tile(level) {
+        bed::make(planes, geometry, tile, 0);
     }
     for (tile, food) in level.foods() {
         pantry::serve(planes, geometry, (tile.x, tile.y), *food, 0);

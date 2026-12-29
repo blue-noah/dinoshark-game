@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <!-- Generato da tools/bed_frames.py: non modificarlo a mano. -->
+  <defs>
+    <linearGradient id="post" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f3bd80"/><stop offset="0.45" stop-color="#d18d54"/><stop offset="1" stop-color="#96513f"/></linearGradient>
+    <linearGradient id="panel" gradientUnits="userSpaceOnUse" x1="14" y1="96" x2="46" y2="176"><stop offset="0" stop-color="#f0b777"/><stop offset="0.55" stop-color="#d8935a"/><stop offset="1" stop-color="#a9623f"/></linearGradient>
+    <linearGradient id="pink" gradientUnits="userSpaceOnUse" x1="84" y1="92" x2="104" y2="190"><stop offset="0" stop-color="#ffb5d3"/><stop offset="0.4" stop-color="#f590ba"/><stop offset="1" stop-color="#d9669d"/></linearGradient>
+    <linearGradient id="cream" gradientUnits="userSpaceOnUse" x1="92" y1="96" x2="134" y2="140"><stop offset="0" stop-color="#fffdf4"/><stop offset="0.6" stop-color="#fff2d8"/><stop offset="1" stop-color="#ecd2bf"/></linearGradient>
+    <linearGradient id="rail" gradientUnits="userSpaceOnUse" x1="0" y1="142" x2="0" y2="164"><stop offset="0" stop-color="#c07c50"/><stop offset="1" stop-color="#7d4338"/></linearGradient>
+    <linearGradient id="board" gradientUnits="userSpaceOnUse" x1="112" y1="76" x2="176" y2="140"><stop offset="0" stop-color="#d8935a"/><stop offset="1" stop-color="#8c4a3b"/></linearGradient>
+    <linearGradient id="moon" gradientUnits="userSpaceOnUse" x1="120" y1="30" x2="188" y2="74"><stop offset="0" stop-color="#fff09a"/><stop offset="0.45" stop-color="#ffd23f"/><stop offset="1" stop-color="#f08a2c"/></linearGradient>
+    <linearGradient id="pillow" gradientUnits="userSpaceOnUse" x1="118" y1="80" x2="154" y2="126"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#fdf6ea"/><stop offset="1" stop-color="#d9cfe2"/></linearGradient>
+    <linearGradient id="mattress" gradientUnits="userSpaceOnUse" x1="0" y1="118" x2="0" y2="146"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfc6de"/></linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="146" cy="50" r="46"><stop offset="0.2" stop-color="#ffe27a" stop-opacity="0.5"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cheek"><stop offset="0" stop-color="#f0607f" stop-opacity="0.8"/><stop offset="1" stop-color="#f0607f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path d="M108 100 C108 84 124 78 146 80 C162 81 172 84 176 92 V146 H112 Z" fill="url(#board)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M116 94 C122 86 140 84 158 87" fill="none" stroke="#ffd09a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+  <path d="M64 140 H176 V162 H64 Z" fill="url(#rail)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M150 147 H168 M146 155 q9 -3 16 0" fill="none" stroke="#e0a070" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <path d="M120 120 H162 Q170 120 170 128 V138 Q170 145 162 145 H120 Z" fill="url(#mattress)" stroke="#2b2c4a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M150 125 v15 M159 125 v15" fill="none" stroke="#9cc3ea" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+  <path d="M168 82 Q168 74 176.0 74 Q184 74 184 82 V175 Q184 178 181 178 H171 Q168 178 168 175 Z" fill="url(#post)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M172.4 84 V169" fill="none" stroke="#ffe0b0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M179 98 v12 M177.5 146 v9" fill="none" stroke="#7a3b34" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M169 88.5 H183" fill="none" stroke="#7a3b34" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <g transform="rotate(0.00 150 92)">
+  <circle cx="146" cy="50" r="46" fill="url(#glow)" opacity="0.527"/>
+  <path d="M154.92 10.48 A41 41 0 1 1 103.86 58.35 A35 35 0 1 0 154.92 10.48 Z" fill="url(#moon)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <clipPath id="moon-in"><path d="M154.92 10.48 A41 41 0 1 1 103.86 58.35 A35 35 0 1 0 154.92 10.48 Z"/></clipPath>
+  <g clip-path="url(#moon-in)">
+  <path d="M196 20 C190 70 164 92 128 96 H196 Z" fill="#d9691f" opacity="0.35"/>
+  <ellipse cx="170" cy="34" rx="4.2" ry="5.4" fill="#f0a02c" opacity="0.55" transform="rotate(20 170 34)"/>
+  <ellipse cx="129" cy="81" rx="4" ry="2.8" fill="#f0a02c" opacity="0.55" transform="rotate(0 129 81)"/>
+  <ellipse cx="178" cy="55" rx="2.6" ry="3.6" fill="#f0a02c" opacity="0.5" transform="rotate(0 178 55)"/>
+  <path d="M116 74 Q142 84 160 66 Q174 50 166 24" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.897487"/>
+  </g>
+  <ellipse cx="161" cy="76" rx="6.5" ry="4.6" fill="url(#cheek)" opacity="1" transform="rotate(0 161 76)"/>
+  <path d="M160 61 Q166 69 173.5 63.5 M161.5 65.5 l-2.8 2.2 M166.5 68.4 l-.8 3.4" fill="none" stroke="#2b2c4a" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  <path d="M143.5 73.5 Q146 77.5 150.5 75.5" fill="none" stroke="#2b2c4a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  </g>
+  <path d="M110 81.43933982822018 C124 73.43933982822018 150 79.43933982822018 163 84.43933982822018 C171 87.43933982822018 167 95.43933982822018 166 103.43933982822018 C166 115.43933982822018 161 122.43933982822018 150 122.43933982822018 C136 121.43933982822018 116 109.43933982822018 104 101.43933982822018 C97 96.43933982822018 103 84.43933982822018 110 81.43933982822018 Z" fill="url(#pillow)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <clipPath id="pillow-in"><path d="M110 81.43933982822018 C124 73.43933982822018 150 79.43933982822018 163 84.43933982822018 C171 87.43933982822018 167 95.43933982822018 166 103.43933982822018 C166 115.43933982822018 161 122.43933982822018 150 122.43933982822018 C136 121.43933982822018 116 109.43933982822018 104 101.43933982822018 C97 96.43933982822018 103 84.43933982822018 110 81.43933982822018 Z"/></clipPath>
+  <g clip-path="url(#pillow-in)">
+  <path d="M172 83.43933982822018 C160 109.43933982822018 150 113.43933982822018 112 99.43933982822018 L130 131.43933982822017 H176 Z" fill="#a99cc8" opacity="0.32"/>
+  <path d="M157 90.43933982822018 q-9 4 -12 11 M113 88.43933982822018 q9 1 13 7 M155 113.43933982822018 q-7 -3 -9 -8" fill="none" stroke="#b9aacb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+  <path d="M113 84.93933982822018 C126 78.43933982822018 146 83.43933982822018 157 87.43933982822018" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  </g>
+  <path d="M60 96.0 C68 87.0 80 85.0 92 88.0 L124 123.0 C134 129.0 140 131.0 143 132.0 C144 150 143.0 162 140.0 171 Q146.0 181 135.0 182 Q128.0 189 120.0 185 Q114.0 192 104.0 187 Q95.0 192 84.0 187 Q74 192 60 186 Z" fill="url(#pink)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <clipPath id="quilt-in"><path d="M60 96.0 C68 87.0 80 85.0 92 88.0 L124 123.0 C134 129.0 140 131.0 143 132.0 C144 150 143.0 162 140.0 171 Q146.0 181 135.0 182 Q128.0 189 120.0 185 Q114.0 192 104.0 187 Q95.0 192 84.0 187 Q74 192 60 186 Z"/></clipPath>
+  <g clip-path="url(#quilt-in)">
+  <path d="M126 123.0 C124 150 122 172 118 196 H172 V120 Z" fill="#b9447f" opacity="0.28"/>
+  <ellipse cx="70" cy="108.7" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 70 108.7)"/>
+  <ellipse cx="86" cy="100.9" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 86 100.9)"/>
+  <ellipse cx="100" cy="114.3" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 100 114.3)"/>
+  <ellipse cx="78" cy="128.9" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 78 128.9)"/>
+  <ellipse cx="97" cy="136.8" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 97 136.8)"/>
+  <ellipse cx="112" cy="134.5" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 112 134.5)"/>
+  <ellipse cx="72" cy="152.5" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 72 152.5)"/>
+  <ellipse cx="90" cy="159.2" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 90 159.2)"/>
+  <ellipse cx="108" cy="161.5" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 108 161.5)"/>
+  <ellipse cx="131" cy="142.4" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 131 142.4)"/>
+  <ellipse cx="136" cy="162.6" rx="4" ry="3.6" fill="#fff6e2" opacity="0.95" transform="rotate(0 136 162.6)"/>
+  <path d="M84 119.0 Q86.0 150 96.0 174 M104.0 135.0 Q103.0 156 106.0 173" fill="none" stroke="#c14f8a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+  <path d="M64 99.0 C72 93.0 82 92.0 90 95.0" fill="none" stroke="#ffe3ef" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+  <path d="M142.0 172 Q136.0 177 132.0 176 Q126.0 181 119.0 178 Q114.0 184 104.0 180 Q95.0 184 84.0 180 Q74 184 58 179" fill="none" stroke="#fff2d8" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  <path d="M58 100 H66 Q70 150 66 196 H58 Z" fill="#7a2a62" opacity="0.35"/>
+  </g>
+  <path d="M126 137.0 Q125.0 162 119.0 182" fill="none" stroke="#2b2c4a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  <path d="M84 89.0 C94 79.0 108 82.0 120 106.0 C132 114.0 144 120.0 149 125.0 C151 133.0 145 139.0 137 138.0 C124 134.0 112 122.0 103 111.0 C96 102.0 88 98.0 81 96.0 Q79 92.0 84 89.0 Z" fill="url(#cream)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M91 88.0 C101 85.0 110 89.0 119 111.0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  <path d="M108 107.0 q9 9 18 13 M133 132.0 q5 1 9 -1" fill="none" stroke="#d9b7a6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M3 88 Q3 80 9.5 80 Q16 80 16 88 V169 Q16 172 13 172 H6 Q3 172 3 169 Z" fill="url(#post)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M7.4 90 V163" fill="none" stroke="#ffe0b0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M11 104 v12 M9.5 140 v9" fill="none" stroke="#7a3b34" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M4 94.5 H15" fill="none" stroke="#7a3b34" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <path d="M12 100 C26 96 40 100 50 114 V172 L12 156 Z" fill="url(#panel)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <clipPath id="panel-in"><path d="M12 100 C26 96 40 100 50 114 V172 L12 156 Z"/></clipPath>
+  <g clip-path="url(#panel-in)">
+  <path d="M14 105 C27 101 38 105 48 118" fill="none" stroke="#ffdca8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  <path d="M18 122 q6 6 3 15 M42 128 q-3 10 1 20 M24 146 q7 2 10 10" fill="none" stroke="#a9623f" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <path d="M12 152 L50 168" fill="none" stroke="#8c4a3b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+  </g>
+  <path d="M31.0 119.5 L34.1 125.8 L41.0 126.8 L36.0 131.6 L37.2 138.5 L31.0 135.2 L24.8 138.5 L26.0 131.6 L21.0 126.8 L27.9 125.8 Z" fill="#ffd23f" stroke="#96513f" stroke-width="2.4" stroke-linejoin="round"/>
+  <ellipse cx="28.5" cy="126.5" rx="1.8" ry="1.4" fill="#fffbe0" opacity="0.9" transform="rotate(-30 28.5 126.5)"/>
+  <path d="M45 104 Q45 96 53.5 96 Q62 96 62 104 V186 Q62 189 59 189 H48 Q45 189 45 186 Z" fill="url(#post)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M49.4 106 V180" fill="none" stroke="#ffe0b0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M57 120 v12 M55.5 157 v9" fill="none" stroke="#7a3b34" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M46 110.5 H61" fill="none" stroke="#7a3b34" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+</svg>

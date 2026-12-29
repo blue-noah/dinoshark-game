@@ -1,4 +1,4 @@
-# Il dinoshark, gli animaletti e i cibi da PixelLab
+# Il dinoshark, gli animaletti, i cibi e il letto da PixelLab
 
 Generato il 29 dicembre 2026 con [PixelLab](https://www.pixellab.ai) (ADR 0042 e 0044).
 
@@ -24,3 +24,9 @@ state scelte le prime dieci.
 In `foods/`, un foglio per cibo con il nome di `Food::name` (ADR 0047): 8 quadri da 32 × 32, nei colori
 dello scenario, `ground::PALETTE` di `artgen`. I file `original-*` sono i quadri come sono usciti; del
 limone un quadro è stato ripulito di un trattino.
+
+## Il letto
+
+In `bed/` (ADR 0048): `bed.png`, 8 quadri da 48 × 48 nei colori dello scenario, con la pediera ferma e
+senza punti staccati; `original-bed.png`, i quadri come sono usciti; `original-candidate.png`, la
+proposta scelta tra 16.

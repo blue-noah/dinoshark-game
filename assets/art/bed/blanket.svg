@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <!-- Generato da tools/bed_frames.py: non modificarlo a mano. -->
+  <defs>
+    <linearGradient id="pink" gradientUnits="userSpaceOnUse" x1="84" y1="92" x2="104" y2="190"><stop offset="0" stop-color="#ffb5d3"/><stop offset="0.4" stop-color="#f590ba"/><stop offset="1" stop-color="#d9669d"/></linearGradient>
+    <linearGradient id="cream" gradientUnits="userSpaceOnUse" x1="92" y1="96" x2="134" y2="140"><stop offset="0" stop-color="#fffdf4"/><stop offset="0.6" stop-color="#fff2d8"/><stop offset="1" stop-color="#ecd2bf"/></linearGradient>
+  </defs>
+  <path d="M52 108 C62 92 84 86 104 88 C116 90 124 100 130 113 C137 122 141 128 142 137 C145 152 147 164 151 175 Q147 184 137 183 Q128 190 118 185 Q108 191 96 187 Q84 192 72 187 Q62 190 52 186 Z" fill="url(#pink)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <clipPath id="quilt-in"><path d="M52 108 C62 92 84 86 104 88 C116 90 124 100 130 113 C137 122 141 128 142 137 C145 152 147 164 151 175 Q147 184 137 183 Q128 190 118 185 Q108 191 96 187 Q84 192 72 187 Q62 190 52 186 Z"/></clipPath>
+  <g clip-path="url(#quilt-in)">
+  <path d="M134 128 C130 156 100 176 50 170 V196 H160 V128 Z" fill="#b9447f" opacity="0.25"/>
+  <ellipse cx="66" cy="112" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 66 112)"/>
+  <ellipse cx="82" cy="101" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 82 101)"/>
+  <ellipse cx="98" cy="113" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 98 113)"/>
+  <ellipse cx="74" cy="130" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 74 130)"/>
+  <ellipse cx="92" cy="134" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 92 134)"/>
+  <ellipse cx="111" cy="129" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 111 129)"/>
+  <ellipse cx="68" cy="152" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 68 152)"/>
+  <ellipse cx="86" cy="157" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 86 157)"/>
+  <ellipse cx="105" cy="153" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 105 153)"/>
+  <ellipse cx="124" cy="148" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 124 148)"/>
+  <ellipse cx="117" cy="168" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 117 168)"/>
+  <ellipse cx="136" cy="164" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 136 164)"/>
+  <ellipse cx="98" cy="172" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 98 172)"/>
+  <ellipse cx="74" cy="172" rx="4.4" ry="4" fill="#fff6e2" opacity="0.95" transform="rotate(0 74 172)"/>
+  <path d="M86 112 Q80 140 90 170 M116 134 Q110 152 118 170" fill="none" stroke="#c14f8a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+  <path d="M60 106 C70 97 82 94 94 95" fill="none" stroke="#ffe3ef" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+  <path d="M150 173 Q144 177 135 176 Q127 182 118 178 Q108 183 96 180 Q84 184 72 180 Q62 183 50 180" fill="none" stroke="#fff2d8" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  <path d="M50 100 H64 Q70 150 66 196 H50 Z" fill="#7a2a62" opacity="0.35"/>
+  </g>
+  <path d="M94 86 C106 80 119 86 128 99 C136 110 146 121 150 132 C152 141 143 146 136 141 C127 133 121 122 114 112 C108 104 101 99 94 98 C87 96 87 88 94 86 Z" fill="url(#cream)" stroke="#2b2c4a" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M97 91 C107 88 116 93 123 103" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+  <path d="M119 106 q8 13 17 24" fill="none" stroke="#d9b7a6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+</svg>

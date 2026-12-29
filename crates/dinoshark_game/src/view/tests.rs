@@ -206,8 +206,8 @@ fn given_the_evening_light_when_a_frame_is_drawn_then_ground_food_and_dinoshark_
         .iter(app.world())
         .map(|sprite| sprite.color)
         .collect();
-    // Sei caselle, il cibo, il dinoshark, la coperta del letto e il corpo.
-    assert_eq!(lit.len(), 6 + 1 + 1 + 1 + 1);
+    // Sei caselle, il cibo, il dinoshark, la coperta e la pediera del letto e il corpo.
+    assert_eq!(lit.len(), 6 + 1 + 1 + 2 + 1);
     assert!(lit.iter().all(|color| *color == tint));
     let plates = app
         .world_mut()
@@ -389,6 +389,23 @@ fn given_a_dinoshark_running_left_when_it_stops_then_it_keeps_looking_left() {
 }
 
 #[test]
+// La scala vale esattamente 1: il confronto esatto è voluto.
+#[allow(clippy::float_cmp)]
+fn given_a_bed_reached_from_the_right_when_the_night_comes_then_the_dinoshark_turns_to_the_pillow()
+{
+    let mut app = app_on("B..S\n####");
+    let left = Intent::new(dinoshark_core::Horizontal::Left, false);
+    for _ in 0..600 {
+        app.world_mut().resource_mut::<Day>().simulation.step(left);
+    }
+    assert!(app.world().resource::<Day>().simulation.day_over());
+
+    app.update();
+
+    assert_eq!(body_scale_x(&mut app), 1.0);
+}
+
+#[test]
 fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_dirt_below() {
     let mut app = app_without_day();
     let art = Art {
@@ -542,10 +559,17 @@ fn given_a_level_with_critters_when_the_scenery_is_built_then_each_critter_and_t
 }
 
 #[test]
-fn given_a_level_with_a_bed_when_the_scenery_is_built_then_the_bed_is_wide_and_its_blanket_waits_folded()
+fn given_a_level_with_a_bed_when_the_scenery_is_built_then_the_bed_stands_on_its_tile_and_its_front_waits_hidden()
  {
     let mut app = app_on("S.B\n###");
 
+    let foot = app
+        .world_mut()
+        .query_filtered::<(&Transform, &Anchor), With<Bed>>()
+        .single(app.world())
+        .unwrap();
+    assert_eq!(foot.0.translation, Vec3::new(2.5, 1.0, 0.0));
+    assert_eq!(*foot.1, Anchor::BOTTOM_CENTER);
     let beds: Vec<Vec2> = app
         .world_mut()
         .query::<&Sprite>()
@@ -553,18 +577,21 @@ fn given_a_level_with_a_bed_when_the_scenery_is_built_then_the_bed_is_wide_and_i
         .filter_map(|sprite| sprite.custom_size)
         .filter(|size| *size == BED_SIZE)
         .collect();
-    assert_eq!(beds.len(), 1);
-    let (transform, visibility, anchor) = app
+    // Il letto, la coperta e la pediera sono della stessa misura.
+    assert_eq!(beds.len(), 3);
+    let mut covers = app
         .world_mut()
-        .query_filtered::<(&Transform, &Visibility, &Anchor), With<Blanket>>()
-        .single(app.world())
-        .unwrap();
-    assert_eq!(
-        transform.translation,
-        Vec3::new(0.0, BLANKET_LIFT - 0.5, 1.5)
-    );
-    assert_eq!(*visibility, Visibility::Hidden);
-    assert_eq!(*anchor, Anchor::BOTTOM_CENTER);
+        .query_filtered::<(&Transform, &Visibility, &Anchor), Or<(With<Blanket>, With<Footboard>)>>(
+        );
+    let mut heights = Vec::new();
+    for (transform, visibility, anchor) in covers.iter(app.world()) {
+        assert_eq!(transform.translation.truncate(), Vec2::ZERO);
+        assert_eq!(*visibility, Visibility::Hidden);
+        assert_eq!(*anchor, Anchor::BOTTOM_CENTER);
+        heights.push(transform.translation.z);
+    }
+    heights.sort_by(f32::total_cmp);
+    assert_eq!(heights, [1.5, 1.6]);
 }
 
 #[test]

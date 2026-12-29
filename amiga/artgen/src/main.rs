@@ -21,12 +21,13 @@ const BACKGROUND_TILE: usize = 24;
 const SUNNY_LAND: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land");
 /// Il dinoshark e gli animaletti generati con `PixelLab` (ADR 0042 e 0044).
 const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/pixellab");
-/// Il letto è largo 1,6 caselle, come nel gioco.
-const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
+/// Il letto è largo e alto una casella e mezza (ADR 0048).
+const BED_SIZE: (usize, usize) = (TILE * 3 / 2, TILE * 3 / 2);
 /// La misura di un cibo: tutta la sua casella (ADR 0047).
 const FOOD_SIZE: (usize, usize) = (TILE, TILE);
-/// I quadri dell'animazione di un cibo.
+/// I quadri dell'animazione di un cibo e del letto.
 const FOOD_FRAMES: usize = 8;
+const BED_FRAMES: usize = 8;
 /// Le varianti delle caselle di terra: una per ogni combinazione di lati liberi.
 const GROUND_VARIANTS: usize = 16;
 
@@ -145,14 +146,13 @@ impl Piece {
 }
 
 /// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane, tutti con i 15 colori
-/// della tavolozza scelta a mano (ADR 0035). Il ponte e il letto vengono dagli SVG del gioco,
-/// ridotti su quella tavolozza.
+/// della tavolozza scelta a mano (ADR 0035). Il ponte viene dagli SVG del gioco, ridotti su quella
+/// tavolozza.
 fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     let tile = (TILE, TILE);
     let pieces = [
         Piece::new("BRIDGE", "bridge.svg", tile),
         Piece::new("BRIDGE_END", "bridge_end.svg", tile),
-        Piece::new("BED", "bed.svg", BED_SIZE),
     ];
 
     let mut drawn: Vec<Vec<Option<Colour>>> = Vec::new();
@@ -212,7 +212,51 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
         ground::TILE + ground::TUFTS,
         GROUND_VARIANTS * ground::VARIANTS,
     );
+    let bed = animation_source(out, "BED", "bed/bed.png", BED_SIZE, BED_FRAMES)?;
+    let _ = write!(
+        out,
+        "\n/// I quadri del letto.\npub const BED: [&[&str; {}]; {BED_FRAMES}] = {bed};\n",
+        BED_SIZE.1
+    );
     foods_source(out)
+}
+
+/// I quadri di un'animazione di `PixelLab` nei colori dello scenario, dal foglio `file`: una
+/// costante per quadro, e la lista dei loro nomi.
+fn animation_source(
+    out: &mut String,
+    name: &str,
+    file: &str,
+    (width, height): (usize, usize),
+    frames: usize,
+) -> Result<String, String> {
+    let sheet = creatures::Sheet {
+        name: "",
+        file: "il foglio",
+        width,
+        height,
+        frames,
+    };
+    let image = read_png(&Path::new(PIXELLAB).join(file))?;
+    let frames = creatures::frames_in(&image, &sheet, &ground::PALETTE)
+        .map_err(|error| format!("{file}: {error}"))?;
+    let mut names = Vec::new();
+    for (index, frame) in frames.into_iter().enumerate() {
+        let indices: Vec<Option<usize>> = frame
+            .into_iter()
+            .flatten()
+            .map(|colour| usize::from(colour).checked_sub(1))
+            .collect();
+        let name = format!("{name}_{index}");
+        let comment = format!("Il quadro {index} di `{file}`.");
+        let _ = write!(
+            out,
+            "\n{}",
+            drawing_const(&name, &comment, &rows(&indices, width))
+        );
+        names.push(format!("&{name}"));
+    }
+    Ok(format!("[{}]", names.join(", ")))
 }
 
 /// I cibi di `PixelLab`, nei colori dello scenario: per ogni cibo i quadri della sua animazione, da
@@ -221,32 +265,8 @@ fn foods_source(out: &mut String) -> Result<(), String> {
     let mut all = Vec::new();
     for food in Food::ALL {
         let file = format!("foods/{}.png", food.name());
-        let sheet = creatures::Sheet {
-            name: food.name(),
-            file: food.name(),
-            width: FOOD_SIZE.0,
-            height: FOOD_SIZE.1,
-            frames: FOOD_FRAMES,
-        };
-        let image = read_png(&Path::new(PIXELLAB).join(&file))?;
-        let frames = creatures::frames_in(&image, &sheet, &ground::PALETTE)?;
-        let mut names = Vec::new();
-        for (index, frame) in frames.into_iter().enumerate() {
-            let indices: Vec<Option<usize>> = frame
-                .into_iter()
-                .flatten()
-                .map(|colour| usize::from(colour).checked_sub(1))
-                .collect();
-            let name = format!("FOOD_{}_{index}", food.name().to_uppercase());
-            let comment = format!("Il quadro {index} di `{file}`.");
-            let _ = write!(
-                out,
-                "\n{}",
-                drawing_const(&name, &comment, &rows(&indices, FOOD_SIZE.0))
-            );
-            names.push(format!("&{name}"));
-        }
-        all.push(format!("[{}]", names.join(", ")));
+        let name = format!("FOOD_{}", food.name().to_uppercase());
+        all.push(animation_source(out, &name, &file, FOOD_SIZE, FOOD_FRAMES)?);
     }
     let _ = write!(
         out,

@@ -16,6 +16,8 @@ pub struct Art {
     pub gnam: Handle<Image>,
     pub z: Handle<Image>,
     pub blanket: Handle<Image>,
+    /// La pediera del letto, da mettere davanti al dinoshark che dorme.
+    pub footboard: Handle<Image>,
     pub nightcap: Handle<Image>,
     pub shadow: Handle<Image>,
     pub frame_corner: Handle<Image>,
@@ -40,7 +42,8 @@ pub struct Art {
     pub map_island: Handle<Image>,
     pub map_rainbow: Handle<Image>,
     pub map_dot: Handle<Image>,
-    pub bed: Handle<Image>,
+    /// I fotogrammi del letto: un respiro della coperta.
+    pub beds: Vec<Handle<Image>>,
     pub sun: Handle<Image>,
     pub moon: Handle<Image>,
     pub star: Handle<Image>,
@@ -161,6 +164,12 @@ impl Art {
         pick(&self.layers, place, index)
     }
 
+    /// Il fotogramma `frame` del letto; quello vuoto se non è ancora caricato.
+    #[must_use]
+    pub fn bed(&self, frame: usize) -> Handle<Image> {
+        self.beds.get(frame).cloned().unwrap_or_default()
+    }
+
     /// Il tronco degli alberi del posto.
     #[must_use]
     pub fn trunk(&self, place: Place) -> Handle<Image> {
@@ -182,6 +191,9 @@ fn pick(drawings: &[Vec<Handle<Image>>], place: Place, index: usize) -> Handle<I
         .cloned()
         .unwrap_or_default()
 }
+
+/// I fotogrammi del letto.
+pub const BED_FRAMES: usize = 8;
 
 /// Il percorso del disegno di un cibo, dentro `assets`.
 #[must_use]
@@ -237,7 +249,8 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         blink: plain("art/dinoshark/blink.svg"),
         gnam: plain("art/dinoshark/gnam.svg"),
         z: plain("art/z.svg"),
-        blanket: rounded("art/blanket.svg"),
+        blanket: plain("art/bed/blanket.svg"),
+        footboard: plain("art/bed/footboard.svg"),
         nightcap: plain("art/nightcap.svg"),
         shadow: plain("art/shadow.svg"),
         frame_corner: plain("art/frame_corner.svg"),
@@ -271,7 +284,10 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         map_island: rounded("art/map/island.svg"),
         map_rainbow: rounded("art/map/rainbow.svg"),
         map_dot: plain("art/map/dot.svg"),
-        bed: rounded("art/bed.svg"),
+        // Anche il letto ha già le sue luci (ADR 0048).
+        beds: (0..BED_FRAMES)
+            .map(|frame| plain(&format!("art/bed/bed_{frame}.svg")))
+            .collect(),
         sun: plain("art/sun.svg"),
         moon: plain("art/moon.svg"),
         star: plain("art/star.svg"),
