@@ -37,3 +37,4 @@
 | [0034](0034-luce-della-giornata.md) | La luce della giornata sull'Amiga e una tavolozza per fascia |
 | [0035](0035-terra-disegnata-a-mano.md) | La terra dell'Amiga disegnata a mano, con una tavolozza scelta a mano |
 | [0036](0036-nuvole-e-isole-a-toni-piatti.md) | Le nuvole e le isole dell'Amiga a toni piatti |
+| [0037](0037-animaletti-disegnati-a-mano.md) | Gli animaletti dell'Amiga disegnati a mano |
