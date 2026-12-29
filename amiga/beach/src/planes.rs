@@ -1,9 +1,10 @@
 //! I quattro bitplane del livello, il primo playfield: 15 colori, disegnati una volta sola e poi
 //! fatti scorrere.
 //!
-//! Ogni piano è largo quanto tutto il livello più una parola vuota a sinistra, che serve allo
+//! Ogni piano è largo quanto tutto il livello più un blocco vuoto a sinistra, che serve allo
 //! scorrimento fine quando lo schermo è all'inizio del livello (vedi [`crate::view::Fetch`]), e alto
-//! quanto lo schermo. Il livello sta in fondo: sopra c'è il cielo, cioè il colore 0.
+//! quanto il livello, o lo schermo se è più alto. Il livello sta in fondo: sopra c'è il cielo, cioè
+//! il colore 0. Lo schermo ne mostra le ultime righe, e sale quando il dinoshark salta in alto.
 
 use dinoshark_core::Level;
 
@@ -19,12 +20,15 @@ pub const PLANES: usize = 4;
 pub struct Geometry {
     /// I byte di una riga di un piano.
     pub row_bytes: usize,
+    /// Le righe di un piano: tutto il livello, e almeno lo schermo.
+    pub lines: usize,
 }
 
 impl Geometry {
-    /// I bitplane per un livello largo `width` caselle, e almeno quanto lo schermo.
+    /// I bitplane per un livello largo `width` caselle e alto `height`, e almeno quanto lo
+    /// schermo.
     #[must_use]
-    pub fn new(width: i32) -> Self {
+    pub fn new(width: i32, height: i32) -> Self {
         let tiles = width.max((SCREEN_WIDTH + TILE - 1) / TILE).unsigned_abs() as usize;
         let block = BLOCK.unsigned_abs() as usize;
         let points = block + tiles * TILE.unsigned_abs() as usize;
@@ -32,13 +36,20 @@ impl Geometry {
         // l'hardware legge a blocchi da 64 punti, 8 byte, e ogni riga ne è un multiplo.
         Self {
             row_bytes: (points.div_ceil(block) + 1) * 8,
+            lines: (height * TILE).max(SCREEN_HEIGHT).unsigned_abs() as usize,
         }
     }
 
     /// I byte di un piano.
     #[must_use]
     pub fn plane_bytes(self) -> usize {
-        self.row_bytes * SCREEN_HEIGHT.unsigned_abs() as usize
+        self.row_bytes * self.lines
+    }
+
+    /// Di quante righe lo schermo può salire sopra il fondo del livello.
+    #[must_use]
+    pub fn room(self) -> i32 {
+        i32::try_from(self.lines).unwrap_or(0) - SCREEN_HEIGHT
     }
 
     /// I byte di tutti i piani, uno dopo l'altro.
@@ -143,7 +154,7 @@ fn each_word(
     stamp: Stamp,
     mut visit: impl FnMut(usize, &PlanarWord),
 ) {
-    let top = SCREEN_HEIGHT - TILE * (y + 1) + stamp.top;
+    let top = i32::try_from(geometry.lines).unwrap_or(0) - TILE * (y + 1) + stamp.top;
     // Il margine vuoto a sinistra sposta il livello di un blocco nei bitplane.
     let first = (BLOCK + TILE * x + stamp.left).div_euclid(16);
     let words = stamp.words[x.rem_euclid(2).unsigned_abs() as usize];
@@ -152,7 +163,7 @@ fn each_word(
         let Ok(line) = usize::try_from(top + i32::try_from(row).unwrap_or(0)) else {
             continue;
         };
-        if line >= SCREEN_HEIGHT.unsigned_abs() as usize {
+        if line >= geometry.lines {
             continue;
         }
         for (index, word) in words.iter().enumerate() {

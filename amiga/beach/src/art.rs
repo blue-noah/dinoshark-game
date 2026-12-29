@@ -87,9 +87,9 @@ pub fn open_sides(level: &Level, x: i32, y: i32) -> u8 {
 /// sinistra della sua casella, e se va girato. Con lui le sue parole per i bitplane, già pronte:
 /// `width` parole per riga, che cominciano dalla parola dei bitplane in cui cade `left`.
 ///
-/// Una casella è larga 24 punti e una parola 16: le caselle pari cominciano all'inizio di una
-/// parola, quelle dispari a metà. Le parole sono quindi due, `words[0]` per le caselle pari e
-/// `words[1]` per le dispari, spostate di 8 punti.
+/// Le parole sono due serie, `words[0]` per le caselle pari e `words[1]` per le dispari: con la
+/// casella da 32 punti cominciano tutte all'inizio di una parola e le due serie sono uguali, ma
+/// restano separate perché la misura della casella possa cambiare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stamp {
     pub rows: &'static [&'static str],
@@ -139,6 +139,7 @@ const fn variants<const ROWS: usize, const WORDS: usize>(
 }
 
 /// Lo scostamento del letto, largo 1,6 caselle e centrato sulla sua, e quello dei cibi, larghi 0,7.
+/// Il letto, 51 punti da 9 prima della casella, prende quattro parole.
 const BED_LEFT: i32 = -(BED_WIDTH - TILE) / 2;
 const BED_WIDTH: i32 = TILE * 8 / 5;
 // I cibi, larghi 0,7 caselle più il contorno, stanno nel mezzo della loro casella.
@@ -146,7 +147,7 @@ const BED_WIDTH: i32 = TILE * 8 / 5;
 const FOOD_CORNER: i32 = (TILE - drawings::FOODS[0].len() as i32) / 2;
 
 /// Le parole per i bitplane di ogni disegno dello scenario, calcolate dal compilatore.
-type Tile24<const WORDS: usize> = [[[PlanarWord; WORDS]; TILE_POINTS]; 2];
+type TileWords<const WORDS: usize> = [[[PlanarWord; WORDS]; TILE_POINTS]; 2];
 const TILE_POINTS: usize = TILE.unsigned_abs() as usize;
 const FOOD_POINTS: usize = drawings::FOODS[0].len();
 
@@ -167,10 +168,10 @@ static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_V
     }
     all
 };
-static BRIDGE_WORDS: Tile24<2> = variants(&drawings::BRIDGE, 0, false);
-static BRIDGE_START_WORDS: Tile24<2> = variants(&drawings::BRIDGE_END, 0, false);
-static BRIDGE_FINISH_WORDS: Tile24<2> = variants(&drawings::BRIDGE_END, 0, true);
-static BED_WORDS: Tile24<3> = variants(&drawings::BED, BED_LEFT, false);
+static BRIDGE_WORDS: TileWords<2> = variants(&drawings::BRIDGE, 0, false);
+static BRIDGE_START_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, false);
+static BRIDGE_FINISH_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, true);
+static BED_WORDS: TileWords<4> = variants(&drawings::BED, BED_LEFT, false);
 static FOOD_WORDS: [[[[PlanarWord; 2]; FOOD_POINTS]; 2]; 31] = {
     let mut all = [[[[[0; 1 + PLANES]; 2]; FOOD_POINTS]; 2]; 31];
     let mut index = 0;

@@ -43,6 +43,6 @@ pub const LEVEL: &str = include_str!("../../../assets/levels/spiaggia-1.txt");
 /// Larghezza e altezza dello schermo, in punti: la bassa risoluzione PAL.
 pub const SCREEN_WIDTH: i32 = 320;
 pub const SCREEN_HEIGHT: i32 = 256;
-/// Il lato di una casella, in punti: 24, perché si vedano 10,7 caselle in altezza, come le 10 del
-/// gioco (ADR 0032).
-pub const TILE: i32 = 24;
+/// Il lato di una casella, in punti: 32, con 8 caselle in altezza; nel salto lo schermo sale
+/// (ADR 0039).
+pub const TILE: i32 = 32;

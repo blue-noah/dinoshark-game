@@ -25,7 +25,7 @@ use crate::light;
 use crate::pilot::Pilot;
 use crate::planes::{Geometry, erase_stamp, paint_level, paint_stamp};
 use crate::sprite;
-use crate::view::{Fetch, Pacer, camera, screen_point};
+use crate::view::{self, Fetch, Pacer, camera, screen_point};
 
 unsafe extern "C" {
     /// Chiama la funzione allo scostamento `offset` della libreria `base`, con quei registri.
@@ -33,6 +33,10 @@ unsafe extern "C" {
 }
 
 /// L'indirizzo 4 contiene la base di exec.library.
+/// Le righe degli sprite, come coordinata.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+const SPRITE_ROWS: i32 = ROWS as i32;
+
 const EXEC_BASE: *const u32 = 4 as *const u32;
 const GRAPHICS_NAME: &[u8] = b"graphics.library\0";
 const DOS_NAME: &[u8] = b"dos.library\0";
@@ -325,7 +329,7 @@ struct Outcome {
 /// Prepara lo schermo in Chip e gioca la giornata, con il copper nostro; `None` se manca memoria.
 fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcome> {
     let preparing = frames();
-    let geometry = Geometry::new(level.width());
+    let geometry = Geometry::new(level.width(), level.height());
     let mut planes = Chip::new(exec, geometry.bytes())?;
     let mut sprites = Sprites {
         chip: Chip::new(exec, 2 * Sprites::WORDS)?,
@@ -494,6 +498,9 @@ impl Day {
         }
         let (x, feet) = screen_point(dinoshark.position);
         let scroll = camera(x, self.simulation.level().width());
+        // Lo schermo sale quando il dinoshark arriva in alto: tutto scende di `lift` righe.
+        let lift = view::lift(feet - SPRITE_ROWS, geometry.room());
+        let feet = feet + lift;
         copper::aim(
             copper.words(),
             layout,
@@ -501,6 +508,7 @@ impl Day {
             copper::Aim {
                 planes: planes.address,
                 front: Fetch::new(scroll),
+                lift,
                 background: self.background,
                 back: backdrop::fetches(scroll, self.frames),
             },
@@ -509,14 +517,15 @@ impl Day {
         // `feet`: una coppia agganciata, gli sprite 0 e 1.
         let pose = self.gait.pose(dinoshark);
         let pieces = self.gallery.dinoshark(pose, self.facing_right);
-        let (left, top) = (x - scroll - TILE * 2 / 3, feet - TILE);
+        let half = i32::try_from(sprite::WIDTH / 2).unwrap_or(0);
+        let (left, top) = (x - scroll - half, feet - SPRITE_ROWS);
         for (index, piece) in pieces.into_iter().enumerate() {
             sprites.show(index, piece, left, top, index == 1);
         }
 
         let shown = self.simulation.critters().iter().filter_map(|critter| {
             let (x, feet) = screen_point(critter.position);
-            let x = x - scroll;
+            let (x, feet) = (x - scroll, feet + lift);
             (-TILE / 2..crate::SCREEN_WIDTH + TILE / 2)
                 .contains(&x)
                 .then_some(Shown {
@@ -524,8 +533,8 @@ impl Day {
                         species: critter.species,
                         demonic: critter.demonic,
                     },
-                    x: x - TILE / 2,
-                    y: feet - TILE,
+                    x: x - SPRITE_ROWS / 2,
+                    y: feet - SPRITE_ROWS,
                     facing_right: critter.direction >= 0,
                 })
         });

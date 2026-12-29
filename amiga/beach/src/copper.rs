@@ -242,9 +242,11 @@ const BACK_MODULO: u16 = (backdrop::ROW_BYTES - FETCH_BYTES) as u16;
 /// Dove guardano i due playfield in un quadro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Aim {
-    /// I bitplane del livello, in Chip, e come leggerli.
+    /// I bitplane del livello, in Chip, e come leggerli: `lift` è di quante righe lo schermo sale
+    /// sopra il fondo del livello.
     pub planes: u32,
     pub front: Fetch,
+    pub lift: i32,
     /// I bitplane dello sfondo, in Chip, e come leggere ogni sua fascia.
     pub background: u32,
     pub back: [Fetch; BANDS.len()],
@@ -259,7 +261,10 @@ pub fn aim(words: &mut [u16], layout: &Layout, geometry: Geometry, aim: Aim) {
         words[at + 2] = low(address);
     };
     let plane_bytes = u32::try_from(geometry.plane_bytes()).unwrap_or(0);
-    let front = u32::try_from(aim.front.offset).unwrap_or(0);
+    // Lo schermo mostra le righe da `room - lift` in poi.
+    let first_line = (geometry.room() - aim.lift).clamp(0, geometry.room());
+    let first_line = usize::try_from(first_line).unwrap_or(0);
+    let front = u32::try_from(first_line * geometry.row_bytes + aim.front.offset).unwrap_or(0);
     let back = u32::try_from(aim.back[0].offset).unwrap_or(0);
     let back_bytes = u32::try_from(backdrop::PLANE_BYTES).unwrap_or(0);
     for plane in 0..PLANES {
