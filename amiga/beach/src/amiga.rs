@@ -361,7 +361,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     paint_level(planes.bytes(), geometry, &level);
     let mut background = Chip::new(exec, backdrop::BYTES)?;
     backdrop::paint(background.bytes());
-    let (list, layout) = copper::build(geometry, sprites.pointers());
+    let (list, mut layout) = copper::build(geometry, sprites.pointers());
     let mut copper_chip = Chip::new(exec, 2 * list.len())?;
     copper_chip.words().copy_from_slice(&list);
 
@@ -370,7 +370,13 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
 
     let mut day = Day::new(level, play, on_reference_machine(exec));
     day.background = background.address;
-    day.draw(&mut copper_chip, &layout, geometry, &planes, &mut sprites);
+    day.draw(
+        &mut copper_chip,
+        &mut layout,
+        geometry,
+        &planes,
+        &mut sprites,
+    );
 
     // SAFETY: Forbid di exec.library.
     unsafe { call(exec, FORBID, 0, 0, 0, 0) };
@@ -382,7 +388,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     let prepared = started.wrapping_sub(preparing) & 0x00FF_FFFF;
     let busiest = day.play(
         &mut copper_chip,
-        &layout,
+        &mut layout,
         geometry,
         &mut planes,
         &mut sprites,
@@ -470,7 +476,7 @@ impl Day {
     fn play(
         &mut self,
         copper: &mut Chip,
-        layout: &copper::Layout,
+        layout: &mut copper::Layout,
         geometry: Geometry,
         planes: &mut Chip,
         sprites: &mut Sprites,
@@ -520,7 +526,7 @@ impl Day {
     fn draw(
         &mut self,
         copper: &mut Chip,
-        layout: &copper::Layout,
+        layout: &mut copper::Layout,
         geometry: Geometry,
         planes: &Chip,
         sprites: &mut Sprites,

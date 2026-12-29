@@ -21,10 +21,15 @@ fn given_the_dinoshark_when_placing_the_camera_then_it_stays_in_the_middle_insid
 #[test]
 fn given_the_dinoshark_high_up_when_lifting_the_screen_then_its_head_stays_below_the_top() {
     // In basso lo schermo non sale.
-    assert_eq!(lift(100, 32), 0);
-    assert_eq!(lift(HEADROOM, 32), 0);
-    // Più in alto sale quanto serve, ma non oltre la cima del livello.
-    assert_eq!(lift(HEADROOM - 5, 32), 5);
+    assert_eq!(lift(160, 32), 0);
+    assert_eq!(lift(FOLLOW, 32), 0);
+    // Più in alto segue la testa con dolcezza, ma non oltre la cima del livello.
+    assert_eq!(lift(FOLLOW - 40, 32), 10);
+    for head in -16..FOLLOW {
+        let step = lift(head - 1, 32) - lift(head, 32);
+        assert!((0..=1).contains(&step), "{head}");
+        assert!(head + lift(head, 32) >= HEADROOM, "{head}");
+    }
     assert_eq!(lift(-40, 32), 32);
     assert_eq!(lift(-40, 0), 0);
     assert_eq!(lift(-40, -8), 0);

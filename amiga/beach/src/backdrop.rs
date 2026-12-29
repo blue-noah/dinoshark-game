@@ -4,16 +4,16 @@
 //! I suoi quattro bitplane sono larghi un margine di 64 punti, lo sfondo, che si ripete, e altri
 //! 384 punti, la sua copia, perché lo schermo e l'ultimo blocco letto non escano mai dalla riga.
 
-use crate::art::{BACKGROUND, BACKGROUND_WIDTH, BANDS, Band};
+use crate::SCREEN_WIDTH;
+use crate::art::{BACKGROUND, BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, Band, MOST_LIFT};
 use crate::view::{BLOCK, Fetch};
-use crate::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
 /// I bitplane dello sfondo.
 pub const PLANES: usize = 4;
 /// I byte di una riga di un piano dello sfondo.
 pub const ROW_BYTES: usize = (2 * BLOCK as usize + BACKGROUND_WIDTH + SCREEN_WIDTH as usize) / 8;
 /// I byte di un piano.
-pub const PLANE_BYTES: usize = ROW_BYTES * SCREEN_HEIGHT as usize;
+pub const PLANE_BYTES: usize = ROW_BYTES * BACKGROUND_ROWS;
 /// I byte di tutti i piani.
 pub const BYTES: usize = PLANE_BYTES * PLANES;
 /// I byte di una riga dello sfondo, senza margine e senza copia.
@@ -22,11 +22,10 @@ const SOURCE_ROW_BYTES: usize = BACKGROUND_WIDTH / 8;
 /// Scrive lo sfondo in `planes`, lungo [`BYTES`]: ogni riga ripete lo sfondo dal margine in poi.
 pub fn paint(planes: &mut [u8]) {
     let margin = BLOCK.unsigned_abs() as usize / 8;
-    let lines = SCREEN_HEIGHT.unsigned_abs() as usize;
     for plane in 0..PLANES {
-        for line in 0..lines {
-            let source =
-                &BACKGROUND[(plane * lines + line) * SOURCE_ROW_BYTES..][..SOURCE_ROW_BYTES];
+        for line in 0..BACKGROUND_ROWS {
+            let source = &BACKGROUND[(plane * BACKGROUND_ROWS + line) * SOURCE_ROW_BYTES..]
+                [..SOURCE_ROW_BYTES];
             let row = &mut planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
             // Il margine è la fine dello sfondo, poi lo sfondo intero e di nuovo il suo inizio.
             let (start, rest) = row.split_at_mut(margin);
@@ -46,6 +45,19 @@ pub fn scroll(band: Band, scroll: i32, frames: u32) -> i32 {
     let frames = i64::from(frames);
     let point = (i64::from(scroll) * i64::from(band.speed) + frames * i64::from(band.drift)) >> 8;
     i32::try_from(point.rem_euclid(i64::from(width))).unwrap_or(0)
+}
+
+/// Di quante righe scende la fascia `band` con lo schermo salito di `lift` (ADR 0054).
+#[must_use]
+pub const fn drop(band: Band, lift: i32) -> usize {
+    let lift = if lift < 0 {
+        0
+    } else if lift > MOST_LIFT {
+        MOST_LIFT
+    } else {
+        lift
+    };
+    ((lift * band.rise) >> 8).unsigned_abs() as usize
 }
 
 /// Come leggere ogni fascia, dall'alto, con il terreno scorso di `ground` punti dopo `frames`
