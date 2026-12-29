@@ -11,7 +11,6 @@ pub mod dinoshark;
 pub mod ground;
 pub mod light;
 pub mod lint;
-pub mod polish;
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

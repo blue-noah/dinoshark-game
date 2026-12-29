@@ -42,7 +42,7 @@ colore aveva un compito preciso, e le rampe non avevano un cambio di tinta.
   coperti dal cibo tornano.
 - **Due varianti** per casella, scelte dalla posizione con `(7x + 13y) mod 5 < 2`. La scelta non fa
   un motivo regolare.
-- **I cibi hanno contorno e ombra** (`artgen/src/polish.rs`):
+- **I cibi hanno contorno e ombra** (sostituito dall'[ADR 0047](0047-cibi-animati-con-pixellab.md)):
   - un punto di contorno prugna tutt'intorno, solo in orizzontale e in verticale, così negli angoli
     non ci sono punti doppi;
   - le ultime due righe di ogni colonna, un tono più giù nella loro rampa.

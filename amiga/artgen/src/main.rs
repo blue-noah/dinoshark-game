@@ -9,7 +9,7 @@ use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
     Colour, SUPERSAMPLE, background, colours_const, creatures, declared_colours, dinoshark,
-    drawing_const, ground, light, nearest, parse_pam, polish, reduce, rows,
+    drawing_const, ground, light, nearest, parse_pam, reduce, rows,
 };
 use dinoshark_core::Food;
 
@@ -23,8 +23,10 @@ const SUNNY_LAND: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land
 const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/pixellab");
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
-/// I cibi sono grandi 0,7 caselle, come nel gioco.
-const FOOD_SIZE: (usize, usize) = (TILE * 7 / 10, TILE * 7 / 10);
+/// La misura di un cibo: tutta la sua casella (ADR 0047).
+const FOOD_SIZE: (usize, usize) = (TILE, TILE);
+/// I quadri dell'animazione di un cibo.
+const FOOD_FRAMES: usize = 8;
 /// Le varianti delle caselle di terra: una per ogni combinazione di lati liberi.
 const GROUND_VARIANTS: usize = 16;
 
@@ -143,22 +145,15 @@ impl Piece {
 }
 
 /// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane, tutti con i 15 colori
-/// della tavolozza scelta a mano (ADR 0035). Le caselle di terra sono disegnate a mano; il ponte,
-/// il letto e i cibi vengono dagli SVG del gioco, ridotti su quella tavolozza.
+/// della tavolozza scelta a mano (ADR 0035). Il ponte e il letto vengono dagli SVG del gioco,
+/// ridotti su quella tavolozza.
 fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     let tile = (TILE, TILE);
-    let mut pieces: Vec<Piece> = Vec::new();
-    pieces.push(Piece::new("BRIDGE", "bridge.svg", tile));
-    pieces.push(Piece::new("BRIDGE_END", "bridge_end.svg", tile));
-    pieces.push(Piece::new("BED", "bed.svg", BED_SIZE));
-    for food in Food::ALL {
-        let name = food.name();
-        pieces.push(Piece::new(
-            format!("FOOD_{}", name.to_uppercase()),
-            format!("food/{name}.svg"),
-            FOOD_SIZE,
-        ));
-    }
+    let pieces = [
+        Piece::new("BRIDGE", "bridge.svg", tile),
+        Piece::new("BRIDGE_END", "bridge_end.svg", tile),
+        Piece::new("BED", "bed.svg", BED_SIZE),
+    ];
 
     let mut drawn: Vec<Vec<Option<Colour>>> = Vec::new();
     for piece in &pieces {
@@ -183,21 +178,15 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     );
     grounds_source(out)?;
     for (piece, points) in pieces.iter().zip(&drawn) {
-        let mut indices: Vec<Option<usize>> = points
+        let indices: Vec<Option<usize>> = points
             .iter()
             .map(|point| point.map(|colour| nearest(&palette, colour)))
             .collect();
-        let mut width = piece.width;
-        // I cibi prendono il contorno e l'ombra della guida.
-        if piece.name.starts_with("FOOD_") {
-            indices = polish::finish(&indices, piece.width, piece.height);
-            width += 2;
-        }
         let comment = format!("`{}`.", piece.file);
         let _ = write!(
             out,
             "\n{}",
-            drawing_const(&piece.name, &comment, &rows(&indices, width))
+            drawing_const(&piece.name, &comment, &rows(&indices, piece.width))
         );
     }
     let list = |names: Vec<String>| {
@@ -214,24 +203,58 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
             })
             .collect(),
     );
-    let foods = list(
-        Food::ALL
-            .iter()
-            .map(|food| format!("FOOD_{}", food.name().to_uppercase()))
-            .collect(),
-    );
     let _ = write!(
         out,
         "\n/// Le caselle di terra, per variante e lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a\n\
          /// sinistra. Le prime {} righe sono i ciuffi sopra la casella.\n\
-         pub const GROUNDS: [&[&str; {}]; {}] = [{grounds}];\n\
-         \n/// I cibi, nell'ordine di `Food::ALL`.\n\
-         pub const FOODS: [&[&str; {}]; {}] = [{foods}];\n",
+         pub const GROUNDS: [&[&str; {}]; {}] = [{grounds}];\n",
         ground::TUFTS,
         ground::TILE + ground::TUFTS,
         GROUND_VARIANTS * ground::VARIANTS,
-        FOOD_SIZE.1 + 2,
+    );
+    foods_source(out)
+}
+
+/// I cibi di `PixelLab`, nei colori dello scenario: per ogni cibo i quadri della sua animazione, da
+/// fermo il primo (ADR 0047).
+fn foods_source(out: &mut String) -> Result<(), String> {
+    let mut all = Vec::new();
+    for food in Food::ALL {
+        let file = format!("foods/{}.png", food.name());
+        let sheet = creatures::Sheet {
+            name: food.name(),
+            file: food.name(),
+            width: FOOD_SIZE.0,
+            height: FOOD_SIZE.1,
+            frames: FOOD_FRAMES,
+        };
+        let image = read_png(&Path::new(PIXELLAB).join(&file))?;
+        let frames = creatures::frames_in(&image, &sheet, &ground::PALETTE)?;
+        let mut names = Vec::new();
+        for (index, frame) in frames.into_iter().enumerate() {
+            let indices: Vec<Option<usize>> = frame
+                .into_iter()
+                .flatten()
+                .map(|colour| usize::from(colour).checked_sub(1))
+                .collect();
+            let name = format!("FOOD_{}_{index}", food.name().to_uppercase());
+            let comment = format!("Il quadro {index} di `{file}`.");
+            let _ = write!(
+                out,
+                "\n{}",
+                drawing_const(&name, &comment, &rows(&indices, FOOD_SIZE.0))
+            );
+            names.push(format!("&{name}"));
+        }
+        all.push(format!("[{}]", names.join(", ")));
+    }
+    let _ = write!(
+        out,
+        "\n/// I quadri dei cibi, nell'ordine di `Food::ALL`.\n\
+         pub const FOODS: [[&[&str; {}]; {FOOD_FRAMES}]; {}] = [{}];\n",
+        FOOD_SIZE.1,
         Food::ALL.len(),
+        all.join(", ")
     );
     Ok(())
 }

@@ -5,13 +5,13 @@
 //! degli sprite (ADR 0029) e dello scenario (ADR 0030) vengono dagli SVG del gioco, ridotti da
 //! `make art`.
 
-use dinoshark_core::{Food, Level, Species, Tile};
+use dinoshark_core::{Level, Species, Tile};
 
 mod drawings;
 
 pub use drawings::{
-    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, HORIZON_LINE, MIDDLE_LINE, MOMENTS, SCENERY_COLORS,
-    SPRITE_COLORS,
+    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, FOODS, HORIZON_LINE, MIDDLE_LINE, MOMENTS,
+    SCENERY_COLORS, SPRITE_COLORS,
 };
 
 /// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
@@ -138,18 +138,14 @@ const fn variants<const ROWS: usize, const WORDS: usize>(
     [planar(rows, even, mirrored), planar(rows, odd, mirrored)]
 }
 
-/// Lo scostamento del letto, largo 1,6 caselle e centrato sulla sua, e quello dei cibi, larghi 0,7.
+/// Lo scostamento del letto, largo 1,6 caselle e centrato sulla sua.
 /// Il letto, 51 punti da 9 prima della casella, prende quattro parole.
 const BED_LEFT: i32 = -(BED_WIDTH - TILE) / 2;
 const BED_WIDTH: i32 = TILE * 8 / 5;
-// I cibi, larghi 0,7 caselle più il contorno, stanno nel mezzo della loro casella.
-#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-const FOOD_CORNER: i32 = (TILE - drawings::FOODS[0].len() as i32) / 2;
 
 /// Le parole per i bitplane di ogni disegno dello scenario, calcolate dal compilatore.
 type TileWords<const WORDS: usize> = [[[PlanarWord; WORDS]; TILE_POINTS]; 2];
 const TILE_POINTS: usize = TILE.unsigned_abs() as usize;
-const FOOD_POINTS: usize = drawings::FOODS[0].len();
 
 /// Le righe dei ciuffi d'erba sopra le caselle di terra (ADR 0035).
 const TUFTS: usize = drawings::GROUNDS[0].len() - TILE_POINTS;
@@ -172,15 +168,6 @@ static BRIDGE_WORDS: TileWords<2> = variants(&drawings::BRIDGE, 0, false);
 static BRIDGE_START_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, false);
 static BRIDGE_FINISH_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, true);
 static BED_WORDS: TileWords<4> = variants(&drawings::BED, BED_LEFT, false);
-static FOOD_WORDS: [[[[PlanarWord; 2]; FOOD_POINTS]; 2]; 31] = {
-    let mut all = [[[[[0; 1 + PLANES]; 2]; FOOD_POINTS]; 2]; 31];
-    let mut index = 0;
-    while index < all.len() {
-        all[index] = variants(drawings::FOODS[index], FOOD_CORNER, false);
-        index += 1;
-    }
-    all
-};
 
 /// La variante della casella di terra `(x, y)`: cambia in modo irregolare, perché non si veda un
 /// motivo che si ripete.
@@ -194,7 +181,7 @@ pub fn ground_variant(x: i32, y: i32) -> usize {
 }
 
 /// Il disegno della casella `(x, y)` del livello, se c'è. I cibi non sono caselle: vedi
-/// [`food_stamp`].
+/// [`crate::pantry`].
 #[must_use]
 pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
     let bridge = |x| level.tile(x, y) == Tile::Bridge;
@@ -227,21 +214,6 @@ pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
         Tile::Bed => Some(Stamp::new(&drawings::BED, (BED_LEFT, 0), false, &BED_WORDS)),
         Tile::Empty => None,
     }
-}
-
-/// Il disegno di un cibo, largo 0,7 caselle, al centro della sua casella.
-#[must_use]
-pub fn food_stamp(food: Food) -> Stamp {
-    let index = Food::ALL
-        .iter()
-        .position(|other| *other == food)
-        .unwrap_or(0);
-    Stamp::new(
-        drawings::FOODS[index],
-        (FOOD_CORNER, FOOD_CORNER),
-        false,
-        &FOOD_WORDS[index],
-    )
 }
 
 /// Le pose del dinoshark, come nel gioco.

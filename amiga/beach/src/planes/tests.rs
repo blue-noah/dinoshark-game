@@ -1,6 +1,5 @@
 use super::*;
-use crate::art::{SCENERY_COLORS, food_stamp, tile_stamp};
-use dinoshark_core::Food;
+use crate::art::{SCENERY_COLORS, tile_stamp};
 
 /// Il colore del punto `(x, y)` dei bitplane, con `x` dal bordo sinistro del livello.
 fn colour_at(planes: &[u8], geometry: Geometry, x: i32, y: usize) -> u8 {
@@ -40,7 +39,7 @@ fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_block_
 }
 
 #[test]
-fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_the_screen() {
+fn given_a_level_when_painting_it_then_its_tiles_sit_at_the_bottom_of_the_screen() {
     let level = Level::from_ascii("S.*.\n#==#").unwrap();
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = vec![0; geometry.bytes()];
@@ -60,15 +59,6 @@ fn given_a_level_when_painting_it_then_its_tiles_and_foods_sit_at_the_bottom_of_
                     "({at}, {line})"
                 );
             }
-        }
-    }
-    // Il cibo in (2, 1) è centrato nella sua casella, quattro punti dentro.
-    let food = food_stamp(Food::ALL[0]);
-    for row in 0..24 {
-        for column in 0..24 {
-            let at = 64 + 4 + i32::try_from(column).unwrap();
-            let expected = stamp_colour(food, column, row);
-            assert_eq!(colour_at(&planes, geometry, at, 192 + 4 + row), expected);
         }
     }
     // Il cielo e la parola vuota a sinistra restano colore 0.
@@ -165,49 +155,4 @@ fn given_a_drawing_off_the_planes_when_painting_it_then_nothing_outside_is_writt
     paint_stamp(&mut planes, geometry, 0, 0, stamp::<1>(&["...."], 0, false));
 
     assert!(planes.iter().all(|byte| *byte == 0));
-}
-
-#[test]
-fn given_a_painted_food_when_erasing_it_then_only_its_points_are_sky_again() {
-    let level = Level::from_ascii("S*\n##").unwrap();
-    let geometry = Geometry::new(level.width(), level.height());
-    let mut planes = vec![0; geometry.bytes()];
-    paint_level(&mut planes, geometry, &level);
-    let food = food_stamp(level.foods()[0].1);
-    assert!((0..24).any(|x| colour_at(&planes, geometry, 32 + x, 192 + 12) != 0));
-    // Un punto della stessa casella dopo il cibo, nella stessa parola dei bitplane.
-    paint_stamp(&mut planes, geometry, 1, 1, stamp::<2>(&["7"], 30, false));
-
-    let before: Vec<Vec<u8>> = (0..32)
-        .map(|y| {
-            (0..32)
-                .map(|x| colour_at(&planes, geometry, 32 + x, 192 + y))
-                .collect()
-        })
-        .collect();
-
-    erase_stamp(&mut planes, geometry, 1, 1, food);
-
-    // Dove c'era il cibo torna il cielo; il resto, come i ciuffi della terra sotto, resta.
-    for y in 0..32i32 {
-        for x in 0..32i32 {
-            let (fx, fy) = (x - food.left, y - food.top);
-            let covered = (0..24).contains(&fx)
-                && (0..24).contains(&fy)
-                && stamp_colour(food, fx.unsigned_abs() as usize, fy.unsigned_abs() as usize) != 0;
-            let wanted = if covered {
-                0
-            } else {
-                before[y.unsigned_abs() as usize][x.unsigned_abs() as usize]
-            };
-            let line = 192 + usize::try_from(y).unwrap();
-            assert_eq!(
-                colour_at(&planes, geometry, 32 + x, line),
-                wanted,
-                "({x}, {y})"
-            );
-        }
-    }
-    assert_eq!(colour_at(&planes, geometry, 62, 192), 7);
-    assert!((4..12).all(|x| colour_at(&planes, geometry, x, 248) != 0));
 }
