@@ -103,6 +103,8 @@ fn given_critters_when_a_frame_is_drawn_then_each_sprite_is_placed_turned_and_dr
         .step(dinoshark_core::Intent::default());
 
     app.update();
+    // Il disegno già giusto resta.
+    app.update();
 
     let world = app.world();
     let day = world.resource::<Day>();
@@ -285,6 +287,7 @@ fn given_a_day_when_a_frame_is_drawn_then_only_the_drawings_of_its_species_are_k
     .add_message::<DayEvent>()
     .init_resource::<Art>()
     .insert_resource(Day::new(Level::from_ascii("S...G.L.\n########").unwrap()));
+    app.update();
     app.update();
     let snail = app
         .world()

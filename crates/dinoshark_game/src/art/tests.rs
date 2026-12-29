@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use bevy::asset::{AssetPlugin, LoadState};
 
 use super::*;
-use crate::svg_asset::SvgAssetPlugin;
+use crate::drawing::DrawingPlugin;
 
 #[test]
 fn given_a_food_when_finding_its_drawing_then_the_file_is_named_after_it() {
@@ -22,7 +22,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
-        SvgAssetPlugin,
+        DrawingPlugin,
         ArtPlugin,
     ))
     .init_asset::<Image>();
@@ -113,7 +113,7 @@ fn given_the_drawings_loaded_when_asking_for_a_food_then_its_own_drawing_comes_b
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
-        SvgAssetPlugin,
+        DrawingPlugin,
         ArtPlugin,
     ))
     .init_asset::<Image>();
@@ -137,7 +137,7 @@ fn given_the_drawings_loaded_when_asking_for_a_frame_then_its_own_drawing_comes_
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
-        SvgAssetPlugin,
+        DrawingPlugin,
         ArtPlugin,
     ))
     .init_asset::<Image>();

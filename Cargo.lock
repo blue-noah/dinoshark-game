@@ -2479,6 +2479,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "dinoshark_core",
+ "png",
  "resvg",
  "serde",
  "web-sys",

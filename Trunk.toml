@@ -6,6 +6,12 @@ dist = "dist"
 # Percorsi relativi: l'app funziona sia in locale sia sotto /dinoshark-game/ su GitHub Pages.
 public_url = "./"
 
+# I disegni SVG diventano PNG qui, non nel browser (ADR 0049).
+[[hooks]]
+stage = "pre_build"
+command = "cargo"
+command_arguments = ["run", "--quiet", "-p", "dinoshark_game", "--example", "bake"]
+
 # Le icone PNG si generano dall'icona SVG prima di ogni build.
 [[hooks]]
 stage = "pre_build"

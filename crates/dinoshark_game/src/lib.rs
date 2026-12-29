@@ -13,6 +13,7 @@ pub mod bridge;
 pub mod critter;
 pub mod day;
 pub mod daylight;
+pub mod drawing;
 pub mod feedback;
 pub mod frame;
 pub mod input;
@@ -27,6 +28,7 @@ pub mod shadow;
 pub mod shake;
 pub mod sky;
 pub mod sound;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod svg_asset;
 pub mod swallow;
 pub mod touch;
@@ -46,7 +48,7 @@ pub struct GamePlugin;
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
-            svg_asset::SvgAssetPlugin,
+            drawing::DrawingPlugin,
             art::ArtPlugin,
             level_asset::LevelAssetPlugin,
             day::DayPlugin,

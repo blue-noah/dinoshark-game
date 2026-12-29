@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata
+Accettata. Sul web la conversione avviene durante la build ([ADR 0049](0049-disegni-web-gia-convertiti.md)).
 
 ## Contesto
 

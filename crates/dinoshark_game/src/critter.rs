@@ -8,6 +8,7 @@ use dinoshark_core::{Event, Level, Species};
 
 use crate::art::{Art, CRITTER_FRAMES};
 use crate::day::{Day, DayEvent, Journey, level_of};
+use crate::drawing::{self, SvgSettings};
 use crate::feedback::{STRETCH, Wobble, spawn_rainbow_sparkles};
 use crate::level_asset::{LevelSource, Levels};
 use crate::place::Place;
@@ -146,7 +147,9 @@ fn load_critters(
     let wanted = wanted(day.simulation.level(), tomorrow.as_ref());
     if !art.has_critters(&wanted) {
         // Le luci sono già nel disegno, come nel dinoshark: niente volume calcolato.
-        art.keep_critters(&wanted, |path| assets.load(path));
+        art.keep_critters(&wanted, |path| {
+            drawing::load(&assets, path, SvgSettings::default())
+        });
     }
 }
 
