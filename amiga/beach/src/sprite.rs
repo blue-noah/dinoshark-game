@@ -1,10 +1,10 @@
-//! Gli sprite hardware dell'AGA larghi 32 punti, con `FMODE` = `$0004`: tre colori più il
-//! trasparente.
+//! Gli sprite hardware dell'AGA larghi 64 punti, con i bit `SPR32` e `SPAGEM` di `FMODE`: tre
+//! colori più il trasparente (ADR 0040).
 //!
-//! L'hardware legge gli sprite a parole lunghe. I dati di uno sprite, in memoria Chip, sono le due
-//! parole di controllo (posizione e altezza), ognuna seguita da una parola vuota; poi, per ogni
-//! riga, i 32 bit bassi del colore di ogni punto e i 32 alti; infine quattro parole a zero, che
-//! fermano lo sprite fino al quadro dopo.
+//! L'hardware legge gli sprite a 64 bit. I dati di uno sprite, in memoria Chip e allineati a 8
+//! byte, sono le due parole di controllo (posizione e altezza), ognuna seguita da tre parole vuote;
+//! poi, per ogni riga, i 64 bit bassi del colore di ogni punto e i 64 alti; infine otto parole a
+//! zero, che fermano lo sprite fino al quadro dopo.
 //!
 //! Due sprite della stessa coppia, il pari e il dispari, si possono agganciare: nello stesso posto,
 //! il pari dà i due bit bassi del colore e il dispari i due alti, e i colori diventano 15.
@@ -15,11 +15,13 @@ const LEFT: i32 = 128;
 const TOP: i32 = 0x2C;
 
 /// I punti di larghezza di uno sprite.
-pub const WIDTH: usize = 32;
-/// Le parole di dati di una riga: due lunghe, i bit bassi e quelli alti.
-pub const ROW_WORDS: usize = 4;
-/// Le parole di controllo e quelle di chiusura.
-const CONTROL_WORDS: usize = 4;
+pub const WIDTH: usize = 64;
+/// Le parole di una lettura dell'hardware: 64 bit.
+const FETCH_WORDS: usize = WIDTH / 16;
+/// Le parole di dati di una riga: i 64 bit bassi e i 64 alti.
+pub const ROW_WORDS: usize = 2 * FETCH_WORDS;
+/// Le parole di controllo e quelle di chiusura: due letture.
+const CONTROL_WORDS: usize = 2 * FETCH_WORDS;
 
 /// Le parole di uno sprite alto `height` righe: controllo, dati e chiusura.
 #[must_use]
@@ -46,7 +48,7 @@ fn low_word(value: u32) -> u16 {
 /// Il bit della seconda parola di controllo che aggancia uno sprite dispari al pari prima di lui.
 const ATTACH: u16 = 0x0080;
 
-/// Le parole di dati, quattro per riga, del disegno `art` largo fino a 32 punti, girato a destra o
+/// Le parole di dati, otto per riga, del disegno `art` largo fino a 64 punti, girato a destra o
 /// a sinistra: i bit del colore `shift` e `shift + 1`. Il pari di una coppia agganciata prende i
 /// bit 0 e 1, il dispari i bit 2 e 3. Si può calcolare già al momento della compilazione.
 #[must_use]
@@ -73,7 +75,7 @@ pub const fn data<const ROWS: usize>(
                 words[row][half] |= bit;
             }
             if colour & 2 == 2 {
-                words[row][2 + half] |= bit;
+                words[row][FETCH_WORDS + half] |= bit;
             }
             column += 1;
         }
@@ -98,12 +100,9 @@ pub fn move_to(buffer: &mut [u16], height: usize, x: i32, y: i32, attach: bool) 
     let visible =
         (1 - wide..crate::SCREEN_WIDTH).contains(&x) && y >= 0 && y + rows <= crate::SCREEN_HEIGHT;
     let [first, second] = if visible { control(x, y, rows) } else { [0, 0] };
-    buffer[..CONTROL_WORDS].copy_from_slice(&[
-        first,
-        0,
-        second | if attach && visible { ATTACH } else { 0 },
-        0,
-    ]);
+    buffer[..CONTROL_WORDS].fill(0);
+    buffer[0] = first;
+    buffer[FETCH_WORDS] = second | if attach && visible { ATTACH } else { 0 };
 }
 
 /// Scrive in `buffer` lo sprite del disegno `art`, a tre colori, girato a destra o a sinistra, con

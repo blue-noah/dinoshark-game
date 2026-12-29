@@ -12,8 +12,10 @@ use crate::sprite;
 
 /// Le righe di ogni sprite: i disegni sono alti 24 punti, tre quarti di casella.
 pub const ROWS: usize = 24;
-/// I pezzi del dinoshark: il pari e il dispari di una coppia agganciata, larga 32 punti.
+/// I pezzi del dinoshark: il pari e il dispari di una coppia agganciata.
 const DINOSHARK_PIECES: usize = 2;
+/// La larghezza del disegno del dinoshark, dentro lo sprite largo [`sprite::WIDTH`].
+pub const DINOSHARK_WIDTH: usize = Pose::ALL[0].drawing()[0].len();
 
 /// Le parole di dati di uno sprite, quattro per riga.
 type Piece = [[u16; sprite::ROW_WORDS]; ROWS];
