@@ -53,10 +53,16 @@ jobs:
           cargo llvm-cov --workspace --locked --ignore-filename-regex '(^|/)main\.rs$'
           --fail-under-lines 100 --fail-under-regions 100 --fail-under-functions 100
 
-  # Nessun mutante sopravvissuto nel core, a ogni PR (ADR 0006).
-  mutants-core:
+  # Nessun mutante sopravvissuto nel core, a ogni PR (ADR 0006). I 555 mutanti in fila richiedevano
+  # 26 minuti: si dividono in quattro parti su macchine diverse, due alla volta su ognuna.
+  mutants-core-shard:
+    name: mutants-core (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,7 +73,20 @@ jobs:
         with:
           tool: cargo-mutants
       - name: Mutation testing
-        run: cargo mutants --package dinoshark_core --no-shuffle
+        run: >-
+          cargo mutants --package dinoshark_core --no-shuffle --jobs 2
+          --shard ${{ matrix.shard }}/4
+
+  # Il controllo richiesto dalla protezione di main: passa solo se tutte le parti sono passate. Un job
+  # saltato conta come passato, perciò questo gira sempre e guarda il risultato.
+  mutants-core:
+    needs: mutants-core-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All shards passed
+        run: test "${{ needs.mutants-core-shard.result }}" = success
 
   # Licenze compatibili con MIT e avvisi di sicurezza (ADR 0006, ADR 0007).
   deny:
