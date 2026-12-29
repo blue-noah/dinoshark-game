@@ -30,7 +30,7 @@ nostra, cioè una scelta di questo progetto e non di una fonte, è scritto "(nos
 | Cosa | Misura | Colori |
 |---|---|---|
 | casella | 24 × 24 | i 15 del primo playfield, in comune con tutto il livello |
-| dinoshark | 32 × 24, coppia agganciata | 15 possibili, oggi 7 |
+| dinoshark | 48 × 32, coppia agganciata | 15, in comune con gli animaletti |
 | animaletto | 24 × 24, sprite da solo | 3 più il trasparente |
 | cibo | 16 × 16, nelle caselle | i 15 del livello |
 | fascia dello sfondo | 768 punti, si ripete | 15 per fascia |

@@ -253,28 +253,45 @@ pub enum Pose {
     Walk1,
     Walk2,
     Walk3,
+    Walk4,
+    Walk5,
+    Walk6,
+    Walk7,
     Jump,
     Fall,
 }
 
 impl Pose {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Stand,
         Self::Breathe,
         Self::Walk0,
         Self::Walk1,
         Self::Walk2,
         Self::Walk3,
+        Self::Walk4,
+        Self::Walk5,
+        Self::Walk6,
+        Self::Walk7,
         Self::Jump,
         Self::Fall,
     ];
-    /// I quattro passi, in ordine.
-    pub const WALK: [Self; 4] = [Self::Walk0, Self::Walk1, Self::Walk2, Self::Walk3];
+    /// Gli otto passi, in ordine.
+    pub const WALK: [Self; 8] = [
+        Self::Walk0,
+        Self::Walk1,
+        Self::Walk2,
+        Self::Walk3,
+        Self::Walk4,
+        Self::Walk5,
+        Self::Walk6,
+        Self::Walk7,
+    ];
 
-    /// Il disegno del dinoshark in questa posa, girato a destra: 32 × 24 punti, con i colori di
+    /// Il disegno del dinoshark in questa posa, girato a destra: 48 × 32 punti, con i colori di
     /// [`SPRITE_COLORS`].
     #[must_use]
-    pub const fn drawing(self) -> &'static [&'static str; 24] {
+    pub const fn drawing(self) -> &'static [&'static str; 32] {
         match self {
             Self::Stand => &drawings::DINOSHARK_STAND,
             Self::Breathe => &drawings::DINOSHARK_BREATHE,
@@ -282,6 +299,10 @@ impl Pose {
             Self::Walk1 => &drawings::DINOSHARK_WALK_1,
             Self::Walk2 => &drawings::DINOSHARK_WALK_2,
             Self::Walk3 => &drawings::DINOSHARK_WALK_3,
+            Self::Walk4 => &drawings::DINOSHARK_WALK_4,
+            Self::Walk5 => &drawings::DINOSHARK_WALK_5,
+            Self::Walk6 => &drawings::DINOSHARK_WALK_6,
+            Self::Walk7 => &drawings::DINOSHARK_WALK_7,
             Self::Jump => &drawings::DINOSHARK_JUMP,
             Self::Fall => &drawings::DINOSHARK_FALL,
         }

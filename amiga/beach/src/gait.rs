@@ -7,7 +7,7 @@ use crate::art::Pose;
 
 /// Sotto questa velocità, in caselle al secondo, il dinoshark sta fermo.
 const WALK_SPEED: Fixed = Fixed::ratio(3, 10);
-/// La strada di un ciclo di quattro passi, in caselle.
+/// La strada di un ciclo di otto passi, in caselle.
 const STRIDE: Fixed = Fixed::ratio(7, 5);
 /// Quanto dura un respiro, in quadri da 1/50 s: 0,8 secondi.
 const BREATH_FRAMES: u32 = 40;
@@ -41,8 +41,8 @@ impl Gait {
             };
         }
         if dinoshark.velocity.x.abs() > WALK_SPEED {
-            let step = u64::from(self.walked) * 4 / u64::from(stride);
-            return Pose::WALK[usize::try_from(step).unwrap_or(0).min(3)];
+            let step = u64::from(self.walked) * 8 / u64::from(stride);
+            return Pose::WALK[usize::try_from(step).unwrap_or(0).min(7)];
         }
         if (self.frames / BREATH_FRAMES).is_multiple_of(2) {
             Pose::Stand

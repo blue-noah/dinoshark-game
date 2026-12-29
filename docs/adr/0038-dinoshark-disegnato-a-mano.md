@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata.
+Sostituita dall'[ADR 0042](0042-dinoshark-con-pixellab.md).
 
 ## Contesto
 

@@ -19,6 +19,8 @@ const TILE: usize = ground::TILE;
 const BACKGROUND_TILE: usize = 24;
 /// I disegni di Sunny Land (ADR 0039).
 const SUNNY_LAND: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land");
+/// Il dinoshark generato con `PixelLab` (ADR 0042).
+const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/pixellab");
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
 /// I cibi sono grandi 0,7 caselle, come nel gioco.
@@ -58,22 +60,21 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
         "I colori di tutti gli sprite, agganciati a coppie: quelli degli animaletti di Sunny Land.",
         &creatures::PALETTE,
     ));
-    for pose in &dinoshark::POSES {
-        let indices: Vec<Option<usize>> = dinoshark::frame(pose)
+    let path = Path::new(PIXELLAB).join(dinoshark::SHEET.file);
+    let poses = creatures::frames(&read_png(&path)?, &dinoshark::SHEET)?;
+    for (name, pose) in dinoshark::POSES.iter().zip(poses) {
+        let indices: Vec<Option<usize>> = pose
             .into_iter()
             .flatten()
-            .map(|colour| {
-                let index = usize::from(colour).checked_sub(1)?;
-                usize::from(dinoshark::IN_SPRITES[index]).checked_sub(1)
-            })
+            .map(|colour| usize::from(colour).checked_sub(1))
             .collect();
         let _ = write!(
             out,
             "\n{}",
             drawing_const(
-                &format!("DINOSHARK_{}", pose.name),
-                "Il dinoshark, disegnato a mano.",
-                &rows(&indices, dinoshark::WIDTH)
+                &format!("DINOSHARK_{name}"),
+                "Il dinoshark, da `PixelLab`, ripulito a mano.",
+                &rows(&indices, dinoshark::SHEET.width)
             )
         );
     }
