@@ -27,6 +27,8 @@ const TUCK_SECONDS: f32 = 0.5;
 const CAP_SECONDS: f32 = 0.6;
 pub const CAP_DROP: f32 = 1.2;
 const CAP_BOUNCE: f32 = 0.15;
+/// Il disegno della cuffia: largo come il dinoshark, più alto perché sporge sopra la testa.
+pub const CAP_SIZE: Vec2 = Vec2::new(1.5, 1.25);
 /// La parte della caduta della cuffia che va fino alla testa; il resto è il rimbalzo.
 const CAP_FALL: f32 = 0.7;
 

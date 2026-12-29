@@ -236,31 +236,35 @@ fn given_the_crest_when_placing_its_plates_then_they_line_up_on_the_back_from_ta
     let plates: Vec<(Vec2, f32)> = Rainbow::ALL.into_iter().map(plate_placement).collect();
 
     for pair in plates.windows(2) {
-        let gap = pair[1].0.x - pair[0].0.x;
-        assert!((gap - 15.0 / 128.0).abs() < 1e-6, "distanza {gap}");
+        assert!(pair[1].0.x - pair[0].0.x > 0.1, "{pair:?}");
     }
     for (position, _) in &plates {
         assert!(
-            position.y > 0.5 && position.y < DINOSHARK_SIZE.y,
-            "altezza {position}"
+            position.x.abs() < DINOSHARK_SIZE.x / 2.0
+                && position.y > 0.4
+                && position.y < DINOSHARK_SIZE.y,
+            "{position}"
         );
     }
-    assert!(plates[0].0.x < 0.0, "il rosso sta verso la coda");
-    assert!(plates[5].0.x > 0.0, "il viola sta verso la testa");
+    // La prima: 40 − 96 unità dai piedi, 128 − 62 − 4 di altezza.
+    let red = Vec2::new(-56.0, 62.0) / 128.0;
+    assert!((plates[0].0 - red).length() < 1e-6, "{}", plates[0].0);
+    // Le ultime quattro stanno sulla testa, davanti alla pinna.
+    assert!(plates[1].0.x < 0.0 && plates[2].0.x > 0.0);
 }
 
 #[test]
-fn given_the_curved_back_when_placing_its_plates_then_they_stand_straight_on_it() {
+fn given_the_curved_head_when_placing_its_plates_then_they_open_like_a_fan() {
     let plates: Vec<(Vec2, f32)> = Rainbow::ALL.into_iter().map(plate_placement).collect();
 
-    assert!(plates[0].1 > 0.3, "verso la coda la placca pende indietro");
+    assert!(plates[2].1 > 0.3, "verso la coda la placca pende indietro");
     assert!(
         plates[5].1 < -0.3,
-        "verso la testa la placca pende in avanti"
+        "verso il muso la placca pende in avanti"
     );
-    assert!(plates[2].1.abs() < 0.15 && plates[3].1.abs() < 0.15);
-    let highest = plates[2].0.y.max(plates[3].0.y);
-    assert!(plates.iter().all(|(position, _)| position.y <= highest));
+    for pair in plates[2..].windows(2) {
+        assert!(pair[1].1 < pair[0].1, "{pair:?}");
+    }
 }
 
 #[test]

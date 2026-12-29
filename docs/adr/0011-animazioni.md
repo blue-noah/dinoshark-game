@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata
+Accettata. I fotogrammi sono stati ridisegnati, e i passi sono otto, con l'[ADR 0043](0043-dinoshark-vettoriale-dallo-sprite.md).
 
 ## Contesto
 

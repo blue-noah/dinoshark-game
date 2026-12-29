@@ -1,4 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5.333 0 170.667 128">
-  <circle cx="124" cy="54" r="15" fill="#8fb3d9" stroke="#3d5a80" stroke-width="5"/>
-  <path d="M112 56 Q124 66 136 56" fill="none" stroke="#1f2a44" stroke-width="5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 128">
+  <!-- Generato da tools/dinoshark_frames.py: non modificarlo a mano. -->
+  <defs>
+    <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="120" y1="16" x2="104" y2="112">
+      <stop offset="0" stop-color="#b9e4ea"/>
+      <stop offset="0.45" stop-color="#98cad6"/>
+      <stop offset="1" stop-color="#74aac6"/>
+    </linearGradient>
+    <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="78" y1="22" x2="66" y2="82">
+      <stop offset="0" stop-color="#4a74ae"/>
+      <stop offset="0.6" stop-color="#345487"/>
+      <stop offset="1" stop-color="#2d4778"/>
+    </linearGradient>
+    <linearGradient id="belly" gradientUnits="userSpaceOnUse" x1="166" y1="44" x2="122" y2="104">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#f8f7fc"/>
+      <stop offset="1" stop-color="#c9c6de"/>
+    </linearGradient>
+    <linearGradient id="far" gradientUnits="userSpaceOnUse" x1="0" y1="92" x2="0" y2="126">
+      <stop offset="0" stop-color="#283f6c"/>
+      <stop offset="1" stop-color="#40649c"/>
+    </linearGradient>
+    <linearGradient id="near" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="126">
+      <stop offset="0" stop-color="#7fb4cc" stop-opacity="0"/>
+      <stop offset="0.24" stop-color="#84b9cf"/>
+      <stop offset="1" stop-color="#a9d8e0"/>
+    </linearGradient>
+    <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="10" y1="60" x2="31" y2="70">
+      <stop offset="0" stop-color="#b3dfe7"/>
+      <stop offset="1" stop-color="#88bccf"/>
+    </linearGradient>
+    <radialGradient id="cheek" gradientUnits="userSpaceOnUse" cx="124" cy="66" r="11">
+      <stop offset="0" stop-color="#e8619f" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#d6599b" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#d6599b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="iris" gradientUnits="userSpaceOnUse" cx="133" cy="52" r="15">
+      <stop offset="0" stop-color="#5b8fd6"/>
+      <stop offset="0.5" stop-color="#2f4a86"/>
+      <stop offset="1" stop-color="#1d1b36"/>
+    </radialGradient>
+    <radialGradient id="shine">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shade">
+      <stop offset="0" stop-color="#274069" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#274069" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="132.3" cy="44.5" rx="16.5" ry="17" fill="url(#skin)"/>
+  <ellipse cx="133" cy="37" rx="12" ry="7" fill="url(#shine)" opacity="0.4"/>
+  <path d="M120 45 Q132.5 56 145 45" fill="none" stroke="#2b2c4a" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M121 48 l-3.5 2.5 M126 51.5 l-2 3.5" fill="none" stroke="#2b2c4a" stroke-width="2.4" stroke-linecap="round"/>
 </svg>

@@ -168,9 +168,10 @@ impl Plugin for ArtPlugin {
 
 fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
     *art = Art {
+        // Il dinoshark ha già le sue luci e le sue ombre: niente volume calcolato (ADR 0043).
         frames: Frame::ALL
             .iter()
-            .map(|frame| rounded(&assets, frame_path(*frame)))
+            .map(|frame| assets.load(frame_path(*frame)))
             .collect(),
         blink: assets.load("art/dinoshark/blink.svg"),
         gnam: assets.load("art/dinoshark/gnam.svg"),

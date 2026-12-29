@@ -37,16 +37,20 @@ pub struct Lit;
 
 /// Caselle per unità dei disegni SVG.
 const TILES_PER_UNIT: f32 = 1.0 / 128.0;
-/// Un fotogramma del dinoshark è largo 170,67 unità e alto 128: un po' più grande del corpo che
-/// urta, con i piedi al centro, a 80 unità dal bordo del primo disegno.
-pub const DINOSHARK_SIZE: Vec2 = Vec2::new(512.0 / 3.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
-const FEET_X: f32 = 80.0;
-/// La schiena del disegno del dinoshark: un'ellisse, in unità del disegno con y verso il basso.
-const BACK_CENTER: Vec2 = Vec2::new(88.0, 70.0);
-const BACK_RADII: Vec2 = Vec2::new(62.0, 38.0);
-/// Le placche partono da qui, sopra la coda, e sono distanziate di tanto.
-const FIRST_PLATE_X: f32 = 50.0;
-const PLATE_SPACING: f32 = 15.0;
+/// Un fotogramma del dinoshark è largo 192 unità e alto 128: più grande del corpo che urta, con i
+/// piedi al centro (ADR 0043).
+pub const DINOSHARK_SIZE: Vec2 = Vec2::new(192.0 * TILES_PER_UNIT, 128.0 * TILES_PER_UNIT);
+/// Dove le placche poggiano sulla schiena, dalla coda alla testa: il punto, in unità del disegno
+/// con y verso il basso, e i gradi di cui la placca pende in avanti. Le prime due stanno dietro la
+/// pinna, le altre sulla testa. Sono gli stessi numeri di `tools/dinoshark_frames.py`.
+const BACK: [(Vec2, f32); 6] = [
+    (Vec2::new(40.0, 62.0), -6.0),
+    (Vec2::new(58.0, 63.0), -22.0),
+    (Vec2::new(115.0, 25.0), -28.0),
+    (Vec2::new(128.0, 20.5), -11.0),
+    (Vec2::new(141.0, 19.5), 5.0),
+    (Vec2::new(154.0, 22.5), 22.0),
+];
 /// Quanto la base di una placca affonda nella schiena.
 const PLATE_INSET: f32 = 4.0;
 
@@ -278,19 +282,13 @@ fn sprite(image: Handle<Image>, size: Vec2) -> Sprite {
 }
 
 /// Dove sta una placca rispetto ai piedi del dinoshark, e quanto è inclinata: in fila sulla
-/// schiena, dalla coda (il rosso) alla testa, sempre dritta rispetto alla curva della schiena.
+/// schiena, dalla coda (il rosso) alla testa, dritta rispetto alla curva della schiena.
 #[must_use]
 pub fn plate_placement(color: Rainbow) -> (Vec2, f32) {
-    #[allow(clippy::cast_precision_loss)]
-    let x = FIRST_PLATE_X + PLATE_SPACING * color.index() as f32;
-    let along = (x - BACK_CENTER.x) / BACK_RADII.x;
-    let rise = (1.0 - along * along).sqrt();
-    // Altezza della schiena sopra i piedi, in unità del disegno.
-    let height = DINOSHARK_SIZE.y / TILES_PER_UNIT - (BACK_CENTER.y - BACK_RADII.y * rise);
-    let slope = -BACK_RADII.y * along / (BACK_RADII.x * rise);
-    let feet = FEET_X;
-    let position = Vec2::new(x - feet, height - PLATE_INSET) * TILES_PER_UNIT;
-    (position, slope.atan())
+    let (point, tilt) = BACK[color.index()];
+    let feet = DINOSHARK_SIZE / TILES_PER_UNIT * Vec2::new(0.5, 1.0);
+    let position = Vec2::new(point.x - feet.x, feet.y - point.y - PLATE_INSET) * TILES_PER_UNIT;
+    (position, -tilt.to_radians())
 }
 
 /// Le placche dei mondi completati sono accese.

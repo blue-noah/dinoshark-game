@@ -32,11 +32,12 @@ fn given_a_walking_dinoshark_when_choosing_the_frame_then_the_steps_follow_the_r
     let walking = Vec2::new(-4.0, 0.0);
 
     assert_eq!(pose(walking, true, 0.0, 0.0), Frame::Walk0);
-    assert_eq!(pose(walking, true, 0.3, 0.0), Frame::Walk1);
-    assert_eq!(pose(walking, true, 0.55, 0.0), Frame::Walk2);
-    assert_eq!(pose(walking, true, 0.8, 0.0), Frame::Walk3);
+    assert_eq!(pose(walking, true, 0.15, 0.0), Frame::Walk1);
+    assert_eq!(pose(walking, true, 0.3, 0.0), Frame::Walk2);
+    assert_eq!(pose(walking, true, 0.55, 0.0), Frame::Walk4);
+    assert_eq!(pose(walking, true, 0.8, 0.0), Frame::Walk6);
     assert_eq!(pose(walking, true, 1.1, 0.0), Frame::Walk0);
-    assert_eq!(pose(walking, true, 0.999_999_9, 0.0), Frame::Walk3);
+    assert_eq!(pose(walking, true, 0.999_999_9, 0.0), Frame::Walk7);
 }
 
 #[test]
@@ -51,13 +52,29 @@ fn given_a_still_dinoshark_when_choosing_the_frame_then_it_breathes_slowly() {
 #[test]
 fn given_the_frames_when_measuring_the_bob_then_the_body_rises_while_legs_pass_under() {
     for frame in Frame::ALL {
-        let expected = if matches!(frame, Frame::Walk1 | Frame::Walk3) {
-            WALK_BOB
-        } else {
-            0.0
+        let expected = match frame.name() {
+            "walk_2" | "walk_6" => WALK_BOB,
+            "walk_1" | "walk_3" | "walk_5" | "walk_7" => WALK_BOB / 2.0,
+            _ => 0.0,
         };
         assert!((bob(frame) - expected).abs() < f32::EPSILON, "{frame:?}");
     }
+}
+
+#[test]
+fn given_the_speed_when_tilting_then_the_snout_rises_going_up_and_drops_less_coming_down() {
+    assert!(tilt(5.0, true).abs() < f32::EPSILON);
+    assert!((tilt(5.0, false) - 0.125).abs() < 1e-6);
+    assert!((tilt(100.0, false) - MOST_TILT).abs() < 1e-6);
+    assert!((tilt(-100.0, false) + MOST_TILT / 2.0).abs() < 1e-6);
+}
+
+#[test]
+fn given_a_tilt_to_reach_when_time_goes_by_then_the_body_gets_there_smoothly() {
+    assert!((follow_tilt(0.1, 0.3, 0.0) - 0.1).abs() < 1e-6);
+    let soon = follow_tilt(0.0, 0.3, 0.05);
+    assert!(soon > 0.1 && soon < 0.2, "{soon}");
+    assert!((follow_tilt(0.0, 0.3, 5.0) - 0.3).abs() < 1e-6);
 }
 
 #[test]
@@ -121,7 +138,7 @@ fn handle(n: u128) -> Handle<Image> {
 
 fn art() -> Art {
     Art {
-        frames: (0..8).map(|n| handle(100 + n)).collect(),
+        frames: (0..12).map(|n| handle(100 + n)).collect(),
         blink: handle(1),
         gnam: handle(2),
         z: handle(3),
@@ -209,14 +226,14 @@ fn given_a_dinoshark_standing_when_a_frame_is_drawn_then_it_stands_on_its_feet()
 fn given_a_dinoshark_walking_when_frames_go_by_then_it_takes_steps() {
     let mut scene = scene(ROAD, Duration::ZERO);
     let mut seen = Vec::new();
-    for _ in 0..12 {
-        step(&mut scene.app, Horizontal::Right, false, 2);
+    for _ in 0..40 {
+        step(&mut scene.app, Horizontal::Right, false, 1);
         scene.app.update();
         let sprite = scene.app.world().get::<Sprite>(scene.body).unwrap();
         seen.push(sprite.image.clone());
     }
 
-    for walk in 102..106 {
+    for walk in 102..110 {
         assert!(seen.contains(&handle(walk)), "manca il passo {walk}");
     }
     let stride = scene.app.world().get::<Stride>(scene.body).unwrap();
@@ -231,7 +248,28 @@ fn given_a_dinoshark_jumping_when_a_frame_is_drawn_then_it_takes_the_jump_pose()
     scene.app.update();
 
     let sprite = scene.app.world().get::<Sprite>(scene.body).unwrap();
-    assert_eq!(sprite.image, handle(106));
+    assert_eq!(sprite.image, handle(110));
+}
+
+#[test]
+fn given_a_dinoshark_jumping_when_a_frame_is_drawn_then_the_snout_rises_whichever_way_it_faces() {
+    for facing in [1.0, -1.0] {
+        let mut scene = scene(ROAD, Duration::from_millis(50));
+        let mut body = scene
+            .app
+            .world_mut()
+            .get_mut::<Transform>(scene.body)
+            .unwrap();
+        body.scale.x = facing;
+        step(&mut scene.app, Horizontal::Still, true, 3);
+
+        scene.app.update();
+
+        let body = scene.app.world().get::<Transform>(scene.body).unwrap();
+        // La direzione del muso: verso destra nel disegno, allo specchio se guarda a sinistra.
+        let snout = body.rotation * Vec3::new(facing, 0.0, 0.0);
+        assert!(snout.y > 0.02, "{facing}: {snout}");
+    }
 }
 
 #[test]
