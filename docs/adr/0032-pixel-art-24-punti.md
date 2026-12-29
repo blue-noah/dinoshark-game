@@ -2,7 +2,8 @@
 
 ## Stato
 
-Accettata. La misura della casella è sostituita da [0039](0039-caselle-da-32-con-sunny-land.md).
+Accettata. La misura della casella è sostituita da [0039](0039-caselle-da-32-con-sunny-land.md), la
+larghezza degli sprite da [0040](0040-sprite-larghi-64.md).
 
 ## Contesto
 

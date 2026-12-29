@@ -12,9 +12,12 @@ fn given_a_position_when_encoding_it_then_the_control_words_follow_the_hardware(
 }
 
 #[test]
-fn given_a_drawing_when_drawing_the_sprite_then_its_rows_hold_two_long_words_of_colour_bits() {
-    // Il colore 1 nella prima colonna, il 2 nella diciassettesima, il 3 nell'ultima.
-    let art = ["1...............2..............3", "3"];
+fn given_a_drawing_when_drawing_the_sprite_then_its_rows_hold_64_low_and_64_high_colour_bits() {
+    // Il colore 1 nella prima colonna, il 2 nella diciassettesima, il 3 nell'ultima, la 64ª.
+    let art = [
+        "1...............2..............................................3",
+        "3",
+    ];
     let mut buffer = [0xFFFF; words(2)];
 
     draw(&mut buffer, &art, true, 0, 0);
@@ -22,10 +25,11 @@ fn given_a_drawing_when_drawing_the_sprite_then_its_rows_hold_two_long_words_of_
     assert_eq!(
         buffer,
         [
-            0x2C40, 0, 0x2E00, 0, // controllo, ognuna con la sua parola vuota
-            0x8000, 0x0001, 0x0000, 0x8001, // bit bassi, poi bit alti
-            0x8000, 0x0000, 0x8000, 0x0000, // la seconda riga: solo il 3 in cima
-            0, 0, 0, 0,
+            0x2C40, 0, 0, 0, 0x2E00, 0, 0, 0, // controllo, ognuna con tre parole vuote
+            0x8000, 0x0000, 0x0000, 0x0001, // bit bassi
+            0x0000, 0x8000, 0x0000, 0x0001, // bit alti
+            0x8000, 0, 0, 0, 0x8000, 0, 0, 0, // la seconda riga: solo il 3 in cima
+            0, 0, 0, 0, 0, 0, 0, 0,
         ]
     );
 }
@@ -34,8 +38,8 @@ fn given_a_drawing_when_drawing_the_sprite_then_its_rows_hold_two_long_words_of_
 fn given_a_narrow_sprite_facing_left_when_drawing_it_then_it_is_mirrored_over_its_own_width() {
     // Largo 24 punti: girato, l'ultimo punto va nella prima colonna e il primo nella 24ª.
     let art = ["1......................2"];
-    assert_eq!(data(&art, false, 0), [[0x0000, 0x0100, 0x8000, 0x0000]]);
-    assert_eq!(data(&art, true, 0), [[0x8000, 0x0000, 0x0000, 0x0100]]);
+    assert_eq!(data(&art, false, 0), [[0, 0x0100, 0, 0, 0x8000, 0, 0, 0]]);
+    assert_eq!(data(&art, true, 0), [[0x8000, 0, 0, 0, 0, 0x0100, 0, 0]]);
 }
 
 #[test]
@@ -43,9 +47,9 @@ fn given_an_attached_pair_when_taking_its_halves_then_each_holds_two_colour_bits
     // Il 5 (0101) e il 10 (1010).
     let art = ["5a"];
     // Il pari, bit 0 e 1: il 5 dà il bit basso, il 10 quello alto.
-    assert_eq!(data(&art, true, 0), [[0x8000, 0, 0x4000, 0]]);
+    assert_eq!(data(&art, true, 0), [[0x8000, 0, 0, 0, 0x4000, 0, 0, 0]]);
     // Il dispari, bit 2 e 3: lo stesso.
-    assert_eq!(data(&art, true, 2), [[0x8000, 0, 0x4000, 0]]);
+    assert_eq!(data(&art, true, 2), [[0x8000, 0, 0, 0, 0x4000, 0, 0, 0]]);
 }
 
 #[test]
@@ -53,36 +57,38 @@ fn given_a_sprite_off_the_screen_when_drawing_it_then_it_is_switched_off() {
     let art = ["1"; 4];
     let mut buffer = [0; words(4)];
 
-    for (x, y) in [(-32, 10), (320, 10), (10, -1), (10, 253)] {
+    for (x, y) in [(-64, 10), (320, 10), (10, -1), (10, 253)] {
         draw(&mut buffer, &art, true, x, y);
-        assert_eq!(buffer[..4], [0; 4], "({x}, {y})");
+        assert_eq!(buffer[..8], [0; 8], "({x}, {y})");
     }
-    draw(&mut buffer, &art, true, -31, 252);
-    assert_ne!(buffer[..4], [0; 4]);
+    draw(&mut buffer, &art, true, -63, 252);
+    assert_ne!(buffer[..8], [0; 8]);
 
     hide(&mut buffer);
-    assert_eq!(buffer[..4], [0; 4]);
+    assert_eq!(buffer[..8], [0; 8]);
 }
 
 #[test]
 fn given_an_attached_sprite_when_placing_it_then_its_control_word_has_the_attach_bit() {
     let mut buffer = [0xFFFF; words(1)];
-    let row = [0x1234, 0x5678, 0x9ABC, 0xDEF0];
+    let row = [0x1234, 0x5678, 0x9ABC, 0xDEF0, 1, 2, 3, 4];
     place(&mut buffer, &row, 0, 0, true);
     assert_eq!(
         buffer,
         [
-            0x2C40, 0, 0x2D80, 0, 0x1234, 0x5678, 0x9ABC, 0xDEF0, 0, 0, 0, 0
+            0x2C40, 0, 0, 0, 0x2D80, 0, 0, 0, // controllo
+            0x1234, 0x5678, 0x9ABC, 0xDEF0, 1, 2, 3, 4, // la riga
+            0, 0, 0, 0, 0, 0, 0, 0, // la chiusura
         ]
     );
     place(&mut buffer, &row, 400, 0, true);
-    assert_eq!(buffer[..4], [0; 4]);
+    assert_eq!(buffer[..8], [0; 8]);
 }
 
 #[test]
 fn given_a_placed_sprite_when_moving_it_then_only_the_control_words_change() {
     let mut buffer = [0; words(1)];
-    let row = [0x1234, 0x5678, 0x9ABC, 0xDEF0];
+    let row = [0x1234, 0x5678, 0x9ABC, 0xDEF0, 1, 2, 3, 4];
     place(&mut buffer, &row, 0, 0, false);
 
     move_to(&mut buffer, 1, 1, 0, true);
@@ -90,7 +96,9 @@ fn given_a_placed_sprite_when_moving_it_then_only_the_control_words_change() {
     assert_eq!(
         buffer,
         [
-            0x2C40, 0, 0x2D81, 0, 0x1234, 0x5678, 0x9ABC, 0xDEF0, 0, 0, 0, 0
+            0x2C40, 0, 0, 0, 0x2D81, 0, 0, 0, // controllo
+            0x1234, 0x5678, 0x9ABC, 0xDEF0, 1, 2, 3, 4, // la riga
+            0, 0, 0, 0, 0, 0, 0, 0, // la chiusura
         ]
     );
 }

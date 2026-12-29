@@ -19,7 +19,7 @@ use crate::backdrop;
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
-use crate::gallery::{Gallery, ROWS};
+use crate::gallery::{DINOSHARK_WIDTH, Gallery, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::light;
 use crate::pilot::Pilot;
@@ -513,11 +513,11 @@ impl Day {
                 back: backdrop::fetches(scroll, self.frames),
             },
         );
-        // Il dinoshark, 32 punti centrati su `x`, poggia l'ultima riga del disegno sulla riga sopra
+        // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata, gli sprite 0 e 1.
         let pose = self.gait.pose(dinoshark);
         let pieces = self.gallery.dinoshark(pose, self.facing_right);
-        let half = i32::try_from(sprite::WIDTH / 2).unwrap_or(0);
+        let half = i32::try_from(DINOSHARK_WIDTH / 2).unwrap_or(0);
         let (left, top) = (x - scroll - half, feet - SPRITE_ROWS);
         for (index, piece) in pieces.into_iter().enumerate() {
             sprites.show(index, piece, left, top, index == 1);

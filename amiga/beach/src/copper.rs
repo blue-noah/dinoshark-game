@@ -89,9 +89,9 @@ const SCREEN_LINES: usize = SCREEN_HEIGHT as usize;
 const ODD_SPRITE_COLOURS: usize = 64;
 const EVEN_SPRITE_COLOURS: usize = 80;
 const BPLCON4: u16 = 0x0054;
-/// `FMODE`: sprite larghi 32 punti, letti a parole lunghe; bitplane letti a 64 bit, che lasciano
-/// liberi molti più cicli della memoria Chip al processore e al copper.
-const FMODE: u16 = 0x0007;
+/// `FMODE`: sprite larghi 64 punti e bitplane letti a 64 bit, che lasciano liberi molti più cicli
+/// della memoria Chip al processore e al copper.
+const FMODE: u16 = 0x000F;
 /// L'inizio e la fine della lettura dei bitplane: sei blocchi da 64 punti, il primo prima del bordo.
 const DDFSTRT: u16 = 0x0018;
 const DDFSTOP: u16 = 0x00B8;
@@ -130,7 +130,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     list.mov(register::DDFSTRT, DDFSTRT);
     list.mov(register::DDFSTOP, DDFSTOP);
     // Due playfield da quattro bitplane, il livello davanti; gli sprite davanti a tutti e due; i
-    // valori AGA di base, con lo sfondo nei colori da 16 e gli sprite larghi 32 punti nei colori
+    // valori AGA di base, con lo sfondo nei colori da 16 e gli sprite larghi 64 punti nei colori
     // da 64 a 95.
     list.mov(register::BPLCON0, BPLCON0);
     layout.scroll = list.mov(register::BPLCON1, 0);
