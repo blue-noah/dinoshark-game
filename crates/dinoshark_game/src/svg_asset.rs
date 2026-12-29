@@ -1,32 +1,22 @@
-//! I disegni SVG diventano immagini quando vengono caricati, con resvg: gli stessi file servono
-//! al desktop e al browser, e nel repository c'è solo il disegno originale (ADR 0009).
+//! I disegni SVG diventano immagini con resvg: sul desktop quando vengono caricati, per il web
+//! durante la build (ADR 0049). Nel repository c'è solo il disegno originale (ADR 0009).
 
 use std::{fmt, io};
 
 use bevy::asset::io::Reader;
-use bevy::asset::{AssetLoader, LoadContext, RenderAssetUsages};
+use bevy::asset::{AssetLoader, LoadContext};
 use bevy::image::Image;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
-use serde::{Deserialize, Serialize};
+
+use crate::drawing::{self, SvgSettings};
 
 /// Pixel per unità del `viewBox`: i disegni usano 128 unità per casella, quindi una casella
 /// diventa 256 pixel, nitida anche a schermo intero.
 pub const PIXELS_PER_UNIT: f32 = 2.0;
 /// I disegni sfumati non hanno bisogno di dettagli: metà dei pixel, che si caricano prima.
 pub const BLURRED_PIXELS_PER_UNIT: f32 = 1.0;
-
-/// Come caricare un disegno: quanto sfumarlo, in unità del `viewBox`. Lo sfumato si ripete ai lati,
-/// come i piani dello sfondo.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub struct SvgSettings {
-    pub blur: u8,
-    /// Dà volume al disegno: i bordi verso la luce, in alto a sinistra, si schiariscono e quelli
-    /// opposti si scuriscono, come un oggetto imbottito.
-    pub volume: bool,
-}
 
 /// Perché un disegno non è diventato un'immagine.
 #[derive(Debug)]
@@ -63,19 +53,26 @@ impl AssetLoader for SvgLoader {
     ) -> Result<Image, SvgError> {
         let mut bytes = Vec::new();
         let read = reader.read_to_end(&mut bytes).await.map_err(SvgError::Io);
-        read.and_then(|_| {
-            if settings.volume {
-                rasterize_with_volume(&bytes)
-            } else if settings.blur == 0 {
-                rasterize(&bytes, PIXELS_PER_UNIT)
-            } else {
-                rasterize_blurred(&bytes, settings.blur)
-            }
-        })
+        read.and_then(|_| render(&bytes, *settings))
     }
 
     fn extensions(&self) -> &[&str] {
         &["svg"]
+    }
+}
+
+/// Disegna un SVG come chiedono le impostazioni.
+///
+/// # Errors
+///
+/// [`SvgError::Svg`] se il testo non è un SVG valido.
+pub fn render(svg: &[u8], settings: SvgSettings) -> Result<Image, SvgError> {
+    if settings.volume {
+        rasterize_with_volume(svg)
+    } else if settings.blur == 0 {
+        rasterize(svg, PIXELS_PER_UNIT)
+    } else {
+        rasterize_blurred(svg, settings.blur)
     }
 }
 
@@ -258,8 +255,7 @@ fn draw(tree: &Tree, scale: f32) -> Pixmap {
 }
 
 fn image(pixmap: &Pixmap) -> Image {
-    let (width, height) = (pixmap.width(), pixmap.height());
-    let data = pixmap
+    let pixels = pixmap
         .pixels()
         .iter()
         .flat_map(|pixel| {
@@ -267,28 +263,7 @@ fn image(pixmap: &Pixmap) -> Image {
             [color.red(), color.green(), color.blue(), color.alpha()]
         })
         .collect();
-    Image::new(
-        Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        data,
-        TextureFormat::Rgba8UnormSrgb,
-        // Una volta sulla GPU i pixel non servono più: nessuno li rilegge, e tenerne una copia
-        // costerebbe decine di MiB, troppi su un telefono.
-        RenderAssetUsages::RENDER_WORLD,
-    )
-}
-
-/// Registra il caricamento dei disegni.
-pub struct SvgAssetPlugin;
-
-impl Plugin for SvgAssetPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_asset_loader::<SvgLoader>();
-    }
+    drawing::image((pixmap.width(), pixmap.height()), pixels)
 }
 
 #[cfg(test)]

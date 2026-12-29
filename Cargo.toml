@@ -44,6 +44,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 # Solo il disegno dei tracciati: niente testo, font di sistema o immagini incorporate.
 resvg = { version = "0.51.0", default-features = false }
+# I disegni già pronti della build web (ADR 0049); la stessa versione che usa resvg.
+png = "0.18.1"
 # Solo per i livelli di log: nel gioco pubblicato restano avvisi ed errori (ADR 0024).
 log = { version = "0.4.35", default-features = false, features = ["release_max_level_warn"] }
 tracing = { version = "0.1.45", default-features = false, features = ["release_max_level_warn"] }

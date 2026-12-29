@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use bevy::asset::{AssetPlugin, LoadState};
 
 use super::*;
+use crate::drawing::DrawingPlugin;
 
 const RED_BAR: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 2">
   <rect x="0" y="0" width="2" height="2" fill="#ff0000"/>
@@ -52,7 +53,7 @@ fn given_a_read_failure_when_describing_it_then_the_message_says_the_drawing_is_
 #[test]
 fn given_an_svg_file_when_the_asset_server_loads_it_then_it_becomes_an_image() {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, AssetPlugin::default(), SvgAssetPlugin))
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), DrawingPlugin))
         .init_asset::<Image>();
     let handle: Handle<Image> = app.world().resource::<AssetServer>().load("art/plate.svg");
 
@@ -107,7 +108,7 @@ fn given_a_line_of_pixels_when_blurring_then_it_wraps_sideways_and_stretches_at_
 #[test]
 fn given_settings_with_a_blur_when_the_asset_server_loads_a_drawing_then_it_comes_blurred() {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, AssetPlugin::default(), SvgAssetPlugin))
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), DrawingPlugin))
         .init_asset::<Image>();
     let handle: Handle<Image> = app
         .world()
@@ -152,7 +153,7 @@ fn given_a_drawing_with_volume_when_rasterizing_then_edges_facing_the_light_brig
 #[test]
 fn given_settings_with_volume_when_the_asset_server_loads_a_drawing_then_it_comes_full_size() {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, AssetPlugin::default(), SvgAssetPlugin))
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), DrawingPlugin))
         .init_asset::<Image>();
     let handle: Handle<Image> = app
         .world()

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use bevy::asset::{AssetPlugin, LoadState};
 
 use super::*;
-use crate::svg_asset::SvgAssetPlugin;
+use crate::drawing::DrawingPlugin;
 
 #[test]
 fn given_a_food_when_finding_its_drawing_then_the_file_is_named_after_it() {
@@ -22,7 +22,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
-        SvgAssetPlugin,
+        DrawingPlugin,
         ArtPlugin,
     ))
     .init_asset::<Image>();
@@ -62,8 +62,13 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     handles.extend(art.trunks.iter().cloned());
     handles.extend(art.crowns.iter().cloned());
     handles.extend(art.frames.iter().cloned());
-    handles.extend(art.critters.iter().cloned());
-    handles.extend(art.demons.iter().cloned());
+    let mut critters = Art::default();
+    let server = app.world().resource::<AssetServer>();
+    critters.keep_critters(&Species::ALL, |path| server.load(path));
+    for critter in critters.critters {
+        handles.extend(critter.calm);
+        handles.extend(critter.demonic);
+    }
 
     let deadline = Instant::now() + Duration::from_mins(1);
     let settled = |app: &App| {
@@ -98,7 +103,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
                 .sum::<usize>()
             + Food::ALL.len()
             + Frame::ALL.len()
-            + 2 * Species::ALL.len()
+            + 2 * CRITTER_FRAMES * Species::ALL.len()
     );
 }
 
@@ -108,7 +113,7 @@ fn given_the_drawings_loaded_when_asking_for_a_food_then_its_own_drawing_comes_b
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
-        SvgAssetPlugin,
+        DrawingPlugin,
         ArtPlugin,
     ))
     .init_asset::<Image>();
@@ -132,7 +137,7 @@ fn given_the_drawings_loaded_when_asking_for_a_frame_then_its_own_drawing_comes_
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
-        SvgAssetPlugin,
+        DrawingPlugin,
         ArtPlugin,
     ))
     .init_asset::<Image>();
@@ -150,36 +155,48 @@ fn given_the_drawings_loaded_when_asking_for_a_frame_then_its_own_drawing_comes_
 #[test]
 fn given_no_drawing_loaded_when_asking_for_a_critter_then_the_empty_image_is_used() {
     assert_eq!(
-        Art::default().critter(Species::Crab, true),
+        Art::default().critter(Species::Crab, true, 0),
         Handle::default()
     );
 }
 
 #[test]
-fn given_the_drawings_loaded_when_asking_for_a_critter_then_its_demonic_or_normal_drawing_comes_back()
- {
+fn given_some_species_kept_when_asking_for_a_critter_then_its_own_frame_comes_back() {
     let mut app = App::new();
-    app.add_plugins((
-        MinimalPlugins,
-        AssetPlugin::default(),
-        SvgAssetPlugin,
-        ArtPlugin,
-    ))
-    .init_asset::<Image>();
-    app.update();
-    let art = app.world().resource::<Art>();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+        .init_asset::<Image>();
+    let server = app.world().resource::<AssetServer>();
+    let mut art = Art::default();
+    assert!(art.has_critters(&[]));
+    art.keep_critters(&[Species::Crab, Species::Imp], |path| server.load(path));
 
-    for species in Species::ALL {
+    assert!(art.has_critters(&[Species::Imp, Species::Crab]));
+    assert!(!art.has_critters(&[Species::Imp]));
+    assert!(!art.has_critters(&[Species::Imp, Species::Snail]));
+    for species in [Species::Crab, Species::Imp] {
         for demonic in [true, false] {
-            assert_eq!(
-                art.critter(species, demonic).path().unwrap().to_string(),
-                critter_path(species, demonic)
-            );
+            for frame in 0..CRITTER_FRAMES {
+                assert_eq!(
+                    art.critter(species, demonic, frame)
+                        .path()
+                        .unwrap()
+                        .to_string(),
+                    critter_path(species, demonic, frame)
+                );
+            }
         }
     }
+    assert_eq!(art.critter(Species::Snail, true, 0), Handle::default());
     assert_eq!(
-        critter_path(Species::Snail, true),
-        "art/critters/snail_demon.svg"
+        art.critter(Species::Crab, true, CRITTER_FRAMES),
+        Handle::default()
     );
-    assert_eq!(critter_path(Species::Crab, false), "art/critters/crab.svg");
+    assert_eq!(
+        critter_path(Species::Snail, true, 7),
+        "art/critters/snail_demon_7.svg"
+    );
+    assert_eq!(
+        critter_path(Species::Crab, false, 0),
+        "art/critters/crab_0.svg"
+    );
 }
