@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata.
+Accettata. Sostituita da [0039](0039-caselle-da-32-con-sunny-land.md): la terra viene da Sunny Land.
 
 ## Contesto
 

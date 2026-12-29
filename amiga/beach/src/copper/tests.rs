@@ -54,7 +54,7 @@ fn lit<const N: usize>(colours: [u32; N], light: u32) -> [u32; N] {
 
 #[test]
 fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank() {
-    let (mut words, layout) = build(Geometry::new(72), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
     let moment = MOMENTS[20];
     light(&mut words, &layout, moment);
     let critters = [
@@ -102,7 +102,7 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
 
 #[test]
 fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
-    let geometry = Geometry::new(72);
+    let geometry = Geometry::new(72, 8);
     let sprites = [0x0001_2340, 0, 0, 0, 0, 0, 0, 0x0005_6780];
 
     let (words, _) = build(geometry, sprites);
@@ -115,7 +115,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     assert_eq!(moved(&words, register::BPLCON3), Some(BPLCON3));
     assert_eq!(moved(&words, register::FMODE), Some(FMODE));
     assert_eq!(moved(&words, register::BPLCON4), Some(BPLCON4));
-    assert_eq!(moved(&words, register::BPL1MOD), Some(232 - 48));
+    assert_eq!(moved(&words, register::BPL1MOD), Some(304 - 48));
     assert_eq!(moved(&words, register::BPL2MOD), Some(152 - 48));
     assert_eq!(moved(&words, register::SPR0PTH), Some(0x0001));
     assert_eq!(moved(&words, register::SPR0PTH + 2), Some(0x2340));
@@ -142,7 +142,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
 
 #[test]
 fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_once() {
-    let (mut words, layout) = build(Geometry::new(10), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(10, 8), [0; 8]);
     light(&mut words, &layout, MOMENTS[0]);
     let list = instructions(&words);
 
@@ -184,7 +184,8 @@ fn pointer(words: &[u16], index: u16) -> u32 {
 
 #[test]
 fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
-    let geometry = Geometry::new(72);
+    // Il livello è alto 9 caselle, una più dello schermo, che sale di 10 righe delle 32 possibili.
+    let geometry = Geometry::new(72, 9);
     let (mut words, layout) = build(geometry, [0; 8]);
     let front = Fetch::new(37);
     let back = backdrop::fetches(300, 7);
@@ -196,6 +197,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
         Aim {
             planes: 0x0002_0000,
             front,
+            lift: 10,
             background: 0x0010_0000,
             back,
         },
@@ -207,8 +209,8 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
     );
     for index in 0..4 {
         // I dispari sono il livello, i pari lo sfondo nella sua prima fascia.
-        let offset = u32::try_from(front.offset).unwrap();
-        let expected = 0x0002_0000 + u32::from(index) * 232 * 256 + offset;
+        let offset = u32::try_from(front.offset).unwrap() + 22 * 304;
+        let expected = 0x0002_0000 + u32::from(index) * 304 * 288 + offset;
         assert_eq!(pointer(&words, 2 * index), expected, "piano {index}");
         let offset = u32::try_from(back[0].offset).unwrap();
         let expected = 0x0010_0000 + u32::from(index) * 152 * 256 + offset;
@@ -218,7 +220,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
 
 #[test]
 fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scroll_and_colours() {
-    let geometry = Geometry::new(72);
+    let geometry = Geometry::new(72, 8);
     let (mut words, layout) = build(geometry, [0; 8]);
     let front = Fetch::new(500);
     let back = backdrop::fetches(500, 1234);
@@ -230,6 +232,7 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
         Aim {
             planes: 0,
             front,
+            lift: 0,
             background: 0,
             back,
         },

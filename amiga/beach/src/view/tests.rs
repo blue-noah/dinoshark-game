@@ -4,7 +4,7 @@ use super::*;
 fn given_points_of_the_level_when_placing_them_on_the_screen_then_the_level_sits_at_the_bottom() {
     let point = FixedVec2::new(Fixed::ratio(3, 2), Fixed::from_int(2));
 
-    assert_eq!(screen_point(point), (36, 256 - 48));
+    assert_eq!(screen_point(point), (48, 256 - 64));
     assert_eq!(screen_point(FixedVec2::ZERO), (0, 256));
     let just_left = FixedVec2::new(-Fixed::EPSILON, Fixed::ZERO);
     assert_eq!(screen_point(just_left).0, -1);
@@ -14,8 +14,20 @@ fn given_points_of_the_level_when_placing_them_on_the_screen_then_the_level_sits
 fn given_the_dinoshark_when_placing_the_camera_then_it_stays_in_the_middle_inside_the_level() {
     assert_eq!(camera(100, 72), 0);
     assert_eq!(camera(500, 72), 340);
-    assert_eq!(camera(1800, 72), 72 * 24 - 320);
+    assert_eq!(camera(3000, 72), 72 * 32 - 320);
     assert_eq!(camera(500, 10), 0);
+}
+
+#[test]
+fn given_the_dinoshark_high_up_when_lifting_the_screen_then_its_head_stays_below_the_top() {
+    // In basso lo schermo non sale.
+    assert_eq!(lift(100, 32), 0);
+    assert_eq!(lift(HEADROOM, 32), 0);
+    // Più in alto sale quanto serve, ma non oltre la cima del livello.
+    assert_eq!(lift(HEADROOM - 5, 32), 5);
+    assert_eq!(lift(-40, 32), 32);
+    assert_eq!(lift(-40, 0), 0);
+    assert_eq!(lift(-40, -8), 0);
 }
 
 #[test]

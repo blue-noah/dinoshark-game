@@ -13,9 +13,13 @@ use dinoshark_amiga_artgen::{
 };
 use dinoshark_core::Food;
 
-/// Il lato di una casella, in punti: 24, perché sull'Amiga si vedano 10,7 caselle in altezza,
-/// come le 10 del gioco (ADR 0032).
-const TILE: usize = 24;
+/// Il lato di una casella, in punti: 32, con 8 caselle in altezza (ADR 0039).
+const TILE: usize = ground::TILE;
+/// Lo sfondo resta disegnato con la casella da 24 di prima, finché non arriva quello di Sunny Land.
+const BACKGROUND_TILE: usize = 24;
+/// Il foglio delle caselle di Sunny Land (ADR 0039).
+const SUNNY_LAND_TILESET: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land/tileset.png");
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
 /// I cibi sono grandi 0,7 caselle, come nel gioco.
@@ -154,7 +158,7 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
             &palette
         )
     );
-    grounds_source(out);
+    grounds_source(out)?;
     for (piece, points) in pieces.iter().zip(&drawn) {
         let mut indices: Vec<Option<usize>> = points
             .iter()
@@ -209,17 +213,18 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     Ok(())
 }
 
-/// Le caselle di terra disegnate a mano, in tutte le varianti, come costanti.
-fn grounds_source(out: &mut String) {
+/// Le caselle di terra dal foglio di Sunny Land, in tutte le varianti, come costanti.
+fn grounds_source(out: &mut String) -> Result<(), String> {
+    let sheet = read_png(Path::new(SUNNY_LAND_TILESET))?;
     for variant in 0..ground::VARIANTS {
         for open in 0..GROUND_VARIANTS {
-            let indices: Vec<Option<usize>> = ground::ground(open, variant)
+            let indices: Vec<Option<usize>> = ground::ground(&sheet, open, variant)?
                 .into_iter()
                 .flatten()
                 .map(|colour| usize::from(colour).checked_sub(1))
                 .collect();
             let comment = format!(
-                "La casella di terra con i lati liberi {open}, variante {variant}: disegnata a mano."
+                "La casella di terra con i lati liberi {open}, variante {variant}: da Sunny Land."
             );
             let _ = write!(
                 out,
@@ -232,6 +237,20 @@ fn grounds_source(out: &mut String) {
             );
         }
     }
+    Ok(())
+}
+
+/// Un PNG letto da `ImageMagick` così com'è, punto per punto.
+fn read_png(path: &Path) -> Result<dinoshark_amiga_artgen::Image, String> {
+    let output = Command::new("magick")
+        .arg(path)
+        .args(["-depth", "8", "PAM:-"])
+        .output()
+        .map_err(|error| format!("magick: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("magick non ha letto {}", path.display()));
+    }
+    parse_pam(&output.stdout)
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -258,7 +277,7 @@ fn rasterize(
 }
 
 /// Lo sfondo è largo quanto i piani della spiaggia del gioco, 32 caselle, e si ripete.
-const BACKGROUND_WIDTH: usize = 32 * TILE;
+const BACKGROUND_WIDTH: usize = 32 * BACKGROUND_TILE;
 /// Lo schermo, in righe.
 const SCREEN_LINES: usize = 256;
 /// I colori dello sfondo: i 15 del secondo playfield.
@@ -319,7 +338,7 @@ fn tally(colours: impl Iterator<Item = Colour>) -> Vec<(Colour, u64)> {
 /// Lo sfondo a fasce: i bitplane in `bitplanes`, le fasce, i loro colori e la luce della giornata
 /// in `out`.
 fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), String> {
-    let tile = f32::from(u16::try_from(TILE).unwrap_or(24));
+    let tile = f32::from(u16::try_from(BACKGROUND_TILE).unwrap_or(24));
     let planes = beach_planes(art, tile)?;
     let noon = light::daylight(0.3, 0.0);
     let composite = background::compose(&planes, BACKGROUND_WIDTH, SCREEN_LINES, 0, |line| {

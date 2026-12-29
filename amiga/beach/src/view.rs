@@ -31,6 +31,17 @@ pub fn camera(dinoshark_x: i32, level_width: i32) -> i32 {
     (dinoshark_x - SCREEN_WIDTH / 2).clamp(0, last)
 }
 
+/// Quanto il dinoshark deve stare sotto il bordo alto dello schermo, in punti.
+pub const HEADROOM: i32 = 16;
+
+/// Di quante righe lo schermo sale sopra il fondo del livello, da 0 a `room`: tanto quanto serve
+/// perché la testa del dinoshark, alla riga `head` dello schermo quando non sale, resti
+/// [`HEADROOM`] punti sotto il bordo alto.
+#[must_use]
+pub fn lift(head: i32, room: i32) -> i32 {
+    (HEADROOM - head).clamp(0, room.max(0))
+}
+
 /// Come leggere i bitplane per uno scorrimento: da quale byte di ogni riga e con quale ritardo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fetch {

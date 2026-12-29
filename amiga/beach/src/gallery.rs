@@ -10,8 +10,8 @@ use crate::art::{Pose, critter};
 use crate::cast::Kind;
 use crate::sprite;
 
-/// Le righe di ogni sprite: i disegni sono alti una casella.
-pub const ROWS: usize = crate::TILE.unsigned_abs() as usize;
+/// Le righe di ogni sprite: i disegni sono alti 24 punti, tre quarti di casella.
+pub const ROWS: usize = 24;
 /// I pezzi del dinoshark: il pari e il dispari di una coppia agganciata, larga 32 punti.
 const DINOSHARK_PIECES: usize = 2;
 

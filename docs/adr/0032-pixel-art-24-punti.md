@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata.
+Accettata. La misura della casella è sostituita da [0039](0039-caselle-da-32-con-sunny-land.md).
 
 ## Contesto
 
