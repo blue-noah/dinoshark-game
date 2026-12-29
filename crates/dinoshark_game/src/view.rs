@@ -22,6 +22,10 @@ use crate::place::Place;
 /// Caselle visibili in altezza: tutti i livelli sono alti 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
 
+/// Quante caselle si vedono oltre i lati del livello. Un muro invisibile ferma il corpo al bordo,
+/// ma il disegno del dinoshark è più largo: senza questo spazio il muso resterebbe tagliato.
+const EDGE: i32 = 1;
+
 /// Quanto la luce del momento colora la scena di gioco.
 const LIGHT_STRENGTH: f32 = 0.75;
 
@@ -163,7 +167,7 @@ pub(crate) fn build_scenery(
         commands.entity(entity).despawn();
     }
     let level = day.simulation.level();
-    for (position, tile) in tiles(level) {
+    for (position, tile) in tiles(level).into_iter().chain(edge_tiles(level)) {
         let image = match tile {
             TileArt::Ground(open) => {
                 art.ground(*place, open, ground_variant(position.floor().as_ivec2()))
@@ -327,11 +331,29 @@ pub fn tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
                 Tile::Bridge => bridge_piece(level, x, y),
                 Tile::Empty => return None,
             };
-            #[allow(clippy::cast_precision_loss)]
-            let center = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-            Some((center, art))
+            Some((tile_center(x, y), art))
         })
         .collect()
+}
+
+/// La terra che continua per [`EDGE`] caselle oltre i lati del livello, uguale a quella sul bordo.
+#[must_use]
+pub fn edge_tiles(level: &Level) -> Vec<(Vec2, TileArt)> {
+    let last = level.width() - 1;
+    let columns = (1..=EDGE).flat_map(|step| [(-step, 0), (last + step, last)]);
+    columns
+        .flat_map(|(x, border)| (0..level.height()).map(move |y| (x, y, border)))
+        .filter(|(_, y, border)| level.is_solid(*border, *y))
+        .map(|(x, y, border)| {
+            let sides = open_sides(level, border, y) & (OPEN_TOP | OPEN_BOTTOM);
+            (tile_center(x, y), TileArt::Ground(sides))
+        })
+        .collect()
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn tile_center(x: i32, y: i32) -> Vec2 {
+    Vec2::new(x as f32 + 0.5, y as f32 + 0.5)
 }
 
 /// I lati di una casella di terra senza terra accanto, uno per bit.
@@ -439,13 +461,15 @@ pub fn follow_height(current: f32, target: f32, seconds: f32) -> f32 {
     current + (target - current) * (1.0 - (-CAMERA_RISE_RATE * seconds).exp())
 }
 
-/// Dove guarda la telecamera: in orizzontale sul dinoshark, senza mai mostrare oltre i lati del
-/// livello; in verticale un po' sopra di lui, per seguire salti e piattaforme, ma mai sotto il
+/// Dove guarda la telecamera: in orizzontale sul dinoshark, mostrando al massimo [`EDGE`]
+/// caselle oltre i lati del livello; in verticale un po' sopra di lui, per seguire salti e piattaforme, ma mai sotto il
 /// fondo del livello. Se il livello è più piccolo della vista, a terra resta al centro.
 #[must_use]
 pub fn camera_target(dinoshark: Vec2, level_size: Vec2, view: Vec2) -> Vec2 {
-    let low = view / 2.0;
-    let high = level_size - view / 2.0;
+    #[allow(clippy::cast_precision_loss)]
+    let edge = Vec2::new(EDGE as f32, 0.0);
+    let low = view / 2.0 - edge;
+    let high = level_size - view / 2.0 + edge;
     let centered = level_size / 2.0;
     let ground = clamp_or_center(low.y, low.y, high.y, centered.y);
     Vec2::new(
