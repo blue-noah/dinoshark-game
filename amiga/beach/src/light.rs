@@ -120,5 +120,21 @@ pub fn moment(progress: Fixed, night: u32) -> usize {
     usize::try_from(step).unwrap_or(0).min(DAY_STEPS)
 }
 
+/// I passi dell'alba, dalla notte al mattino.
+pub const DAWN_STEPS: u32 = 8;
+
+/// Il passo `step` dell'alba: 0 è la notte fonda, [`DAWN_STEPS`] il mattino.
+#[must_use]
+pub fn dawn(step: u32) -> Moment {
+    let (night, morning) = (MOMENTS[MOMENTS.len() - 1], MOMENTS[0]);
+    let amount = 256 * step / DAWN_STEPS;
+    Moment {
+        zenith: mix(night.zenith, morning.zenith, amount),
+        middle: mix(night.middle, morning.middle, amount),
+        horizon: mix(night.horizon, morning.horizon, amount),
+        light: mix(night.light, morning.light, amount),
+    }
+}
+
 #[cfg(test)]
 mod tests;

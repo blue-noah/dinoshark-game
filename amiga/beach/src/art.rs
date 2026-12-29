@@ -7,6 +7,7 @@
 
 use dinoshark_core::{Level, Species, Tile};
 
+pub mod board;
 mod drawings;
 
 pub use drawings::{

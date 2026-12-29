@@ -8,6 +8,7 @@ use dinoshark_core::Food;
 
 use crate::TILE;
 use crate::art::{FOODS, symbol};
+use crate::ink;
 use crate::planes::{Geometry, PLANES};
 use crate::view::BLOCK;
 
@@ -79,6 +80,15 @@ pub fn serve(planes: &mut [u8], geometry: Geometry, (x, y): (i32, i32), food: Fo
         .position(|other| *other == food)
         .unwrap_or(0);
     write(planes, geometry, (x, y), &CELLS[food][frame % FRAMES]);
+}
+
+/// Disegna `food` da fermo con l'angolo nel punto `place` dello schermo, sopra quello che c'è.
+pub fn lay(planes: &mut [u8], geometry: Geometry, place: (i32, i32), food: Food) {
+    let cell = &CELLS[food.index()][0];
+    let rows: [[ink::Word; WORDS]; ROWS] = core::array::from_fn(|row| {
+        core::array::from_fn(|word| core::array::from_fn(|plane| cell[plane][row][word]))
+    });
+    ink::draw(planes, geometry, place, &rows);
 }
 
 /// Svuota la casella `(x, y)` del livello: il cibo è stato mangiato.

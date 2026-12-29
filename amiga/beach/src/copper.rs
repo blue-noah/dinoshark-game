@@ -76,6 +76,8 @@ pub struct Layout {
     /// Il valore di `BPL1PTH`; gli altri puntatori seguono, due parole di valore ogni quattro. I
     /// dispari, da `BPL1PT`, sono il livello, i pari lo sfondo.
     planes: usize,
+    /// Il valore di `BPL1MOD`, il modulo dei bitplane davanti.
+    modulo: usize,
     /// Per ogni fascia dello sfondo dopo la prima, il primo posto della sua finestra, nella riga
     /// prima di quella in cui comincia quando è più in alto; le altre righe seguono ogni
     /// [`WINDOW_STEP`] parole.
@@ -114,6 +116,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
         scroll: 0,
         sprites_at: 0,
         planes: 0,
+        modulo: 0,
         windows: [0; BANDS.len()],
         drops: [0; BANDS.len()],
         sky: [0; SCREEN_LINES],
@@ -135,8 +138,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     list.mov(register::BPLCON3, BPLCON3);
     list.mov(register::BPLCON4, BPLCON4);
     list.mov(register::FMODE, FMODE);
-    let modulo = u16::try_from(geometry.row_bytes - FETCH_BYTES).unwrap_or(0);
-    list.mov(register::BPL1MOD, modulo);
+    layout.modulo = list.mov(register::BPL1MOD, front_modulo(geometry));
     list.mov(register::BPL2MOD, BACK_MODULO);
     layout.planes = list.pointers(register::BPL1PTH, &[0; PLANES + backdrop::PLANES]);
     layout.sprites_at = list.pointers(register::SPR0PTH, &sprites);
@@ -156,6 +158,11 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     (list.0, layout)
 }
 
+/// Il modulo dei bitplane davanti, quando sono quelli di `geometry`.
+fn front_modulo(geometry: Geometry) -> u16 {
+    u16::try_from(geometry.row_bytes - FETCH_BYTES).unwrap_or(0)
+}
+
 /// Un posto nella lista, che è sempre più corta di 65 536 parole.
 fn place(at: usize) -> u16 {
     u16::try_from(at).unwrap_or(0)
@@ -172,6 +179,8 @@ fn put(words: &mut [u16], at: usize, colour: u32) {
 /// con gli sprite, poi una fascia dello sfondo alla volta.
 pub const LIGHT_PARTS: usize = SKY_PARTS + 1 + BANDS.len();
 const SKY_PARTS: usize = 4;
+/// La parte dello scenario e degli sprite.
+pub const FRONT_PART: usize = SKY_PARTS;
 
 /// Dà ai colori della lista la luce del momento `moment`, tutta insieme.
 pub fn light(words: &mut [u16], layout: &Layout, moment: Moment) {
@@ -191,7 +200,7 @@ pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usiz
         for (colour, at) in sky_lines(moment, lines).zip(&layout.sky[first..first + quarter]) {
             put(words, usize::from(*at), colour);
         }
-    } else if part == SKY_PARTS {
+    } else if part == FRONT_PART {
         for (colour, at) in SCENERY_COLORS.into_iter().zip(layout.scenery) {
             put(words, usize::from(at), tint(colour, moment.light));
         }
@@ -275,10 +284,12 @@ pub struct Aim {
     pub back: [Fetch; BANDS.len()],
 }
 
-/// Punta la lista `words` sui bitplane del livello e dello sfondo, come dice `aim`, e fa scendere le
+/// Punta la lista `words` sui bitplane davanti, che hanno le misure `geometry` e di solito sono il
+/// livello, e su quelli dello sfondo, come dice `aim`, e fa scendere le
 /// fasce di quanto lo schermo è salito.
 pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim) {
     words[layout.scroll] = aim.front.front() | aim.back[0].back();
+    words[layout.modulo] = front_modulo(geometry);
     let mut point = |plane: usize, address: u32| {
         let at = layout.planes + 4 * plane;
         words[at] = high(address);
