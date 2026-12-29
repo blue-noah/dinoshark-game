@@ -1,8 +1,8 @@
 //! Quali animaletti vanno in quali sprite.
 //!
-//! Gli animaletti hanno cinque sprite, a tre colori, ognuno con i suoi: a ogni quadro il copper dà
-//! a ogni sprite i colori del suo animaletto. Si vedono insieme fino a cinque animaletti, di
-//! qualunque tipo.
+//! Ogni animaletto è una coppia di sprite agganciati, con i 15 colori che tutti gli sprite
+//! condividono (ADR 0041). Il dinoshark ha la prima coppia; si vedono insieme fino a tre
+//! animaletti, di qualunque tipo.
 
 use dinoshark_core::Species;
 
@@ -13,22 +13,21 @@ pub struct Kind {
     pub demonic: bool,
 }
 
-/// Un animaletto da mostrare: il suo tipo, l'angolo in alto a sinistra sullo schermo e il verso.
+/// Un animaletto da mostrare: il suo tipo, il quadro della sua animazione, l'angolo in alto a
+/// sinistra sullo schermo e il verso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shown {
     pub kind: Kind,
+    pub frame: usize,
     pub x: i32,
     pub y: i32,
     pub facing_right: bool,
 }
 
-/// Gli sprite liberi per gli animaletti, e quanti sono.
-///
-/// Il dinoshark usa la coppia agganciata 0 e 1, con i colori del banco degli sprite dispari. Gli
-/// sprite pari prendono i colori da un altro banco: così il 2, il 4 e il 6 hanno ognuno i suoi tre
-/// colori, come il 5 e il 7. Il 3 resta spento, perché i suoi colori sono quelli del dinoshark.
-pub const SPRITES: [usize; SLOTS] = [2, 4, 5, 6, 7];
-pub const SLOTS: usize = 5;
+/// Le coppie libere per gli animaletti, con il loro sprite pari, e quante sono: il dinoshark ha la
+/// coppia 0 e 1.
+pub const SPRITES: [usize; SLOTS] = [2, 4, 6];
+pub const SLOTS: usize = 3;
 
 /// Mette gli animaletti `critters` negli sprite liberi, nell'ordine in cui arrivano; quelli in più
 /// non si vedono.

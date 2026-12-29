@@ -28,6 +28,12 @@ pub const PALETTE: [Colour; 7] = [
     0xFF_FFFF, // 7 occhio e riflesso
 ];
 
+/// Ogni colore di [`PALETTE`] nei colori degli sprite, condivisi con gli animaletti di Sunny Land
+/// (ADR 0041): l'indice da 1 in [`crate::creatures::PALETTE`]. Il contorno e la pupilla vanno nel
+/// contorno di Sunny Land, l'ombra e il corpo nei due blu dell'opossum, la pancia nella luce delle
+/// piume, la guancia nel rosa.
+pub const IN_SPRITES: [u8; 7] = [1, 1, 4, 5, 14, 6, 3];
+
 /// Il corpo senza zampe, in piedi: la riga 19 è la pancia che poggia sulle zampe.
 pub const BODY: [&str; HEIGHT] = [
     "................................",

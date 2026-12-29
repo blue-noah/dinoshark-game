@@ -10,8 +10,8 @@ use dinoshark_core::{Food, Level, Species, Tile};
 mod drawings;
 
 pub use drawings::{
-    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, DINOSHARK_COLORS, HORIZON_LINE, MIDDLE_LINE,
-    MOMENTS, SCENERY_COLORS,
+    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, EAGLE, EAGLE_DEMON, FROG, FROG_DEMON, HORIZON_LINE,
+    MIDDLE_LINE, MOMENTS, OPOSSUM, OPOSSUM_DEMON, SCENERY_COLORS, SPRITE_COLORS,
 };
 
 /// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
@@ -272,7 +272,7 @@ impl Pose {
     pub const WALK: [Self; 4] = [Self::Walk0, Self::Walk1, Self::Walk2, Self::Walk3];
 
     /// Il disegno del dinoshark in questa posa, girato a destra: 32 × 24 punti, con i colori di
-    /// [`DINOSHARK_COLORS`].
+    /// [`SPRITE_COLORS`].
     #[must_use]
     pub const fn drawing(self) -> &'static [&'static str; 24] {
         match self {
@@ -288,35 +288,59 @@ impl Pose {
     }
 }
 
-/// Il disegno di un animaletto, girato a destra, con i suoi tre colori.
+/// Gli animaletti di Sunny Land (ADR 0041): ogni specie del gioco ne prende uno, secondo come si
+/// muove.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CritterArt {
-    pub colours: [u32; 3],
-    pub rows: &'static [&'static str; 24],
+pub enum Creature {
+    Opossum,
+    Frog,
+    Eagle,
 }
 
-/// Il disegno di un animaletto di quella specie, demoniaco o tornato normale.
-#[must_use]
-pub const fn critter(species: Species, demonic: bool) -> CritterArt {
-    use drawings::{
-        CRAB, CRAB_COLORS, CRAB_DEMON, CRAB_DEMON_COLORS, HEDGEHOG, HEDGEHOG_COLORS,
-        HEDGEHOG_DEMON, HEDGEHOG_DEMON_COLORS, IMP, IMP_COLORS, IMP_DEMON, IMP_DEMON_COLORS,
-        PENGUIN, PENGUIN_COLORS, PENGUIN_DEMON, PENGUIN_DEMON_COLORS, SNAIL, SNAIL_COLORS,
-        SNAIL_DEMON, SNAIL_DEMON_COLORS,
-    };
-    let (colours, rows) = match (species, demonic) {
-        (Species::Crab, false) => (CRAB_COLORS, &CRAB),
-        (Species::Crab, true) => (CRAB_DEMON_COLORS, &CRAB_DEMON),
-        (Species::Snail, false) => (SNAIL_COLORS, &SNAIL),
-        (Species::Snail, true) => (SNAIL_DEMON_COLORS, &SNAIL_DEMON),
-        (Species::Imp, false) => (IMP_COLORS, &IMP),
-        (Species::Imp, true) => (IMP_DEMON_COLORS, &IMP_DEMON),
-        (Species::Hedgehog, false) => (HEDGEHOG_COLORS, &HEDGEHOG),
-        (Species::Hedgehog, true) => (HEDGEHOG_DEMON_COLORS, &HEDGEHOG_DEMON),
-        (Species::Penguin, false) => (PENGUIN_COLORS, &PENGUIN),
-        (Species::Penguin, true) => (PENGUIN_DEMON_COLORS, &PENGUIN_DEMON),
-    };
-    CritterArt { colours, rows }
+impl Creature {
+    pub const ALL: [Self; 3] = [Self::Opossum, Self::Frog, Self::Eagle];
+
+    /// L'animaletto di una specie: il folletto vola, come l'aquila; il granchio e il riccio
+    /// corrono, come l'opossum; la lumaca e il pinguino vanno piano, a salti come la rana.
+    #[must_use]
+    pub const fn of(species: Species) -> Self {
+        match species {
+            Species::Imp => Self::Eagle,
+            Species::Crab | Species::Hedgehog => Self::Opossum,
+            Species::Snail | Species::Penguin => Self::Frog,
+        }
+    }
+
+    /// I quadri dell'animaletto.
+    #[must_use]
+    pub const fn frames(self) -> usize {
+        match self {
+            Self::Opossum => drawings::OPOSSUM.len(),
+            Self::Frog => drawings::FROG.len(),
+            Self::Eagle => drawings::EAGLE.len(),
+        }
+    }
+
+    /// La larghezza e l'altezza dei disegni, in punti.
+    #[must_use]
+    pub const fn size(self) -> (usize, usize) {
+        match self {
+            Self::Opossum => (drawings::OPOSSUM_0[0].len(), drawings::OPOSSUM_0.len()),
+            Self::Frog => (drawings::FROG_0[0].len(), drawings::FROG_0.len()),
+            Self::Eagle => (drawings::EAGLE_0[0].len(), drawings::EAGLE_0.len()),
+        }
+    }
+
+    /// Il quadro da mostrare: l'opossum corre con i passi, un quadro ogni 4 punti di strada; la rana
+    /// salta e l'aquila batte le ali col tempo, un quadro ogni 6 quadri dello schermo.
+    #[must_use]
+    pub fn frame(self, x: i32, time: u32) -> usize {
+        let step = match self {
+            Self::Opossum => x.unsigned_abs() / 4,
+            Self::Frog | Self::Eagle => time / 6,
+        };
+        usize::try_from(step).unwrap_or(0) % self.frames()
+    }
 }
 
 /// I simboli dei disegni, come li scrive `amiga/artgen`: `.` vale 0, poi uno per colore fino al

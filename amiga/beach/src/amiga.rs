@@ -13,13 +13,13 @@ use dinoshark_amiga_rt::{frames, print};
 use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
-use crate::TILE;
-use crate::art::{MOMENTS, critter, food_stamp, tile_stamp};
+use crate::art::{Creature, MOMENTS, food_stamp, tile_stamp};
 use crate::backdrop;
+use crate::bank;
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
-use crate::gallery::{DINOSHARK_WIDTH, Gallery, ROWS};
+use crate::gallery::{DINOSHARK_WIDTH, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::light;
 use crate::pilot::Pilot;
@@ -182,44 +182,34 @@ impl Drop for Chip {
     }
 }
 
-/// Le parole degli otto sprite in Chip, uno dopo l'altro: 0 e 1 i pezzi del dinoshark, gli altri
-/// gli animaletti (vedi [`SPRITES`]). Di ognuno si ricorda quali dati ha già, per non ricopiarli in
-/// Chip, che sull'A1200 di serie è lenta, finché non cambiano.
+/// Tutti i quadri degli sprite in Chip (vedi [`bank`]), e dove punta ogni sprite in questo quadro.
 struct Sprites {
     chip: Chip,
-    drawn: [usize; 8],
+    shown: [usize; 8],
 }
 
 impl Sprites {
-    const EACH: usize = sprite::words(ROWS);
-    const WORDS: usize = 8 * Self::EACH;
-
-    /// Gli indirizzi degli otto sprite.
+    /// Gli indirizzi degli otto sprite in questo quadro.
     fn pointers(&self) -> [u32; 8] {
-        core::array::from_fn(|index| {
-            self.chip.address + u32::try_from(2 * index * Self::EACH).unwrap_or(0)
-        })
+        self.shown
+            .map(|at| self.chip.address + u32::try_from(2 * at).unwrap_or(0))
     }
 
-    fn sprite(&mut self, index: usize) -> &mut [u16] {
-        &mut self.chip.words()[index * Self::EACH..(index + 1) * Self::EACH]
-    }
-
-    /// Mostra nello sprite `index` i dati `data` nel punto `(x, y)`: li copia solo se sono nuovi.
-    fn show(&mut self, index: usize, data: &'static [u16], x: i32, y: i32, attach: bool) {
-        let key = data.as_ptr() as usize;
-        if self.drawn[index] == key {
-            sprite::move_to(
-                self.sprite(index),
-                data.len() / sprite::ROW_WORDS,
-                x,
-                y,
-                attach,
-            );
-        } else {
-            self.drawn[index] = key;
-            sprite::place(self.sprite(index), data, x, y, attach);
+    /// Mostra nella coppia che comincia dallo sprite `first` il quadro che comincia alla parola `at`
+    /// della serie, alto `rows` righe, con l'angolo in alto a sinistra nel punto `place`.
+    fn show(&mut self, first: usize, at: usize, rows: usize, place: (i32, i32)) {
+        let length = sprite::words(rows);
+        for piece in 0..2 {
+            let start = at + piece * length;
+            bank::move_to(self.chip.words(), start, rows, place, piece == 1);
+            self.shown[first + piece] = start;
         }
+    }
+
+    /// Spegne la coppia che comincia dallo sprite `first`.
+    fn hide(&mut self, first: usize) {
+        self.shown[first] = bank::BLANK;
+        self.shown[first + 1] = bank::BLANK;
     }
 }
 
@@ -332,9 +322,10 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = Chip::new(exec, geometry.bytes())?;
     let mut sprites = Sprites {
-        chip: Chip::new(exec, 2 * Sprites::WORDS)?,
-        drawn: [0; 8],
+        chip: Chip::new(exec, 2 * bank::WORDS)?,
+        shown: [bank::BLANK; 8],
     };
+    bank::fill(sprites.chip.words());
     paint_level(planes.bytes(), geometry, &level);
     let mut background = Chip::new(exec, backdrop::BYTES)?;
     backdrop::paint(background.bytes());
@@ -398,7 +389,6 @@ struct Day {
     erased: alloc::vec::Vec<bool>,
     facing_right: bool,
     gait: Gait,
-    gallery: Gallery,
     frames: u32,
     /// I bitplane dello sfondo, in Chip.
     background: u32,
@@ -423,7 +413,6 @@ impl Day {
             erased,
             facing_right: true,
             gait: Gait::default(),
-            gallery: Gallery,
             frames: 0,
             background: 0,
             night: 0,
@@ -516,46 +505,56 @@ impl Day {
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata, gli sprite 0 e 1.
         let pose = self.gait.pose(dinoshark);
-        let pieces = self.gallery.dinoshark(pose, self.facing_right);
         let half = i32::try_from(DINOSHARK_WIDTH / 2).unwrap_or(0);
-        let (left, top) = (x - scroll - half, feet - SPRITE_ROWS);
-        for (index, piece) in pieces.into_iter().enumerate() {
-            sprites.show(index, piece, left, top, index == 1);
-        }
+        let place = (x - scroll - half, feet - SPRITE_ROWS);
+        sprites.show(0, bank::dinoshark(pose, self.facing_right), ROWS, place);
 
+        // Ogni animaletto, centrato su `x`, poggia l'ultima riga del suo disegno sulla riga sopra
+        // `feet`.
+        let time = self.frames;
         let shown = self.simulation.critters().iter().filter_map(|critter| {
             let (x, feet) = screen_point(critter.position);
+            let creature = Creature::of(critter.species);
+            let (width, height) = creature.size();
+            let (width, height) = (
+                i32::try_from(width).unwrap_or(0),
+                i32::try_from(height).unwrap_or(0),
+            );
+            let frame = creature.frame(x, time);
             let (x, feet) = (x - scroll, feet + lift);
-            (-TILE / 2..crate::SCREEN_WIDTH + TILE / 2)
+            (-width / 2..crate::SCREEN_WIDTH + width / 2)
                 .contains(&x)
                 .then_some(Shown {
                     kind: Kind {
                         species: critter.species,
                         demonic: critter.demonic,
                     },
-                    x: x - SPRITE_ROWS / 2,
-                    y: feet - SPRITE_ROWS,
+                    frame,
+                    x: x - width / 2,
+                    y: feet - height,
                     facing_right: critter.direction >= 0,
                 })
         });
         let slots = cast(shown);
-        let colours = slots.map(|slot| {
-            slot.map_or([0; 3], |shown| {
-                critter(shown.kind.species, shown.kind.demonic).colours
-            })
-        });
         let moment = light::moment(self.simulation.day_progress(), self.night);
         self.light(copper, layout, moment);
-        copper::paint_critters(copper.words(), layout, colours, MOMENTS[moment].light);
-        for (sprite, slot) in SPRITES.into_iter().zip(slots) {
+        for (pair, (sprite, slot)) in SPRITES.into_iter().zip(slots).enumerate() {
             match slot {
                 Some(shown) => {
-                    let data = self.gallery.critter(shown.kind, shown.facing_right);
-                    sprites.show(sprite, data, shown.x, shown.y, false);
+                    let creature = Creature::of(shown.kind.species);
+                    let at = bank::critter(
+                        pair,
+                        creature,
+                        shown.kind.demonic,
+                        shown.frame,
+                        shown.facing_right,
+                    );
+                    sprites.show(sprite, at, creature.size().1, (shown.x, shown.y));
                 }
-                None => sprite::hide(sprites.sprite(sprite)),
+                None => sprites.hide(sprite),
             }
         }
+        copper::point_sprites(copper.words(), layout, sprites.pointers());
     }
 
     /// Cancella dai bitplane i cibi mangiati da poco.

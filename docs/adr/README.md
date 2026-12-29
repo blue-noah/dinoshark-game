@@ -41,3 +41,4 @@
 | [0038](0038-dinoshark-disegnato-a-mano.md) | Il dinoshark dell'Amiga disegnato a mano |
 | [0039](0039-caselle-da-32-con-sunny-land.md) | Le caselle dell'Amiga da 32 punti, con la terra di Sunny Land |
 | [0040](0040-sprite-larghi-64.md) | Gli sprite dell'Amiga larghi 64 punti |
+| [0041](0041-animaletti-di-sunny-land.md) | Gli animaletti dell'Amiga da Sunny Land, in coppie di sprite agganciati |
