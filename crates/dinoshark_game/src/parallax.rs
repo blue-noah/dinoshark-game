@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 
 use crate::art::Art;
-use crate::daylight::{Daylight, HORIZON_Y, blend, light, sky};
+use crate::daylight::{Daylight, HORIZON_Y, blend, light, sky, sunset};
 use crate::place::Place;
 
 /// Un piano dello sfondo.
@@ -32,6 +32,10 @@ pub struct Layer {
     pub blur: u8,
     /// Quanto sale e scende piano, in caselle: il mare che si gonfia.
     pub swell: f32,
+    /// Quanto sale al tramonto, in caselle: le nuvole si alzano e lasciano vedere il sole.
+    pub climb: f32,
+    /// Se si accende solo al tramonto, con i suoi colori: il cielo che si specchia nel mare.
+    pub glow: bool,
 }
 
 const fn layer(
@@ -53,6 +57,8 @@ const fn layer(
         drift,
         blur: 0,
         swell: 0.0,
+        climb: 0.0,
+        glow: false,
     }
 }
 
@@ -62,7 +68,7 @@ pub const UNITS_PER_TILE: f32 = 64.0;
 pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 
 /// La spiaggia del mondo rosso, dal piano più lontano al primo piano.
-pub const BEACH: [Layer; 9] = [
+pub const BEACH: [Layer; 10] = [
     Layer {
         blur: 2,
         ..layer(
@@ -89,6 +95,7 @@ pub const BEACH: [Layer; 9] = [
     },
     Layer {
         blur: 1,
+        climb: 1.7,
         ..layer(
             "art/beach/clouds_near.svg",
             Vec2::new(0.16, HORIZON_RISE),
@@ -109,6 +116,22 @@ pub const BEACH: [Layer; 9] = [
             HORIZON_Y - SEA_UNITS / UNITS_PER_TILE,
             -50.0,
             0.15,
+            0.0,
+        )
+    },
+    // La luce moltiplica i colori, e il verde acqua con l'arancione darebbe un verde oliva: al
+    // tramonto il mare prende i colori del cielo da questo velo (ADR 0053).
+    Layer {
+        blur: 1,
+        swell: 0.03,
+        glow: true,
+        ..layer(
+            "art/beach/sea_sunset.svg",
+            Vec2::new(0.22, HORIZON_RISE),
+            SEA_UNITS,
+            HORIZON_Y - SEA_UNITS / UNITS_PER_TILE,
+            -49.5,
+            0.0,
             0.0,
         )
     },
@@ -437,9 +460,13 @@ pub fn copy_x(camera_x: f32, factor: f32, width: f32, copy: usize, drifted: f32)
     camera_x - MAX_VIEW_WIDTH / 2.0 - scroll + width * (copy + 0.5)
 }
 
-/// Il colore con cui tingere un piano: la luce del momento, velata dall'orizzonte se è lontano.
+/// Il colore con cui tingere un piano: la luce del momento, velata dall'orizzonte se è lontano. Un
+/// piano del tramonto ha già i suoi colori: compare e sparisce con il tramonto.
 #[must_use]
 pub fn layer_tint(layer: &Layer, progress: f32, darkness: f32) -> Color {
+    if layer.glow {
+        return Color::WHITE.with_alpha(sunset(progress, darkness));
+    }
     let horizon = sky(progress, darkness).horizon;
     blend(light(progress, darkness), horizon, layer.haze)
 }
@@ -507,9 +534,11 @@ fn spawn_backdrop(
 
 fn scroll_backdrop(
     time: Res<Time>,
+    daylight: Res<Daylight>,
     camera: Single<&Transform, (With<Camera2d>, Without<Backdrop>)>,
     mut copies: Query<(&Backdrop, &mut Transform)>,
 ) {
+    let sunset = sunset(daylight.progress, daylight.darkness);
     for (backdrop, mut transform) in &mut copies {
         let layer = backdrop.spec();
         transform.translation.x = copy_x(
@@ -520,7 +549,8 @@ fn scroll_backdrop(
             layer.drift * time.elapsed_secs(),
         );
         transform.translation.y = layer_y(layer.bottom, camera.translation.y, layer.factor.y)
-            + layer.swell * swell(time.elapsed_secs(), backdrop.layer);
+            + layer.swell * swell(time.elapsed_secs(), backdrop.layer)
+            + layer.climb * sunset;
     }
 }
 

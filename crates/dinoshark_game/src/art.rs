@@ -189,6 +189,33 @@ impl Art {
         )
     }
 
+    /// Se è caricata la terra dei soli posti `wanted`.
+    #[must_use]
+    pub fn has_grounds(&self, wanted: &[Place]) -> bool {
+        Place::ALL.iter().all(|place| {
+            let loaded = self.grounds.get(place.index());
+            loaded.is_some_and(|tiles| !tiles.is_empty()) == wanted.contains(place)
+        })
+    }
+
+    /// Tiene la terra dei soli posti `wanted`: chiede con `load` quella che manca e lascia andare
+    /// l'altra (ADR 0053).
+    pub fn keep_grounds(&mut self, wanted: &[Place], load: impl Fn(String) -> Handle<Image>) {
+        self.grounds.resize(Place::ALL.len(), Vec::new());
+        for place in Place::ALL {
+            let tiles = &mut self.grounds[place.index()];
+            if !wanted.contains(&place) {
+                tiles.clear();
+            } else if tiles.is_empty() {
+                let variants = 0..GROUND_VARIANTS;
+                tiles.extend(variants.flat_map(|variant| {
+                    let load = &load;
+                    (0..GROUND_OPENINGS).map(move |open| load(ground_path(place, open, variant)))
+                }));
+            }
+        }
+    }
+
     /// Il piano `index` dello sfondo del posto.
     #[must_use]
     pub fn layer(&self, place: Place, index: usize) -> Handle<Image> {
@@ -298,17 +325,6 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         snowflake: plain("art/snowflake.svg"),
         bubble: plain("art/bubble.svg"),
         plate: rounded("art/plate.svg"),
-        grounds: Place::ALL
-            .map(|place| {
-                let rounded = &rounded;
-                (0..GROUND_VARIANTS)
-                    .flat_map(|variant| {
-                        (0..GROUND_OPENINGS)
-                            .map(move |open| rounded(&ground_path(place, open, variant)))
-                    })
-                    .collect()
-            })
-            .to_vec(),
         bridge: rounded("art/bridge.svg"),
         bridge_end: rounded("art/bridge_end.svg"),
         touch_stick: plain("art/touch_stick.svg"),
@@ -336,7 +352,8 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
                     .collect()
             })
             .to_vec(),
-        // I cibi e gli animaletti si caricano con il livello.
+        // La terra si carica con il posto, i cibi e gli animaletti con il livello.
+        grounds: Vec::new(),
         foods: Vec::new(),
         critters: Vec::new(),
     }

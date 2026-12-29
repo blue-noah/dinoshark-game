@@ -17,6 +17,7 @@ pub mod drawing;
 pub mod feedback;
 pub mod food;
 pub mod frame;
+pub mod ground;
 pub mod input;
 pub mod level_asset;
 pub mod map;
@@ -65,7 +66,7 @@ impl Plugin for GamePlugin {
             anim::AnimPlugin,
             bridge::BridgePlugin,
             critter::CritterPlugin,
-            food::FoodPlugin,
+            (food::FoodPlugin, ground::GroundPlugin),
             shake::ShakePlugin,
             bedtime::BedtimePlugin,
             shadow::ShadowPlugin,

@@ -7,21 +7,36 @@
     </linearGradient>
     <linearGradient id="line" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.3" stop-color="#fffbe8" stop-opacity="0.9"/>
+      <stop offset="0.7" stop-color="#fffbe8" stop-opacity="0.9"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
     <mask id="down"><rect width="128" height="256" fill="url(#fade)"/></mask>
   </defs>
   <g fill="url(#line)" mask="url(#down)">
-    <ellipse cx="64" cy="6" rx="62" ry="4"/>
-    <ellipse cx="60" cy="22" rx="50" ry="3.5"/>
-    <ellipse cx="68" cy="40" rx="44" ry="3.5"/>
-    <ellipse cx="62" cy="60" rx="38" ry="3"/>
-    <ellipse cx="66" cy="84" rx="32" ry="3"/>
-    <ellipse cx="60" cy="110" rx="28" ry="2.5"/>
-    <ellipse cx="66" cy="140" rx="22" ry="2.5"/>
-    <ellipse cx="62" cy="172" rx="18" ry="2"/>
-    <ellipse cx="65" cy="206" rx="14" ry="2"/>
-    <ellipse cx="63" cy="240" rx="10" ry="1.5"/>
+    <ellipse cx="62.8" cy="5.0" rx="58.9" ry="3.3"/>
+    <ellipse cx="62.0" cy="15.2" rx="56.7" ry="3.4"/>
+    <ellipse cx="103.7" cy="21.0" rx="19.8" ry="2.0"/>
+    <ellipse cx="63.9" cy="26.0" rx="54.3" ry="3.5"/>
+    <ellipse cx="61.3" cy="37.3" rx="51.8" ry="3.6"/>
+    <ellipse cx="27.7" cy="43.5" rx="18.1" ry="2.2"/>
+    <ellipse cx="63.3" cy="49.2" rx="49.3" ry="3.8"/>
+    <ellipse cx="67.5" cy="61.6" rx="46.6" ry="3.9"/>
+    <ellipse cx="31.4" cy="68.3" rx="16.3" ry="2.4"/>
+    <ellipse cx="61.4" cy="74.7" rx="43.8" ry="4.1"/>
+    <ellipse cx="64.4" cy="88.5" rx="40.9" ry="4.3"/>
+    <ellipse cx="92.6" cy="95.7" rx="14.3" ry="2.6"/>
+    <ellipse cx="67.2" cy="102.9" rx="37.8" ry="4.4"/>
+    <ellipse cx="68.1" cy="118.0" rx="34.6" ry="4.6"/>
+    <ellipse cx="88.2" cy="125.9" rx="12.1" ry="2.8"/>
+    <ellipse cx="60.1" cy="133.9" rx="31.3" ry="4.8"/>
+    <ellipse cx="70.3" cy="150.6" rx="27.9" ry="5.0"/>
+    <ellipse cx="83.5" cy="159.1" rx="9.8" ry="3.0"/>
+    <ellipse cx="68.8" cy="168.2" rx="24.3" ry="5.2"/>
+    <ellipse cx="58.7" cy="186.6" rx="20.6" ry="5.4"/>
+    <ellipse cx="78.4" cy="195.8" rx="7.2" ry="3.3"/>
+    <ellipse cx="60.1" cy="205.9" rx="16.8" ry="5.7"/>
+    <ellipse cx="71.4" cy="226.2" rx="12.8" ry="5.9"/>
+    <ellipse cx="73.0" cy="236.2" rx="4.5" ry="3.5"/>
   </g>
 </svg>

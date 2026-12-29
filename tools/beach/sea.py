@@ -32,6 +32,24 @@ def sea(note):
     return sheet
 
 
+def sea_sunset(note):
+    """Il cielo del tramonto nel mare: oro sotto l'orizzonte, poi rosa, viola verso la riva."""
+    sheet = Sheet((0, 0, WIDTH, 384), note)
+    glow = sheet.linear(0, 384, (0, "#ffd49a", 0), (0.012, "#ffc98e", 0.92), (0.055, "#fbab84", 0.92),
+                        (0.13, "#df858f", 0.9), (0.24, "#a86e9c", 0.88), (0.45, "#735f98", 0.88),
+                        (1, "#4f4f88", 0.9))
+    sheet.add(f'<rect width="{WIDTH}" height="384" fill="{glow}"/>')
+    # Le onde prendono il cielo da una parte e l'ombra dall'altra.
+    dice = random.Random(23)
+    warm = sheet.radial((0, "#ffd2a0", 0.55), (1, "#ffc08c", 0))
+    cool = sheet.radial((0, "#7c5a94", 0.34), (1, "#7c5a94", 0))
+    for index in range(44):
+        y = 12 + 180 * dice.random() ** 1.3
+        x, rx, ry = dice.uniform(0, WIDTH), 50 + y * dice.uniform(0.5, 1), 1.6 + y * 0.04
+        sheet.around(x - rx, x + rx, oval(x, y, rx, ry, cool if index % 3 == 0 else warm))
+    return sheet
+
+
 def sea_glints(note):
     sheet = Sheet((0, 0, WIDTH, 208), note)
     wide = sheet.radial((0, "#ffffff", 0.75), (0.35, "#f4fff2", 0.45), (1, "#e6fbee", 0))

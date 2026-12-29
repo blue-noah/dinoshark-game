@@ -60,7 +60,7 @@ const fn units(x: f32, y: f32) -> Vec2 {
 
 /// Le palme tra la duna di dietro e quella davanti.
 pub const BEACH_GROVE: Grove = Grove {
-    layer: 6,
+    layer: 7,
     trunk_path: "art/beach/palm_trunk.svg",
     crown_path: "art/beach/palm_crown.svg",
     trunk: units(112.0, 216.0),

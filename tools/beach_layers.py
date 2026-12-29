@@ -17,6 +17,7 @@ DRAWINGS = {
     "clouds_near": sky.clouds_near,
     "islands": sky.islands,
     "sea": sea.sea,
+    "sea_sunset": sea.sea_sunset,
     "sea_glints": sea.sea_glints,
     "sea_waves": sea.sea_waves,
     "dunes_back": sand.dunes_back,
