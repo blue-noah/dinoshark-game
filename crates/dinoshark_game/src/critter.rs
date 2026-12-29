@@ -7,11 +7,10 @@ use bevy::prelude::*;
 use dinoshark_core::{Event, Level, Species};
 
 use crate::art::{Art, CRITTER_FRAMES};
-use crate::day::{Day, DayEvent, Journey, level_of};
+use crate::day::{Day, DayEvent, Journey, tomorrow};
 use crate::drawing::{self, SvgSettings};
 use crate::feedback::{STRETCH, Wobble, spawn_rainbow_sparkles};
 use crate::level_asset::{LevelSource, Levels};
-use crate::place::Place;
 use crate::view::TILES_PER_UNIT;
 
 /// Grandezza del disegno di un animaletto, in caselle: 192 × 160 unità, nelle stesse proporzioni
@@ -133,17 +132,12 @@ fn load_critters(
     assets: Res<AssetServer>,
     mut art: ResMut<Art>,
 ) {
-    let tomorrow = journey
-        .filter(|_| day.simulation.day_over())
-        .and_then(|journey| {
-            let days = journey.0.days_completed() + 1;
-            level_of(
-                Place::of_day(days),
-                Place::variant_of_day(days),
-                levels.as_deref(),
-                sources.as_deref(),
-            )
-        });
+    let tomorrow = tomorrow(
+        &day,
+        journey.as_deref(),
+        levels.as_deref(),
+        sources.as_deref(),
+    );
     let wanted = wanted(day.simulation.level(), tomorrow.as_ref());
     if !art.has_critters(&wanted) {
         // Le luci sono già nel disegno, come nel dinoshark: niente volume calcolato.

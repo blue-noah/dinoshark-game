@@ -53,8 +53,8 @@ pub struct Art {
     /// I piani dello sfondo di ogni posto, nello stesso ordine di [`Place::ALL`] e di
     /// [`Place::layers`].
     pub layers: Vec<Vec<Handle<Image>>>,
-    /// Nello stesso ordine di [`Food::ALL`].
-    pub foods: Vec<Handle<Image>>,
+    /// I fotogrammi dei cibi che servono adesso (vedi [`Art::keep_foods`]).
+    pub foods: Vec<FoodArt>,
     /// I fotogrammi degli animaletti che servono adesso (vedi [`Art::keep_critters`]).
     pub critters: Vec<CritterArt>,
 }
@@ -67,15 +67,46 @@ pub struct CritterArt {
     pub demonic: Vec<Handle<Image>>,
 }
 
+/// I fotogrammi di un cibo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoodArt {
+    pub food: Food,
+    pub frames: Vec<Handle<Image>>,
+}
+
 impl Art {
-    /// Il disegno di un cibo; quello vuoto se il cibo non ha ancora un disegno caricato.
+    /// Il fotogramma `frame` di un cibo, 0 a riposo; quello vuoto se il cibo non è caricato.
     #[must_use]
-    pub fn food(&self, food: Food) -> Handle<Image> {
-        let index = Food::ALL.iter().position(|candidate| *candidate == food);
-        index
-            .and_then(|index| self.foods.get(index))
+    pub fn food(&self, food: Food, frame: usize) -> Handle<Image> {
+        self.foods
+            .iter()
+            .find(|art| art.food == food)
+            .and_then(|art| art.frames.get(frame))
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// Se sono caricati proprio i cibi `wanted`, in qualunque ordine.
+    #[must_use]
+    pub fn has_foods(&self, wanted: &[Food]) -> bool {
+        self.foods.len() == wanted.len() && self.foods.iter().all(|art| wanted.contains(&art.food))
+    }
+
+    /// Tiene i fotogrammi dei soli cibi `wanted`: chiede con `load` quelli che mancano e lascia
+    /// andare gli altri (ADR 0051).
+    pub fn keep_foods(&mut self, wanted: &[Food], load: impl Fn(String) -> Handle<Image>) {
+        self.foods.retain(|art| wanted.contains(&art.food));
+        for food in wanted {
+            if self.foods.iter().any(|art| art.food == *food) {
+                continue;
+            }
+            self.foods.push(FoodArt {
+                food: *food,
+                frames: (0..FOOD_FRAMES)
+                    .map(|frame| load(food_path(*food, frame)))
+                    .collect(),
+            });
+        }
     }
 
     /// Il fotogramma `frame` di un animaletto, demoniaco o normale; quello vuoto se la sua specie
@@ -195,10 +226,13 @@ fn pick(drawings: &[Vec<Handle<Image>>], place: Place, index: usize) -> Handle<I
 /// I fotogrammi del letto.
 pub const BED_FRAMES: usize = 8;
 
-/// Il percorso del disegno di un cibo, dentro `assets`.
+/// I fotogrammi del movimento di un cibo.
+pub const FOOD_FRAMES: usize = 8;
+
+/// Il percorso di un fotogramma di un cibo, dentro `assets`.
 #[must_use]
-pub fn food_path(food: Food) -> String {
-    format!("art/food/{}.svg", food.name())
+pub fn food_path(food: Food, frame: usize) -> String {
+    format!("art/food/{}_{frame}.svg", food.name())
 }
 
 /// I fotogrammi del ciclo di un animaletto: un passo intero, o un battito d'ali.
@@ -302,11 +336,8 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
                     .collect()
             })
             .to_vec(),
-        foods: Food::ALL
-            .into_iter()
-            .map(|food| rounded(&food_path(food)))
-            .collect(),
-        // Quelli degli animaletti si caricano con il livello.
+        // I cibi e gli animaletti si caricano con il livello.
+        foods: Vec::new(),
         critters: Vec::new(),
     }
 }

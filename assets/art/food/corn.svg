@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Pannocchia -->
-  <path d="M64 18 Q90 30 88 76 Q86 108 64 118 Q42 108 40 76 Q38 30 64 18 Z" fill="#ffd43b" stroke="#b8920f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-  <g fill="#ffe680"><circle cx="56" cy="44" r="5"/><circle cx="72" cy="44" r="5"/><circle cx="56" cy="62" r="5"/><circle cx="72" cy="62" r="5"/><circle cx="56" cy="80" r="5"/><circle cx="72" cy="80" r="5"/></g>
-  <path d="M64 120 Q30 104 26 64 Q44 84 56 112 Z M64 120 Q98 104 102 64 Q84 84 72 112 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-</svg>

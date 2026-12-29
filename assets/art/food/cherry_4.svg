@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-3 -6 134 134">
+  <!-- Generato da tools/food_frames.py: non modificarlo a mano. -->
+  <defs>
+    <radialGradient id="d1" gradientUnits="userSpaceOnUse" cx="85.26" cy="80.34" r="37.95"><stop offset="0" stop-color="#f4626a"/><stop offset="0.42" stop-color="#bf2038"/><stop offset="0.72" stop-color="#bf2038"/><stop offset="1" stop-color="#661030"/></radialGradient>
+    <clipPath id="d2"><path d="M 95 71.14 C 107.8 62.4 118.84 76.2 117 92.3 C 115.16 107.25 104.35 113 94 113 C 82.5 113 72.15 106.1 71 91.84 C 69.62 76.2 81.35 62.4 95 71.14 Z"/></clipPath>
+    <radialGradient id="d3" gradientUnits="userSpaceOnUse" cx="95" cy="72.06" r="13.8"><stop offset="0" stop-color="#4a0c26" stop-opacity="0.85"/><stop offset="0.5" stop-color="#4a0c26" stop-opacity="0.45"/><stop offset="1" stop-color="#4a0c26" stop-opacity="0"/></radialGradient>
+    <radialGradient id="d4" gradientUnits="userSpaceOnUse" cx="31.31" cy="83.29" r="42.07"><stop offset="0" stop-color="#ff7a72"/><stop offset="0.42" stop-color="#d8263c"/><stop offset="0.72" stop-color="#d8263c"/><stop offset="1" stop-color="#7d1434"/></radialGradient>
+    <clipPath id="d5"><path d="M 42 73.09 C 56.3 63.4 68.54 78.7 66.5 96.55 C 64.46 113.12 52.48 119.5 41 119.5 C 28.25 119.5 16.78 111.85 15.5 96.04 C 13.97 78.7 26.98 63.4 42 73.09 Z"/></clipPath>
+    <radialGradient id="d6" gradientUnits="userSpaceOnUse" cx="42" cy="74.11" r="15.3"><stop offset="0" stop-color="#4a0c26" stop-opacity="0.85"/><stop offset="0.5" stop-color="#4a0c26" stop-opacity="0.45"/><stop offset="1" stop-color="#4a0c26" stop-opacity="0"/></radialGradient>
+    <linearGradient id="d7" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="60" y2="0"><stop offset="0" stop-color="#2a7d3c"/><stop offset="0.35" stop-color="#53b339"/><stop offset="1" stop-color="#53b339"/></linearGradient>
+    <clipPath id="d8"><path d="M 0 -0.81 C 12 -10.84 37.2 -10.63 60 0C 43.2 21.09 14.4 21.55 0 0.81 Z"/></clipPath>
+  </defs>
+  <g transform="rotate(2.41 73 13)">
+  <path d="M73 13 C76 34 82 54 91 73" fill="none" stroke="#2b2c4a" stroke-width="9.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M73 13 C76 34 82 54 91 73" fill="none" stroke="#1f6440" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(-0.42 -0.25)">
+  <path d="M73 13 C76 34 82 54 91 73" fill="none" stroke="#3a9a40" stroke-width="3.02" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(-0.84 -0.5)">
+  <path d="M73 13 C76 34 82 54 91 73" fill="none" stroke="#7ccb4a" stroke-width="1.09" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  </g>
+  <path d="M 95 71.14 C 107.8 62.4 118.84 76.2 117 92.3 C 115.16 107.25 104.35 113 94 113 C 82.5 113 72.15 106.1 71 91.84 C 69.62 76.2 81.35 62.4 95 71.14 Z" fill="url(#d1)"/>
+  <g clip-path="url(#d2)">
+  <ellipse cx="95" cy="72.06" rx="13.8" ry="6.9" fill="url(#d3)"/>
+  <g opacity="0.25" transform="translate(-1.15 -1.38)">
+  <path d="M 95 71.14 C 107.8 62.4 118.84 76.2 117 92.3 C 115.16 107.25 104.35 113 94 113 C 82.5 113 72.15 106.1 71 91.84 C 69.62 76.2 81.35 62.4 95 71.14 Z" fill="none" stroke="#661030" stroke-width="9.66" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g opacity="0.41" transform="translate(-1.15 -1.38)">
+  <path d="M 95 71.14 C 107.8 62.4 118.84 76.2 117 92.3 C 115.16 107.25 104.35 113 94 113 C 82.5 113 72.15 106.1 71 91.84 C 69.62 76.2 81.35 62.4 95 71.14 Z" fill="none" stroke="#661030" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g opacity="0.55" transform="translate(4.4 4.6)">
+  <path d="M 95 71.14 C 107.8 62.4 118.84 76.2 117 92.3 C 115.16 107.25 104.35 113 94 113 C 82.5 113 72.15 106.1 71 91.84 C 69.62 76.2 81.35 62.4 95 71.14 Z" fill="none" stroke="#f4626a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  </g>
+  <path d="M 95 71.14 C 107.8 62.4 118.84 76.2 117 92.3 C 115.16 107.25 104.35 113 94 113 C 82.5 113 72.15 106.1 71 91.84 C 69.62 76.2 81.35 62.4 95 71.14 Z" fill="none" stroke="#2b2c4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 95.4 72.52 L 95 67.46" fill="none" stroke="#2b2c4a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 95.4 72.52 L 95 67.46" fill="none" stroke="#1f6440" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(-0.42 -0.25)">
+  <path d="M 95.4 72.52 L 95 67.46" fill="none" stroke="#3a9a40" stroke-width="3.02" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(-0.84 -0.5)">
+  <path d="M 95.4 72.52 L 95 67.46" fill="none" stroke="#7ccb4a" stroke-width="1.09" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  </g>
+  <g opacity="0.95" transform="translate(85.26 85.86) rotate(0) scale(0.77)">
+  <path d="M-7 4 C-8 -4 -1 -11 7 -10.5 C10.5 -10 9.5 -6.5 6.5 -5.5 C1 -3.6 -1.5 0 -2.4 4 C-3.2 7.4 -6.7 7.4 -7 4 Z" fill="#ffffff"/>
+  <ellipse cx="-5.4" cy="12" rx="2" ry="2.9" fill="#ffffff" transform="rotate(8 -5.4 12)"/>
+  </g>
+  <path d="M 108.26 96.44 A 16.1 16.1 0 0 1 96.3 106.1" fill="none" stroke="#ff9a9a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+  </g>
+  <g transform="rotate(0 73 13)">
+  <path d="M72 13 C70 36 58 56 45 77" fill="none" stroke="#2b2c4a" stroke-width="9.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M72 13 C70 36 58 56 45 77" fill="none" stroke="#1f6440" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(-0.42 -0.25)">
+  <path d="M72 13 C70 36 58 56 45 77" fill="none" stroke="#3a9a40" stroke-width="3.02" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(-0.84 -0.5)">
+  <path d="M72 13 C70 36 58 56 45 77" fill="none" stroke="#7ccb4a" stroke-width="1.09" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  </g>
+  <path d="M 42 73.09 C 56.3 63.4 68.54 78.7 66.5 96.55 C 64.46 113.12 52.48 119.5 41 119.5 C 28.25 119.5 16.78 111.85 15.5 96.04 C 13.97 78.7 26.98 63.4 42 73.09 Z" fill="url(#d4)"/>
+  <g clip-path="url(#d5)">
+  <ellipse cx="42" cy="74.11" rx="15.3" ry="7.65" fill="url(#d6)"/>
+  <g opacity="0.25" transform="translate(-1.28 -1.53)">
+  <path d="M 42 73.09 C 56.3 63.4 68.54 78.7 66.5 96.55 C 64.46 113.12 52.48 119.5 41 119.5 C 28.25 119.5 16.78 111.85 15.5 96.04 C 13.97 78.7 26.98 63.4 42 73.09 Z" fill="none" stroke="#7d1434" stroke-width="10.71" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g opacity="0.41" transform="translate(-1.28 -1.53)">
+  <path d="M 42 73.09 C 56.3 63.4 68.54 78.7 66.5 96.55 C 64.46 113.12 52.48 119.5 41 119.5 C 28.25 119.5 16.78 111.85 15.5 96.04 C 13.97 78.7 26.98 63.4 42 73.09 Z" fill="none" stroke="#7d1434" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g opacity="0.55" transform="translate(4.4 4.6)">
+  <path d="M 42 73.09 C 56.3 63.4 68.54 78.7 66.5 96.55 C 64.46 113.12 52.48 119.5 41 119.5 C 28.25 119.5 16.78 111.85 15.5 96.04 C 13.97 78.7 26.98 63.4 42 73.09 Z" fill="none" stroke="#ff7a72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  </g>
+  <path d="M 42 73.09 C 56.3 63.4 68.54 78.7 66.5 96.55 C 64.46 113.12 52.48 119.5 41 119.5 C 28.25 119.5 16.78 111.85 15.5 96.04 C 13.97 78.7 26.98 63.4 42 73.09 Z" fill="none" stroke="#2b2c4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 42.4 74.62 L 46 69.01" fill="none" stroke="#2b2c4a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 42.4 74.62 L 46 69.01" fill="none" stroke="#1f6440" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(-0.42 -0.25)">
+  <path d="M 42.4 74.62 L 46 69.01" fill="none" stroke="#3a9a40" stroke-width="3.02" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(-0.84 -0.5)">
+  <path d="M 42.4 74.62 L 46 69.01" fill="none" stroke="#7ccb4a" stroke-width="1.09" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  </g>
+  <g opacity="0.95" transform="translate(31.31 89.41) rotate(0) scale(0.85)">
+  <path d="M-7 4 C-8 -4 -1 -11 7 -10.5 C10.5 -10 9.5 -6.5 6.5 -5.5 C1 -3.6 -1.5 0 -2.4 4 C-3.2 7.4 -6.7 7.4 -7 4 Z" fill="#ffffff"/>
+  <ellipse cx="-5.4" cy="12" rx="2" ry="2.9" fill="#ffffff" transform="rotate(8 -5.4 12)"/>
+  </g>
+  <path d="M 56.81 101.14 A 17.85 17.85 0 0 1 43.55 111.85" fill="none" stroke="#ff9a9a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+  </g>
+  <g transform="translate(74 14) rotate(148.24)">
+  <path d="M 0 -0.81 C 12 -10.84 37.2 -10.63 60 0C 43.2 21.09 14.4 21.55 0 0.81 Z" fill="url(#d7)"/>
+  <g clip-path="url(#d8)">
+  <path d="M 0 0 Q 30 7.8 60 0 L 60 34.8 L 0 34.8 Z" fill="#a8e05a" opacity="0.55"/>
+  <path d="M 0 0 Q 30 7.8 60 0 L 60 -34.8 L 0 -34.8 Z" fill="#2a7d3c" opacity="0.5"/>
+  <path d="M 21.6 -7.95 Q 18 -1.2 14.4 2.85 Q 18 6.9 21.6 13.65" fill="none" stroke="#2a7d3c" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 32 -7.02 Q 28.4 -0.27 24.8 3.78 Q 28.4 7.83 32 14.58" fill="none" stroke="#2a7d3c" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 42.4 -7.02 Q 38.8 -0.27 35.2 3.78 Q 38.8 7.83 42.4 14.58" fill="none" stroke="#2a7d3c" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 52.8 -7.95 Q 49.2 -1.2 45.6 2.85 Q 49.2 6.9 52.8 13.65" fill="none" stroke="#2a7d3c" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 0 0 Q 30 7.8 60 0" fill="none" stroke="#a8e05a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+  </g>
+  <path d="M 0 -0.81 C 12 -10.84 37.2 -10.63 60 0C 43.2 21.09 14.4 21.55 0 0.81 Z" fill="none" stroke="#2b2c4a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M70 11 L77 11" fill="none" stroke="#1f6440" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M70 10 L76 10" fill="none" stroke="#7ccb4a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

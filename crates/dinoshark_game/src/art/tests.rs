@@ -7,13 +7,13 @@ use crate::drawing::DrawingPlugin;
 
 #[test]
 fn given_a_food_when_finding_its_drawing_then_the_file_is_named_after_it() {
-    assert_eq!(food_path(Food::Strawberry), "art/food/strawberry.svg");
-    assert_eq!(food_path(Food::RedApple), "art/food/red_apple.svg");
+    assert_eq!(food_path(Food::Strawberry, 0), "art/food/strawberry_0.svg");
+    assert_eq!(food_path(Food::RedApple, 7), "art/food/red_apple_7.svg");
 }
 
 #[test]
 fn given_no_drawing_loaded_when_asking_for_a_food_then_the_empty_image_is_used() {
-    assert_eq!(Art::default().food(Food::Cherry), Handle::default());
+    assert_eq!(Art::default().food(Food::Cherry, 0), Handle::default());
 }
 
 #[test]
@@ -57,16 +57,17 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.glitter,
     ];
     handles.extend(art.beds.iter().cloned());
-    handles.extend(art.foods.iter().cloned());
     handles.extend(art.grounds.iter().flatten().cloned());
     handles.extend(art.layers.iter().flatten().cloned());
     handles.extend(art.trunks.iter().cloned());
     handles.extend(art.crowns.iter().cloned());
     handles.extend(art.frames.iter().cloned());
-    let mut critters = Art::default();
+    let mut living = Art::default();
     let server = app.world().resource::<AssetServer>();
-    critters.keep_critters(&Species::ALL, |path| server.load(path));
-    for critter in critters.critters {
+    living.keep_foods(&Food::ALL, |path| server.load(path));
+    living.keep_critters(&Species::ALL, |path| server.load(path));
+    handles.extend(living.foods.into_iter().flat_map(|food| food.frames));
+    for critter in living.critters {
         handles.extend(critter.calm);
         handles.extend(critter.demonic);
     }
@@ -103,29 +104,39 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
                 .map(|place| place.layers().len())
                 .sum::<usize>()
             + BED_FRAMES
-            + Food::ALL.len()
+            + FOOD_FRAMES * Food::ALL.len()
             + Frame::ALL.len()
             + 2 * CRITTER_FRAMES * Species::ALL.len()
     );
 }
 
 #[test]
-fn given_the_drawings_loaded_when_asking_for_a_food_then_its_own_drawing_comes_back() {
+fn given_some_foods_kept_when_asking_for_a_food_then_its_own_frame_comes_back() {
     let mut app = App::new();
-    app.add_plugins((
-        MinimalPlugins,
-        AssetPlugin::default(),
-        DrawingPlugin,
-        ArtPlugin,
-    ))
-    .init_asset::<Image>();
-    app.update();
-    let art = app.world().resource::<Art>();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+        .init_asset::<Image>();
+    let server = app.world().resource::<AssetServer>();
+    let mut art = Art::default();
+    assert!(art.has_foods(&[]));
+    art.keep_foods(&[Food::Cherry, Food::Plum], |path| server.load(path));
 
-    for (index, food) in Food::ALL.into_iter().enumerate() {
-        assert_eq!(art.food(food), art.foods[index]);
-        assert_eq!(art.food(food).path().unwrap().to_string(), food_path(food));
+    assert!(art.has_foods(&[Food::Plum, Food::Cherry]));
+    assert!(!art.has_foods(&[Food::Plum]));
+    assert!(!art.has_foods(&[Food::Plum, Food::Kiwi]));
+    for food in [Food::Cherry, Food::Plum] {
+        for frame in 0..FOOD_FRAMES {
+            assert_eq!(
+                art.food(food, frame).path().unwrap().to_string(),
+                food_path(food, frame)
+            );
+        }
     }
+    assert_eq!(art.food(Food::Kiwi, 0), Handle::default());
+    assert_eq!(art.food(Food::Cherry, FOOD_FRAMES), Handle::default());
+
+    // Chi serve ancora resta, chi non serve più se ne va.
+    art.keep_foods(&[Food::Plum, Food::Kiwi], |path| server.load(path));
+    assert!(art.has_foods(&[Food::Plum, Food::Kiwi]));
 }
 
 #[test]
