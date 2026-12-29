@@ -64,16 +64,19 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     assert_eq!(art.digits.len(), 10);
     handles.extend(art.digits.iter().cloned());
     handles.extend(art.beds.iter().cloned());
-    handles.extend(art.layers.iter().flatten().cloned());
-    handles.extend(art.trunks.iter().cloned());
-    handles.extend(art.crowns.iter().cloned());
     handles.extend(art.frames.iter().cloned());
     let mut living = Art::default();
     let server = app.world().resource::<AssetServer>();
     living.keep_foods(&Food::ALL, |path| server.load(path));
     living.keep_critters(&Species::ALL, |path| server.load(path));
-    living.keep_grounds(&Place::ALL, |path| server.load(path));
+    living.keep_places(&Place::ALL, |path, settings| {
+        drawing::load(server, path, settings)
+    });
     handles.extend(living.grounds.into_iter().flatten());
+    handles.extend(living.layers.into_iter().flatten());
+    handles.extend(living.ornaments.into_iter().flatten());
+    handles.extend(living.trunks);
+    handles.extend(living.crowns);
     handles.extend(living.foods.into_iter().flat_map(|food| food.frames));
     for critter in living.critters {
         handles.extend(critter.calm);
@@ -109,7 +112,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         41 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
-                .map(|place| place.layers().len())
+                .map(|place| place.layers().len() + place.ornaments().len())
                 .sum::<usize>()
             + BED_FRAMES
             + FOOD_FRAMES * Food::ALL.len()

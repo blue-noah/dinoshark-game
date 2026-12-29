@@ -22,6 +22,7 @@ pub mod input;
 pub mod level_asset;
 pub mod map;
 pub mod numbers;
+pub mod ornament;
 pub mod palette;
 pub mod parallax;
 pub mod place;
@@ -73,7 +74,7 @@ impl Plugin for GamePlugin {
             shadow::ShadowPlugin,
             frame::FramePlugin,
             swallow::SwallowPlugin,
-            trees::TreesPlugin,
+            (trees::TreesPlugin, ornament::OrnamentPlugin),
             weather::WeatherPlugin,
             feedback::FeedbackPlugin,
             touch::TouchControlsPlugin,

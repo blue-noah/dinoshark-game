@@ -118,6 +118,11 @@ fn given_a_sunset_when_a_frame_is_drawn_then_the_sky_the_sun_and_its_glitter_fol
         glitter_tint,
         sun_color(0.9).with_alpha(sun_glitter(0.9, 0.0))
     );
+    // Senza mare non c'è riflesso.
+    app.insert_resource(Place::Snow);
+    app.update();
+    let (_, glitter_tint) = sprite_of::<Glitter>(&mut app);
+    assert!(glitter_tint.alpha().abs() < f32::EPSILON);
 
     let (_, moon_tint) = sprite_of::<Moon>(&mut app);
     assert!(moon_tint.alpha().abs() < f32::EPSILON);

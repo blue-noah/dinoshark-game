@@ -36,3 +36,9 @@ proposta scelta tra 16.
 In `beach/`, lo sfondo (ADR 0050). `original-picture.png` è il quadro come è uscito, `original-layer-*`
 gli strati in cui PixelLab l'ha diviso, senza il cielo. `planes.py` li ricompone nei quattro piani che
 legge `artgen`.
+
+## Il bosco e la neve
+
+In `forest/` e `snow/`, i quadri da cui sono ridisegnati gli sfondi del gioco desktop e web (ADR 0056):
+`original-picture.png` è il quadro come è uscito, `original-layer-*` gli strati della neve. Il quadro del
+bosco PixelLab non è riuscito a dividerlo. L'Amiga non li usa ancora.

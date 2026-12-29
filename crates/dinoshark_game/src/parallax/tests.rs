@@ -351,3 +351,52 @@ fn given_a_new_place_when_the_day_moves_there_then_the_backdrop_is_drawn_again_w
             .all(|backdrop| backdrop.place == Place::Snow)
     );
 }
+
+#[test]
+fn given_the_sunset_in_the_mountains_when_tinting_the_layers_then_the_light_is_their_own_evening() {
+    for place in [Place::Forest, Place::Snow] {
+        let meadow = place.layers()[6];
+        let evening = meadow.evening.unwrap().to_srgba();
+        let at = |progress, darkness| layer_tint(&meadow, progress, darkness).to_srgba();
+        let near = |a: Srgba, b: Srgba| (a.to_vec4() - b.to_vec4()).abs().max_element() < 1e-3;
+        let plain = Layer {
+            evening: None,
+            ..meadow
+        };
+
+        assert!(near(at(0.9, 0.0), evening));
+        assert!(near(at(0.4, 0.0), layer_tint(&plain, 0.4, 0.0).into()));
+        assert!(near(at(1.0, 1.0), layer_tint(&plain, 1.0, 1.0).into()));
+        // Meno arancione della luce di tutti: il blu non si perde.
+        assert!(evening.blue > light(0.9, 0.0).to_srgba().blue);
+    }
+}
+
+#[test]
+fn given_six_drawings_when_making_a_highland_then_they_are_stacked_with_the_clouds_of_every_place()
+{
+    let evening = Color::srgb(0.9, 0.8, 0.7);
+    let layers = highland(
+        ["monti", "lontano", "vicino", "dietro", "prato", "davanti"],
+        evening,
+    );
+
+    let paths = layers.map(|layer| layer.path);
+    assert_eq!(
+        paths,
+        [
+            BEACH[0].path,
+            "monti",
+            BEACH[2].path,
+            "lontano",
+            "vicino",
+            "dietro",
+            "prato",
+            "davanti"
+        ]
+    );
+    for (index, layer) in layers.iter().enumerate() {
+        let cloud = index == 0 || index == 2;
+        assert_eq!(layer.evening, (!cloud).then_some(evening), "{index}");
+    }
+}

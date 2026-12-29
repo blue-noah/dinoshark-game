@@ -1,4 +1,4 @@
-//! Gli alberi dietro il gioco: palme sulla spiaggia, meli nel bosco, abeti in montagna. Stanno sul
+//! Gli alberi dietro il gioco: palme sulla spiaggia, querce nel bosco, abeti in montagna. Stanno sul
 //! piano di dietro, scorrono con lui e le chiome ondeggiano nel vento, ognuna col suo ritmo.
 
 use std::f32::consts::TAU;
@@ -75,38 +75,39 @@ pub const BEACH_GROVE: Grove = Grove {
     ],
 };
 
-/// I meli sul prato, tra il prato di dietro e quello con i fiori.
+/// Le querce sul prato, tra il prato di dietro e quello con i fiori. Dove poggiano lo dice
+/// `tools/woods_layers.py`.
 pub const FOREST_GROVE: Grove = Grove {
     layer: 5,
     trunk_path: "art/forest/tree_trunk.svg",
     crown_path: "art/forest/tree_crown.svg",
-    trunk: units(80.0, 200.0),
-    crown: units(260.0, 220.0),
-    crown_at: units(0.0, 186.0),
-    sway: 0.04,
+    trunk: units(144.0, 200.0),
+    crown: units(336.0, 280.0),
+    crown_at: units(0.0, 196.0),
+    sway: 0.03,
     trees: &[
-        tree(260.0, 331.0, 1.0, false),
-        tree(700.0, 309.0, 0.85, true),
-        tree(1240.0, 338.0, 0.95, false),
-        tree(1690.0, 316.0, 0.9, true),
+        tree(260.0, 334.0, 1.0, false),
+        tree(700.0, 314.0, 0.85, true),
+        tree(1165.0, 342.0, 0.92, false),
+        tree(1770.0, 308.0, 0.95, true),
     ],
 };
 
-/// Gli abeti sulla neve.
+/// Gli abeti sulla neve, con la stella in cima.
 pub const SNOW_GROVE: Grove = Grove {
     layer: 5,
     trunk_path: "art/snow/pine_trunk.svg",
     crown_path: "art/snow/pine_crown.svg",
-    trunk: units(48.0, 70.0),
-    crown: units(220.0, 290.0),
-    crown_at: units(0.0, 176.0),
-    sway: 0.03,
+    trunk: units(80.0, 90.0),
+    crown: units(232.0, 336.0),
+    crown_at: units(0.0, 186.0),
+    sway: 0.025,
     trees: &[
-        tree(220.0, 331.0, 1.0, false),
-        tree(330.0, 332.0, 0.8, true),
-        tree(1010.0, 325.0, 0.95, false),
-        tree(1560.0, 325.0, 0.9, false),
-        tree(1640.0, 316.0, 0.75, true),
+        tree(220.0, 336.0, 1.0, false),
+        tree(380.0, 334.0, 0.72, true),
+        tree(980.0, 328.0, 0.72, true),
+        tree(1160.0, 343.0, 0.92, false),
+        tree(1760.0, 318.0, 0.98, false),
     ],
 };
 

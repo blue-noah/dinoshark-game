@@ -4,6 +4,7 @@
 use bevy::prelude::*;
 use dinoshark_core::{Food, Progress, Rainbow};
 
+use crate::ornament::{FOREST_ORNAMENTS, Ornament, SNOW_ORNAMENTS};
 use crate::parallax::{BEACH, FOREST, Layer, SNOW};
 use crate::trees::{BEACH_GROVE, FOREST_GROVE, Grove, SNOW_GROVE};
 use crate::weather::Weather;
@@ -137,6 +138,16 @@ impl Place {
             Self::Beach => &BEACH_GROVE,
             Self::Forest => &FOREST_GROVE,
             Self::Snow => &SNOW_GROVE,
+        }
+    }
+
+    /// I particolari dello sfondo che si muovono.
+    #[must_use]
+    pub fn ornaments(self) -> &'static [Ornament] {
+        match self {
+            Self::Beach => &[],
+            Self::Forest => &FOREST_ORNAMENTS,
+            Self::Snow => &SNOW_ORNAMENTS,
         }
     }
 
