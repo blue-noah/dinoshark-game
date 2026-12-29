@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Terra con i lati liberi 0011 (sinistra, sotto, destra, sopra): generato da tools/ground_tiles.py. -->
+  <defs>
+    <clipPath id="tile"><rect width="128" height="128"/></clipPath>
+    <clipPath id="body"><path d="M-24 3 H95 A30 30 0 0 1 125 33 V152 L125 152 H-24 L-24 152 V3 L-24 3 Z"/></clipPath>
+    <linearGradient id="sun" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0.3" stop-color="#fff0c2" stop-opacity="0.45"/><stop offset="1" stop-color="#fff0c2" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#2e1a0e" stop-opacity="0"/><stop offset="1" stop-color="#2e1a0e" stop-opacity="0.3"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M-24 3 H95 A30 30 0 0 1 125 33 V152 L125 152 H-24 L-24 152 V3 L-24 3 Z" fill="#8c5b3b"/>
+    <ellipse cx="78" cy="70" rx="10" ry="6" fill="#74472b"/>
+    <ellipse cx="74.6667" cy="68" rx="3.33333" ry="1.5" fill="#a8744e"/>
+    <ellipse cx="24" cy="96" rx="7" ry="5" fill="#74472b"/>
+    <ellipse cx="21.6667" cy="94.3333" rx="2.33333" ry="1.25" fill="#a8744e"/>
+    <ellipse cx="110" cy="108" rx="8" ry="5" fill="#74472b"/>
+    <ellipse cx="107.333" cy="106.333" rx="2.66667" ry="1.25" fill="#a8744e"/>
+    <ellipse cx="48" cy="56" rx="5" ry="3" fill="#74472b"/>
+    <ellipse cx="46.3333" cy="55" rx="1.66667" ry="0.75" fill="#a8744e"/>
+    <ellipse cx="66" cy="114" rx="4" ry="3" fill="#74472b"/>
+    <ellipse cx="64.6667" cy="113" rx="1.33333" ry="0.75" fill="#a8744e"/>
+    <rect x="-30" y="0" width="188" height="90" fill="url(#sun)" clip-path="url(#body)"/>
+    <path d="M-24 3 H95 A30 30 0 0 1 125 33 V152 L125 152 H-24 L-24 152 V3 L-24 3 Z" fill="none" stroke="#4e2f1c" stroke-width="6"/>
+    <path d="M-24 3 L-24 3 H95 A30 30 0 0 1 125 33 V44 Q118.5 50 112 30 Q104 42 96 30 Q88 42 80 30 Q72 42 64 30 Q56 42 48 30 Q40 42 32 30 Q24 42 16 30 Q8 42 0 30 Q-8 42 -16 30 Q-20 36 -24 30 Z" fill="#4ea94a" stroke="#2b6a33" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-20 10 H91" stroke="#8ad472" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

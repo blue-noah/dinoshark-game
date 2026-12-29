@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Terra con i lati liberi 0011 (sinistra, sotto, destra, sopra): generato da tools/ground_tiles.py. -->
+  <defs>
+    <clipPath id="tile"><rect width="128" height="128"/></clipPath>
+    <clipPath id="body"><path d="M-24 3 H95 A30 30 0 0 1 125 33 V152 L125 152 H-24 L-24 152 V3 L-24 3 Z"/></clipPath>
+    <linearGradient id="sun" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.45"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#24304a" stop-opacity="0"/><stop offset="1" stop-color="#24304a" stop-opacity="0.3"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M-24 3 H95 A30 30 0 0 1 125 33 V152 L125 152 H-24 L-24 152 V3 L-24 3 Z" fill="#8ea2c0"/>
+    <ellipse cx="78" cy="70" rx="10" ry="6" fill="#7a8dab"/>
+    <ellipse cx="74.6667" cy="68" rx="3.33333" ry="1.5" fill="#b8c9df"/>
+    <ellipse cx="24" cy="96" rx="7" ry="5" fill="#7a8dab"/>
+    <ellipse cx="21.6667" cy="94.3333" rx="2.33333" ry="1.25" fill="#b8c9df"/>
+    <ellipse cx="110" cy="108" rx="8" ry="5" fill="#7a8dab"/>
+    <ellipse cx="107.333" cy="106.333" rx="2.66667" ry="1.25" fill="#b8c9df"/>
+    <ellipse cx="48" cy="56" rx="5" ry="3" fill="#7a8dab"/>
+    <ellipse cx="46.3333" cy="55" rx="1.66667" ry="0.75" fill="#b8c9df"/>
+    <ellipse cx="66" cy="114" rx="4" ry="3" fill="#7a8dab"/>
+    <ellipse cx="64.6667" cy="113" rx="1.33333" ry="0.75" fill="#b8c9df"/>
+    <rect x="-30" y="0" width="188" height="90" fill="url(#sun)" clip-path="url(#body)"/>
+    <path d="M-24 3 H95 A30 30 0 0 1 125 33 V152 L125 152 H-24 L-24 152 V3 L-24 3 Z" fill="none" stroke="#4b5b7a" stroke-width="6"/>
+    <path d="M-24 3 L-24 3 H95 A30 30 0 0 1 125 33 V60 Q114.5 68 104 40 Q91 56 78 40 Q65 56 52 40 Q39 56 26 40 Q13 56 0 40 Q-12 48 -24 40 Z" fill="#f6fbff" stroke="#9fb8d6" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-20 10 H91" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

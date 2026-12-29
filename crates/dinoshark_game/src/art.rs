@@ -28,7 +28,7 @@ pub struct Art {
     pub bubble: Handle<Image>,
     pub plate: Handle<Image>,
     /// Le caselle di terra di ogni posto, nello stesso ordine di [`Place::ALL`], una per
-    /// combinazione di lati liberi.
+    /// combinazione di lati liberi e variante: prima le 16 della prima variante, poi le altre.
     pub grounds: Vec<Vec<Handle<Image>>>,
     pub bridge: Handle<Image>,
     pub bridge_end: Handle<Image>,
@@ -92,10 +92,28 @@ impl Art {
         self.frames.get(frame.index()).cloned().unwrap_or_default()
     }
 
-    /// La casella di terra del posto con i lati liberi `open`.
+    /// La casella di terra del posto con i lati liberi `open`, nella variante `variant`; se la
+    /// variante manca, la prima.
     #[must_use]
-    pub fn ground(&self, place: Place, open: u8) -> Handle<Image> {
-        pick(&self.grounds, place, usize::from(open))
+    pub fn ground(&self, place: Place, open: u8, variant: u8) -> Handle<Image> {
+        if open >= GROUND_OPENINGS {
+            return Handle::default();
+        }
+        let chosen = usize::from(variant) * usize::from(GROUND_OPENINGS) + usize::from(open);
+        let has = |index: usize| {
+            self.grounds
+                .get(place.index())
+                .is_some_and(|grounds| index < grounds.len())
+        };
+        pick(
+            &self.grounds,
+            place,
+            if has(chosen) {
+                chosen
+            } else {
+                usize::from(open)
+            },
+        )
     }
 
     /// Il piano `index` dello sfondo del posto.
@@ -173,8 +191,12 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         plate: rounded(&assets, "art/plate.svg"),
         grounds: Place::ALL
             .map(|place| {
-                (0..16)
-                    .map(|open| rounded(&assets, ground_path(place, open)))
+                let assets: &AssetServer = &assets;
+                (0..GROUND_VARIANTS)
+                    .flat_map(|variant| {
+                        (0..GROUND_OPENINGS)
+                            .map(move |open| rounded(assets, ground_path(place, open, variant)))
+                    })
                     .collect()
             })
             .to_vec(),
@@ -217,10 +239,17 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
     };
 }
 
-/// Il disegno della casella di terra del posto con i lati liberi `open`.
+/// Le combinazioni di lati liberi di una casella di terra.
+pub const GROUND_OPENINGS: u8 = 16;
+/// Le varianti di ogni casella di terra, con i sassolini in punti diversi.
+pub const GROUND_VARIANTS: u8 = 2;
+
+/// Il disegno della casella di terra del posto con i lati liberi `open`, nella variante
+/// `variant`: la prima non ha suffisso, la seconda `_b`.
 #[must_use]
-pub fn ground_path(place: Place, open: u8) -> String {
-    format!("art/ground/{}/ground_{open:02}.svg", place.name())
+pub fn ground_path(place: Place, open: u8, variant: u8) -> String {
+    let suffix = if variant == 0 { "" } else { "_b" };
+    format!("art/ground/{}/ground_{open:02}{suffix}.svg", place.name())
 }
 
 /// Gli alberi sono sfumati come il piano su cui stanno.

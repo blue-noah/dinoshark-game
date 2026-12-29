@@ -409,8 +409,14 @@ fn given_deep_ground_when_the_scenery_is_built_then_grass_is_drawn_on_top_and_di
     assert_eq!(
         drawn,
         vec![
-            (0.5, art.ground(Place::Forest, 0)),
-            (1.5, art.ground(Place::Forest, OPEN_TOP))
+            (
+                0.5,
+                art.ground(Place::Forest, 0, ground_variant(IVec2::new(0, 0)))
+            ),
+            (
+                1.5,
+                art.ground(Place::Forest, OPEN_TOP, ground_variant(IVec2::new(0, 1)))
+            )
         ]
     );
 }
@@ -577,18 +583,33 @@ fn given_a_floating_platform_when_finding_its_open_sides_then_its_ends_and_under
 #[test]
 fn given_the_drawings_when_asking_for_a_ground_tile_then_each_place_and_combination_has_its_own() {
     let art = Art {
-        grounds: vec![grounds(0), grounds(100)],
+        grounds: vec![grounds(0), [grounds(100), grounds(116)].concat()],
         ..Art::default()
     };
 
-    assert_eq!(art.ground(Place::Beach, 5), uuid(6));
-    assert_eq!(art.ground(Place::Forest, 5), uuid(106));
-    assert_eq!(art.ground(Place::Beach, 16), Handle::default());
-    assert_eq!(art.ground(Place::Snow, 0), Handle::default());
+    assert_eq!(art.ground(Place::Beach, 5, 0), uuid(6));
+    assert_eq!(art.ground(Place::Forest, 5, 0), uuid(106));
+    // La seconda variante viene dopo le prime 16; se manca, si usa la prima.
+    assert_eq!(art.ground(Place::Forest, 5, 1), uuid(122));
+    assert_eq!(art.ground(Place::Beach, 5, 1), uuid(6));
+    assert_eq!(art.ground(Place::Beach, 16, 0), Handle::default());
+    assert_eq!(art.ground(Place::Snow, 0, 0), Handle::default());
     assert_eq!(
-        crate::art::ground_path(Place::Snow, 9),
+        crate::art::ground_path(Place::Snow, 9, 0),
         "art/ground/snow/ground_09.svg"
     );
+    assert_eq!(
+        crate::art::ground_path(Place::Beach, 3, 1),
+        "art/ground/beach/ground_03_b.svg"
+    );
+}
+
+#[test]
+fn given_a_row_of_ground_when_choosing_variants_then_both_appear_without_a_regular_pattern() {
+    let variants: Vec<u8> = (0..20).map(|x| ground_variant(IVec2::new(x, 3))).collect();
+    assert!(variants.contains(&0) && variants.contains(&1));
+    assert!(variants.windows(2).any(|pair| pair[0] == pair[1]));
+    assert!(variants.windows(2).any(|pair| pair[0] != pair[1]));
 }
 
 fn uuid(n: u128) -> Handle<Image> {
