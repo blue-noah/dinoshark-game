@@ -1,3 +1,6 @@
+use std::time::Duration;
+
+use bevy::time::TimeUpdateStrategy;
 use dinoshark_core::{Horizontal, Intent, Level};
 
 use super::*;
@@ -54,10 +57,55 @@ fn given_the_blanket_up_when_the_cap_falls_then_it_hits_the_head_bounces_and_set
     assert!(cap(5.0).abs() < 1e-5);
 }
 
+#[test]
+fn given_the_dinoshark_tucked_in_when_the_night_goes_on_then_the_blanket_breathes() {
+    let tucked = HOP_SECONDS + TUCK_SECONDS;
+    let full = tucking(tucked + BREATH_SECONDS / 2.0).blanket;
+    assert!((full - 1.0 - BREATH_SWELL).abs() < 1e-5);
+    let out = tucking(tucked + BREATH_SECONDS).blanket;
+    assert!((out - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn given_the_time_when_choosing_the_frame_of_the_bed_then_a_breath_goes_through_them_all() {
+    let step = BREATH_SECONDS / 8.0;
+    let shown: Vec<usize> = (0_u8..9)
+        .map(|index| bed_frame((f32::from(index) + 0.5) * step))
+        .collect();
+    assert_eq!(shown, [0, 1, 2, 3, 4, 5, 6, 7, 0]);
+}
+
+#[test]
+fn given_the_drawings_when_time_goes_by_then_the_bed_shows_its_next_frames() {
+    let mut images = Assets::<Image>::default();
+    let art = Art {
+        beds: (0..BED_FRAMES)
+            .map(|_| images.add(Image::default()))
+            .collect(),
+        ..default()
+    };
+    let last = art.beds[BED_FRAMES - 1].clone();
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, BedtimePlugin))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            100,
+        )))
+        .insert_resource(art);
+    let bed = app.world_mut().spawn((Bed, Sprite::default())).id();
+
+    // Con 0,3 secondi a fotogramma, dopo 2,2 secondi si vede l'ultimo.
+    for _ in 0..23 {
+        app.update();
+    }
+
+    assert_eq!(app.world().get::<Sprite>(bed).unwrap().image, last);
+}
+
 struct Bedroom {
     app: App,
     dinoshark: Entity,
     blanket: Entity,
+    footboard: Entity,
     cap: Entity,
 }
 
@@ -73,6 +121,10 @@ fn bedroom() -> Bedroom {
         .world_mut()
         .spawn((Blanket, Transform::default(), Visibility::Inherited))
         .id();
+    let footboard = app
+        .world_mut()
+        .spawn((Footboard, Visibility::Inherited))
+        .id();
     let cap = app
         .world_mut()
         .spawn((Nightcap, Transform::default(), Visibility::Inherited))
@@ -81,6 +133,7 @@ fn bedroom() -> Bedroom {
         app,
         dinoshark,
         blanket,
+        footboard,
         cap,
     }
 }
@@ -109,6 +162,7 @@ fn given_the_day_going_on_when_a_frame_is_drawn_then_blanket_and_cap_are_hidden_
     room.app.update();
 
     assert_eq!(visibility(&room.app, room.blanket), Visibility::Hidden);
+    assert_eq!(visibility(&room.app, room.footboard), Visibility::Hidden);
     assert_eq!(visibility(&room.app, room.cap), Visibility::Hidden);
     assert_eq!(
         transform(&room.app, room.dinoshark).translation,
@@ -136,6 +190,7 @@ fn given_the_bed_just_reached_when_a_frame_is_drawn_then_the_dinoshark_starts_fr
     assert!((drawn.x - stopped.x).abs() < 0.05, "{drawn}");
     assert!((drawn.z - 1.0).abs() < f32::EPSILON);
     assert_eq!(visibility(&room.app, room.blanket), Visibility::Hidden);
+    assert_eq!(visibility(&room.app, room.footboard), Visibility::Hidden);
     assert_eq!(visibility(&room.app, room.cap), Visibility::Hidden);
     assert!((transform(&room.app, room.cap).translation.y - CAP_DROP).abs() < f32::EPSILON);
 }
@@ -158,11 +213,10 @@ fn given_the_night_going_on_when_a_frame_is_drawn_then_the_dinoshark_is_in_bed_t
         .unwrap()
         .to_vec2();
     let drawn = transform(&room.app, room.dinoshark).translation;
-    assert!(
-        drawn.truncate().distance(bed + Vec2::new(0.0, SINK)) < 1e-4,
-        "{drawn}"
-    );
-    assert!((transform(&room.app, room.blanket).scale.y - 1.0).abs() < f32::EPSILON);
+    assert!(drawn.truncate().distance(bed + ASLEEP) < 1e-4, "{drawn}");
+    let swell = transform(&room.app, room.blanket).scale.y - 1.0;
+    assert!((0.0..=BREATH_SWELL).contains(&swell), "{swell}");
+    assert_eq!(visibility(&room.app, room.footboard), Visibility::Inherited);
     assert_eq!(visibility(&room.app, room.blanket), Visibility::Inherited);
     assert!(transform(&room.app, room.cap).translation.y.abs() < 1e-4);
     assert_eq!(visibility(&room.app, room.cap), Visibility::Inherited);

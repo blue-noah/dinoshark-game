@@ -10,7 +10,7 @@ use dinoshark_core::{Level, Species, Tile};
 mod drawings;
 
 pub use drawings::{
-    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, FOODS, HORIZON_LINE, MIDDLE_LINE, MOMENTS,
+    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, BED, FOODS, HORIZON_LINE, MIDDLE_LINE, MOMENTS,
     SCENERY_COLORS, SPRITE_COLORS,
 };
 
@@ -138,11 +138,6 @@ const fn variants<const ROWS: usize, const WORDS: usize>(
     [planar(rows, even, mirrored), planar(rows, odd, mirrored)]
 }
 
-/// Lo scostamento del letto, largo 1,6 caselle e centrato sulla sua.
-/// Il letto, 51 punti da 9 prima della casella, prende quattro parole.
-const BED_LEFT: i32 = -(BED_WIDTH - TILE) / 2;
-const BED_WIDTH: i32 = TILE * 8 / 5;
-
 /// Le parole per i bitplane di ogni disegno dello scenario, calcolate dal compilatore.
 type TileWords<const WORDS: usize> = [[[PlanarWord; WORDS]; TILE_POINTS]; 2];
 const TILE_POINTS: usize = TILE.unsigned_abs() as usize;
@@ -167,7 +162,6 @@ static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_V
 static BRIDGE_WORDS: TileWords<2> = variants(&drawings::BRIDGE, 0, false);
 static BRIDGE_START_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, false);
 static BRIDGE_FINISH_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, true);
-static BED_WORDS: TileWords<4> = variants(&drawings::BED, BED_LEFT, false);
 
 /// La variante della casella di terra `(x, y)`: cambia in modo irregolare, perché non si veda un
 /// motivo che si ripete.
@@ -180,8 +174,8 @@ pub fn ground_variant(x: i32, y: i32) -> usize {
     usize::from(mixed < 2) % GROUND_VARIANTS
 }
 
-/// Il disegno della casella `(x, y)` del livello, se c'è. I cibi non sono caselle: vedi
-/// [`crate::pantry`].
+/// Il disegno della casella `(x, y)` del livello, se c'è. I cibi e il letto sono
+/// animati e si disegnano a parte: vedi [`crate::pantry`] e [`crate::bed`].
 #[must_use]
 pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
     let bridge = |x| level.tile(x, y) == Tile::Bridge;
@@ -211,8 +205,7 @@ pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
             &BRIDGE_FINISH_WORDS,
         )),
         Tile::Bridge => Some(Stamp::new(&drawings::BRIDGE, corner, false, &BRIDGE_WORDS)),
-        Tile::Bed => Some(Stamp::new(&drawings::BED, (BED_LEFT, 0), false, &BED_WORDS)),
-        Tile::Empty => None,
+        Tile::Bed | Tile::Empty => None,
     }
 }
 

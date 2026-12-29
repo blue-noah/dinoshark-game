@@ -24,6 +24,7 @@ extern crate alloc;
 pub mod art;
 pub mod backdrop;
 pub mod bank;
+pub mod bed;
 pub mod cast;
 pub mod copper;
 pub mod gait;

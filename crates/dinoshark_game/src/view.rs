@@ -11,7 +11,7 @@ use dinoshark_core::{Level, Rainbow, Tile};
 
 use crate::anim::Frame;
 use crate::art::Art;
-use crate::bedtime::{BED_SIZE, BLANKET_LIFT, BLANKET_SIZE, Blanket};
+use crate::bedtime::{BED_SIZE, Bed, Blanket, Footboard};
 use crate::bridge::BridgeTile;
 use crate::critter::{CRITTER_DRAWING, CritterSprite};
 use crate::day::{Day, DayStarted, Journey};
@@ -168,7 +168,7 @@ fn build_scenery(
             TileArt::Ground(open) => {
                 art.ground(*place, open, ground_variant(position.floor().as_ivec2()))
             }
-            TileArt::Bed => art.bed.clone(),
+            TileArt::Bed => art.bed(0),
             TileArt::Bridge => art.bridge.clone(),
             TileArt::BridgeStart | TileArt::BridgeEnd => art.bridge_end.clone(),
         };
@@ -190,10 +190,7 @@ fn build_scenery(
             Transform::from_translation(position.extend(0.0)),
         ));
         if tile == TileArt::Bed {
-            // La coperta sta sopra il dinoshark, che sta a 1.
-            scenery.with_children(|bed| {
-                bed.spawn(blanket(&art));
-            });
+            make_bed(&mut scenery, &art, position);
         }
         if matches!(
             tile,
@@ -261,14 +258,28 @@ fn build_scenery(
         });
 }
 
-/// La coperta, ripiegata sul materasso finché il dinoshark non va a letto.
-fn blanket(art: &Art) -> impl Bundle {
+/// Il letto, che poggia sulla base della sua casella, con centro in `position`, e sporge sopra. La
+/// coperta e la pediera stanno sopra il dinoshark, che sta a 1.
+fn make_bed(scenery: &mut EntityCommands, art: &Art, position: Vec2) {
+    scenery
+        .insert((
+            Bed,
+            Anchor::BOTTOM_CENTER,
+            Transform::from_translation((position - Vec2::new(0.0, 0.5)).extend(0.0)),
+        ))
+        .with_children(|bed| {
+            bed.spawn((Blanket, bed_cover(art.blanket.clone(), 1.5)));
+            bed.spawn((Footboard, bed_cover(art.footboard.clone(), 1.6)));
+        });
+}
+
+/// Un pezzo del letto da mettere davanti al dinoshark, nascosto finché non va a dormire.
+fn bed_cover(image: Handle<Image>, z: f32) -> impl Bundle {
     (
-        Blanket,
         Lit,
-        sprite(art.blanket.clone(), BLANKET_SIZE),
+        sprite(image, BED_SIZE),
         Anchor::BOTTOM_CENTER,
-        Transform::from_xyz(0.0, BLANKET_LIFT - 0.5, 1.5),
+        Transform::from_xyz(0.0, 0.0, z),
         Visibility::Hidden,
     )
 }
@@ -359,7 +370,12 @@ fn bridge_piece(level: &Level, x: i32, y: i32) -> TileArt {
 
 /// Il dinoshark guarda dove va; da fermo resta girato com'era.
 fn face_where_going(day: Res<Day>, mut bodies: Query<&mut Transform, With<DinosharkBody>>) {
-    let direction = facing(day.simulation.dinoshark().velocity.x.to_f32());
+    // A letto si gira verso il cuscino, che è a destra.
+    let direction = if day.simulation.day_over() {
+        Some(1.0)
+    } else {
+        facing(day.simulation.dinoshark().velocity.x.to_f32())
+    };
     for mut transform in &mut bodies {
         transform.scale.x = direction.unwrap_or(transform.scale.x);
     }

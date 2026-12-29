@@ -17,7 +17,6 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
     }
     assert_drawing(&drawings::BRIDGE, 32, 32);
     assert_drawing(&drawings::BRIDGE_END, 32, 32);
-    assert_drawing(&drawings::BED, 51, 32);
     // Ogni combinazione di lati liberi ha la sua casella; la seconda variante cambia almeno la
     // terra piena, con i sassi.
     let first = &drawings::GROUNDS[..16];
@@ -145,10 +144,8 @@ fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() 
         placed(tile_stamp(&level, 2, 1)),
         Some((bridge_end, 0, 0, true))
     );
-    assert_eq!(
-        placed(tile_stamp(&level, 3, 1)),
-        Some((&drawings::BED[..], -9, 0, false))
-    );
+    // Il letto si disegna a parte.
+    assert_eq!(tile_stamp(&level, 3, 1), None);
     assert_eq!(tile_stamp(&level, 4, 1), None);
 }
 

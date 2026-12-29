@@ -22,12 +22,12 @@ use crate::gallery::{DINOSHARK_WIDTH, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::light;
 use crate::machine;
-use crate::pantry;
 use crate::pilot::Pilot;
 use crate::planes::{Geometry, paint_level};
 use crate::sprite;
 use crate::view::{self, Fetch, Pacer, camera, screen_point};
 use crate::{LEVEL, TILE};
+use crate::{bed, pantry};
 
 unsafe extern "C" {
     /// Chiama la funzione allo scostamento `offset` della libreria `base`, con quei registri.
@@ -420,7 +420,7 @@ struct Day {
     playing: bool,
     /// Si gioca e basta: il pilota automatico non parte mai.
     play: bool,
-    /// I cibi si muovono: solo sulla macchina di riferimento (ADR 0045).
+    /// I cibi e il letto si muovono: solo sulla macchina di riferimento (ADR 0045).
     lively: bool,
     pacer: Pacer,
     /// I cibi già cancellati dai bitplane.
@@ -488,7 +488,10 @@ impl Day {
                 break;
             }
             for _ in 0..self.pacer.ticks() {
-                let intent = if self.playing {
+                // Arrivato al letto il dinoshark si ferma.
+                let intent = if self.simulation.day_over() {
+                    Intent::default()
+                } else if self.playing {
                     stick.intent()
                 } else if self.play {
                     Intent::default()
@@ -500,7 +503,7 @@ impl Day {
             }
             self.erase_eaten(geometry, planes);
             if self.lively {
-                self.animate_foods(geometry, planes);
+                self.animate_scenery(geometry, planes);
             }
             let lines = (beam_line() + FIELD_LINES - BELOW_SCREEN) % FIELD_LINES;
             busiest = busiest.max(lines);
@@ -625,11 +628,17 @@ impl Day {
         }
     }
 
-    /// Fa avanzare l'animazione dei cibi che si vedono, a turno.
-    fn animate_foods(&self, geometry: Geometry, planes: &mut Chip) {
+    /// Fa avanzare l'animazione dei cibi e del letto che si vedono, a turno.
+    fn animate_scenery(&self, geometry: Geometry, planes: &mut Chip) {
         let level = self.simulation.level();
         let (x, _) = screen_point(self.simulation.dinoshark().position);
         let scroll = camera(x, level.width());
+        if let (Some(tile), Some(frame)) = (bed::tile(level), bed::turn(self.frames)) {
+            let left = TILE * tile.0 + bed::LEFT - scroll;
+            if (-bed::WIDTH..crate::SCREEN_WIDTH).contains(&left) {
+                bed::make(planes.bytes(), geometry, tile, frame);
+            }
+        }
         for (index, (tile, food)) in level.foods().iter().enumerate() {
             let Some(frame) = pantry::turn(index, self.frames) else {
                 continue;

@@ -48,4 +48,5 @@
 | [0045](0045-macchina-di-riferimento-68030.md) | Amiga: si punta al 68030 con 4 MB di Fast, e si degrada fino all'A1200 di serie |
 | [0046](0046-animaletti-vettoriali-dagli-sprite.md) | Gli animaletti del gioco ridisegnati dagli sprite |
 | [0047](0047-cibi-animati-con-pixellab.md) | I cibi dell'Amiga da PixelLab, animati sul 68030 |
+| [0048](0048-letto-animato.md) | Il letto animato, da PixelLab e poi in vettoriale |
 | [0049](0049-disegni-web-gia-convertiti.md) | Sul web i disegni arrivano già convertiti |

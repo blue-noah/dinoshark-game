@@ -30,6 +30,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     let art = app.world().resource::<Art>().clone();
     let mut handles = vec![
         art.blanket,
+        art.footboard,
         art.nightcap,
         art.shadow,
         art.frame_corner,
@@ -49,13 +50,13 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.map_island,
         art.map_rainbow,
         art.map_dot,
-        art.bed,
         art.sun,
         art.moon,
         art.star,
         art.puff,
         art.glitter,
     ];
+    handles.extend(art.beds.iter().cloned());
     handles.extend(art.foods.iter().cloned());
     handles.extend(art.grounds.iter().flatten().cloned());
     handles.extend(art.layers.iter().flatten().cloned());
@@ -101,6 +102,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
                 .iter()
                 .map(|place| place.layers().len())
                 .sum::<usize>()
+            + BED_FRAMES
             + Food::ALL.len()
             + Frame::ALL.len()
             + 2 * CRITTER_FRAMES * Species::ALL.len()
