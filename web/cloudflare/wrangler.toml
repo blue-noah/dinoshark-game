@@ -1,0 +1,16 @@
+# Il Worker di dinoshark.keepcalm.fun (ADR 0025): solo i file del gioco, e worker.js per i percorsi
+# che non esistono. Il workflow `pages` mette la build in ../../dist e lancia `wrangler deploy` qui.
+name = "dinoshark"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+# Cloudflare crea da sé il record DNS e il certificato.
+routes = [{ pattern = "dinoshark.keepcalm.fun", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "../../dist"
+
+# Nessun registro: conterrebbe l'indirizzo di chi gioca.
+[observability]
+enabled = false

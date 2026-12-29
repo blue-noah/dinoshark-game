@@ -1,4 +1,8 @@
-# Le intestazioni HTTP su Cloudflare Pages (ADR 0025); GitHub Pages ignora questo file.
+# Le intestazioni HTTP su Cloudflare (ADR 0025); GitHub Pages ignora questo file.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
 
 # Il wasm e il JavaScript con l'impronta nel nome non cambiano mai.
 /dinoshark-*

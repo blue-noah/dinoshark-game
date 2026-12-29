@@ -3,3 +3,6 @@
 /dist
 /amiga/build
 /amiga/*/target
+
+# Lo stato locale di wrangler
+.wrangler/
