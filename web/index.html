@@ -83,6 +83,23 @@
     <div id="rotate" aria-hidden="true">📱↻</div>
     <canvas id="dinoshark"></canvas>
     <script>
+      // Il gioco chiede ogni file una volta sola: se non arriva, quel disegno manca fino al prossimo
+      // avvio. Quando la rete cade o il server ha un guasto (5xx) si riprova, aspettando ogni volta
+      // un po' di più; un file che non esiste (4xx) non si richiede.
+      const RETRY_AFTER_MS = [300, 1000, 3000];
+      const fetchOnce = window.fetch.bind(window);
+      window.fetch = async (...request) => {
+        for (const wait of RETRY_AFTER_MS) {
+          try {
+            const response = await fetchOnce(...request);
+            if (response.status < 500) return response;
+          } catch (error) {
+            if (!navigator.onLine) throw error;
+          }
+          await new Promise((resolve) => setTimeout(resolve, wait));
+        }
+        return fetchOnce(...request);
+      };
       // Il browser tiene l'audio spento finché non si tocca la pagina (ADR 0022): si tiene nota
       // dei contesti audio che il gioco apre e li si riaccende a ogni tocco o tasto, anche dopo che
       // iOS li ha sospesi tornando dalla Home.

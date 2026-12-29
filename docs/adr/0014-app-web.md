@@ -13,6 +13,7 @@ Su iPhone e iPad il gioco si usa dal browser, aggiunto alla Home per averlo a sc
 - `trunk` costruisce l'app da `web/index.html`: compila il WebAssembly, lo collega con `wasm-bindgen`, lo riduce con `wasm-opt` e copia disegni, livelli, manifest e service worker.
 - Bevy usa solo le funzioni 2D e l'audio senza decoder: niente 3D e UI, che il gioco non usa. L'elenco esatto è nell'ADR 0024. Il profilo `web` ottimizza per dimensione.
 - La pagina è una PWA: manifest, icone generate dall'SVG a ogni build, meta tag per iOS, un service worker che preferisce la rete e ripiega sulla copia salvata.
+- La pagina richiede fino a tre volte ciò che non arriva per un errore di rete o un guasto del server (5xx): Bevy lo chiede una volta sola, e quel disegno mancherebbe fino al prossimo avvio.
 - Un workflow pubblica l'app su GitHub Pages a ogni merge su `main`.
 
 ## Conseguenze
