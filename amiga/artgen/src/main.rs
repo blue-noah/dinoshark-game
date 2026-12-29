@@ -8,8 +8,8 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, background, colours_const, declared_colours, drawing_const, keep_closest,
-    light, merge_colours, nearest, parse_pam, reduce, rows,
+    Colour, SUPERSAMPLE, background, colours_const, declared_colours, drawing_const, ground,
+    keep_closest, light, nearest, parse_pam, polish, reduce, rows,
 };
 use dinoshark_core::{Food, Species};
 
@@ -35,9 +35,6 @@ const DINOSHARK_FRAMES: [(&str, &str); 8] = [
     ("JUMP", "jump"),
     ("FALL", "fall"),
 ];
-/// Il livello sta nel primo playfield, quattro bitplane: 15 colori più lo 0, trasparente
-/// (ADR 0033).
-const SCENERY_COLOURS: usize = 15;
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
 /// I cibi sono grandi 0,7 caselle, come nel gioco.
@@ -160,19 +157,12 @@ impl Piece {
     }
 }
 
-/// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane: tutti con gli stessi 63
-/// colori, i più fedeli all'insieme dei disegni.
+/// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane, tutti con i 15 colori
+/// della tavolozza scelta a mano (ADR 0035). Le caselle di terra sono disegnate a mano; il ponte,
+/// il letto e i cibi vengono dagli SVG del gioco, ridotti su quella tavolozza.
 fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     let tile = (TILE, TILE);
-    let mut pieces: Vec<Piece> = (0..GROUND_VARIANTS)
-        .map(|open| {
-            Piece::new(
-                format!("GROUND_{open:02}"),
-                format!("ground/beach/ground_{open:02}.svg"),
-                tile,
-            )
-        })
-        .collect();
+    let mut pieces: Vec<Piece> = Vec::new();
     pieces.push(Piece::new("BRIDGE", "bridge.svg", tile));
     pieces.push(Piece::new("BRIDGE_END", "bridge_end.svg", tile));
     pieces.push(Piece::new("BED", "bed.svg", BED_SIZE));
@@ -186,7 +176,6 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     }
 
     let mut drawn: Vec<Vec<Option<Colour>>> = Vec::new();
-    let mut counts: Vec<(Colour, u64)> = Vec::new();
     for piece in &pieces {
         let path = art.join(&piece.file);
         let declared = declared_colours(&read(&path)?);
@@ -195,10 +184,9 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
             .into_iter()
             .map(|point| point.map(|index| declared[index]))
             .collect();
-        counts.extend(points.iter().flatten().map(|colour| (*colour, 1)));
         drawn.push(points);
     }
-    let palette = merge_colours(&counts, SCENERY_COLOURS);
+    let palette = ground::PALETTE;
     let _ = write!(
         out,
         "\n{}",
@@ -208,16 +196,23 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
             &palette
         )
     );
+    grounds_source(out);
     for (piece, points) in pieces.iter().zip(&drawn) {
-        let indices: Vec<Option<usize>> = points
+        let mut indices: Vec<Option<usize>> = points
             .iter()
             .map(|point| point.map(|colour| nearest(&palette, colour)))
             .collect();
+        let mut width = piece.width;
+        // I cibi prendono il contorno e l'ombra della guida.
+        if piece.name.starts_with("FOOD_") {
+            indices = polish::finish(&indices, piece.width, piece.height);
+            width += 2;
+        }
         let comment = format!("`{}`.", piece.file);
         let _ = write!(
             out,
             "\n{}",
-            drawing_const(&piece.name, &comment, &rows(&indices, piece.width))
+            drawing_const(&piece.name, &comment, &rows(&indices, width))
         );
     }
     let list = |names: Vec<String>| {
@@ -228,8 +223,10 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
             .join(", ")
     };
     let grounds = list(
-        (0..GROUND_VARIANTS)
-            .map(|open| format!("GROUND_{open:02}"))
+        (0..ground::VARIANTS)
+            .flat_map(|variant| {
+                (0..GROUND_VARIANTS).map(move |open| format!("GROUND_{open:02}_{variant}"))
+            })
             .collect(),
     );
     let foods = list(
@@ -240,14 +237,43 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
     );
     let _ = write!(
         out,
-        "\n/// Le caselle di terra, per lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra.\n\
-         pub const GROUNDS: [&[&str; {TILE}]; {GROUND_VARIANTS}] = [{grounds}];\n\
+        "\n/// Le caselle di terra, per variante e lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a\n\
+         /// sinistra. Le prime {} righe sono i ciuffi sopra la casella.\n\
+         pub const GROUNDS: [&[&str; {}]; {}] = [{grounds}];\n\
          \n/// I cibi, nell'ordine di `Food::ALL`.\n\
          pub const FOODS: [&[&str; {}]; {}] = [{foods}];\n",
-        FOOD_SIZE.1,
+        ground::TUFTS,
+        ground::TILE + ground::TUFTS,
+        GROUND_VARIANTS * ground::VARIANTS,
+        FOOD_SIZE.1 + 2,
         Food::ALL.len(),
     );
     Ok(())
+}
+
+/// Le caselle di terra disegnate a mano, in tutte le varianti, come costanti.
+fn grounds_source(out: &mut String) {
+    for variant in 0..ground::VARIANTS {
+        for open in 0..GROUND_VARIANTS {
+            let indices: Vec<Option<usize>> = ground::ground(open, variant)
+                .into_iter()
+                .flatten()
+                .map(|colour| usize::from(colour).checked_sub(1))
+                .collect();
+            let comment = format!(
+                "La casella di terra con i lati liberi {open}, variante {variant}: disegnata a mano."
+            );
+            let _ = write!(
+                out,
+                "\n{}",
+                drawing_const(
+                    &format!("GROUND_{open:02}_{variant}"),
+                    &comment,
+                    &rows(&indices, ground::TILE)
+                )
+            );
+        }
+    }
 }
 
 fn read(path: &Path) -> Result<String, String> {
