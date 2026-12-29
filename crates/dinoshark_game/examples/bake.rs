@@ -13,6 +13,7 @@ use bevy::prelude::Handle;
 use dinoshark_core::{Food, Species};
 use dinoshark_game::art::{self, Art};
 use dinoshark_game::drawing::{SvgSettings, baked_path, encode_png};
+use dinoshark_game::place::Place;
 use dinoshark_game::svg_asset::render;
 
 const SOURCE: &str = "assets";
@@ -32,6 +33,7 @@ fn drawings() -> Vec<(String, SvgSettings)> {
     let _ = art::all(ask);
     Art::default().keep_critters(&Species::ALL, |path| ask(path, SvgSettings::default()));
     Art::default().keep_foods(&Food::ALL, |path| ask(path, SvgSettings::default()));
+    Art::default().keep_grounds(&Place::ALL, |path| ask(path, SvgSettings::default()));
     asked.into_inner().into_iter().collect()
 }
 

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::daylight::Daylight;
+use crate::daylight::{Daylight, sun_position};
 use crate::place::Place;
 
 use super::*;
@@ -77,6 +77,28 @@ fn given_the_haze_of_a_layer_when_tinting_it_then_far_layers_take_the_color_of_t
 
     assert!(close(layer_tint(&clear, 0.9, 0.0), light(0.9, 0.0)));
     assert!(close(layer_tint(&foggy, 0.9, 0.0), sky(0.9, 0.0).horizon));
+}
+
+#[test]
+fn given_the_sunset_when_drawing_the_beach_then_the_sea_glows_and_the_clouds_leave_the_sun_free() {
+    let find = |path: &str| {
+        BEACH
+            .iter()
+            .find(|layer| layer.path.ends_with(path))
+            .unwrap()
+    };
+    let glow = find("sea_sunset.svg");
+    assert_eq!(layer_tint(glow, 0.3, 0.0), Color::WHITE.with_alpha(0.0));
+    assert_eq!(layer_tint(glow, 0.9, 0.0), Color::WHITE);
+    assert_eq!(layer_tint(glow, 1.0, 1.0), Color::WHITE.with_alpha(0.0));
+
+    // Il disco del sole, senza l'alone.
+    let sun_radius = 0.55;
+    let clouds = find("clouds_near.svg");
+    for progress in [0.88, 0.94, 1.0] {
+        let base = clouds.bottom + clouds.climb * sunset(progress, 0.0);
+        assert!(sun_position(progress).y + sun_radius < base, "{progress}");
+    }
 }
 
 #[test]
@@ -166,7 +188,8 @@ fn given_a_frame_when_the_backdrop_is_drawn_then_each_copy_scrolls_and_takes_the
         let x = copy_x(17.0, layer.factor.x, layer.size.x, backdrop.copy, drifted);
         assert!((transform.translation.x - x).abs() < 1e-4);
         let y = layer_y(layer.bottom, 7.0, layer.factor.y)
-            + layer.swell * swell(elapsed, backdrop.layer);
+            + layer.swell * swell(elapsed, backdrop.layer)
+            + layer.climb * sunset(0.9, 0.25);
         assert!((transform.translation.y - y).abs() < 1e-5);
         assert!((transform.translation.z - layer.z).abs() < f32::EPSILON);
         assert_eq!(color, layer_tint(&layer, 0.9, 0.25));
@@ -240,7 +263,7 @@ fn given_the_camera_rising_when_placing_a_layer_in_height_then_on_screen_it_move
 
 #[test]
 fn given_the_horizon_when_the_camera_rises_then_islands_clouds_and_sea_move_together() {
-    for layer in &BEACH[1..5] {
+    for layer in &BEACH[1..6] {
         assert!(
             (layer.factor.y - HORIZON_RISE).abs() < f32::EPSILON,
             "{layer:?}"
@@ -251,7 +274,7 @@ fn given_the_horizon_when_the_camera_rises_then_islands_clouds_and_sea_move_toge
 #[test]
 fn given_the_camera_high_up_when_drawing_the_beach_then_the_sea_still_ends_behind_the_dunes() {
     let sea = BEACH[3];
-    let dunes = BEACH[6];
+    let dunes = BEACH[7];
     // Il punto più basso della riva, sopra il bordo inferiore del suo disegno.
     let lowest_dune = (576.0 - 320.0) / UNITS_PER_TILE;
     for step in 0..=40 {

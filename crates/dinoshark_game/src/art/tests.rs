@@ -57,7 +57,6 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.glitter,
     ];
     handles.extend(art.beds.iter().cloned());
-    handles.extend(art.grounds.iter().flatten().cloned());
     handles.extend(art.layers.iter().flatten().cloned());
     handles.extend(art.trunks.iter().cloned());
     handles.extend(art.crowns.iter().cloned());
@@ -66,6 +65,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     let server = app.world().resource::<AssetServer>();
     living.keep_foods(&Food::ALL, |path| server.load(path));
     living.keep_critters(&Species::ALL, |path| server.load(path));
+    living.keep_grounds(&Place::ALL, |path| server.load(path));
+    handles.extend(living.grounds.into_iter().flatten());
     handles.extend(living.foods.into_iter().flat_map(|food| food.frames));
     for critter in living.critters {
         handles.extend(critter.calm);

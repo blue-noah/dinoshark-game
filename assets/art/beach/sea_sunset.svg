@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 384">
+<!-- Generato da tools/beach_layers.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="384"><stop offset="0" stop-color="#ffd49a" stop-opacity="0"/><stop offset="0.012" stop-color="#ffc98e" stop-opacity="0.92"/><stop offset="0.055" stop-color="#fbab84" stop-opacity="0.92"/><stop offset="0.13" stop-color="#df858f" stop-opacity="0.9"/><stop offset="0.24" stop-color="#a86e9c" stop-opacity="0.88"/><stop offset="0.45" stop-color="#735f98" stop-opacity="0.88"/><stop offset="1" stop-color="#4f4f88" stop-opacity="0.9"/></linearGradient>
+<radialGradient id="g1" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffd2a0" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc08c" stop-opacity="0"/></radialGradient>
+<radialGradient id="g2" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#7c5a94" stop-opacity="0.34"/><stop offset="1" stop-color="#7c5a94" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="2048" height="384" fill="url(#g0)"/>
+<ellipse cx="1942.7" cy="174.6" rx="215.2" ry="8.6" fill="url(#g2)"/>
+<g transform="translate(-2048 0)"><ellipse cx="1942.7" cy="174.6" rx="215.2" ry="8.6" fill="url(#g2)"/></g>
+<ellipse cx="1212.5" cy="19.1" rx="63.6" ry="2.4" fill="url(#g1)"/>
+<ellipse cx="266.9" cy="90.9" rx="104.2" ry="5.2" fill="url(#g1)"/>
+<ellipse cx="452.7" cy="74.7" rx="104.4" ry="4.6" fill="url(#g2)"/>
+<ellipse cx="175.7" cy="13.5" rx="61.5" ry="2.1" fill="url(#g1)"/>
+<ellipse cx="1049.9" cy="70.5" rx="111.1" ry="4.4" fill="url(#g1)"/>
+<ellipse cx="117.9" cy="59.5" rx="103.1" ry="4" fill="url(#g2)"/>
+<ellipse cx="1347.4" cy="102.5" rx="133.1" ry="5.7" fill="url(#g1)"/>
+<ellipse cx="743" cy="185.2" rx="212.9" ry="9" fill="url(#g1)"/>
+<ellipse cx="1171.6" cy="61.2" rx="100.8" ry="4" fill="url(#g2)"/>
+<ellipse cx="175.6" cy="52" rx="88.3" ry="3.7" fill="url(#g1)"/>
+<ellipse cx="1209.6" cy="129" rx="143.4" ry="6.8" fill="url(#g1)"/>
+<ellipse cx="372.8" cy="113.3" rx="116.7" ry="6.1" fill="url(#g2)"/>
+<ellipse cx="1670.9" cy="53.5" rx="82" ry="3.7" fill="url(#g1)"/>
+<ellipse cx="201.9" cy="22.7" rx="61.8" ry="2.5" fill="url(#g1)"/>
+<ellipse cx="1173.1" cy="45.7" rx="91.6" ry="3.4" fill="url(#g2)"/>
+<ellipse cx="757.1" cy="54.7" rx="85.3" ry="3.8" fill="url(#g1)"/>
+<ellipse cx="1592.5" cy="50.4" rx="89" ry="3.6" fill="url(#g1)"/>
+<ellipse cx="219.4" cy="43" rx="88.3" ry="3.3" fill="url(#g2)"/>
+<ellipse cx="1696.9" cy="126.7" rx="128.4" ry="6.7" fill="url(#g1)"/>
+<ellipse cx="1881.6" cy="93.9" rx="124.7" ry="5.4" fill="url(#g1)"/>
+<ellipse cx="342.5" cy="179.3" rx="227.1" ry="8.8" fill="url(#g2)"/>
+<ellipse cx="852.4" cy="16.2" rx="58.3" ry="2.2" fill="url(#g1)"/>
+<ellipse cx="1407.4" cy="148.8" rx="196.8" ry="7.6" fill="url(#g1)"/>
+<ellipse cx="1943.2" cy="147.8" rx="163.7" ry="7.5" fill="url(#g2)"/>
+<g transform="translate(-2048 0)"><ellipse cx="1943.2" cy="147.8" rx="163.7" ry="7.5" fill="url(#g2)"/></g>
+<ellipse cx="1534" cy="189.2" rx="177.4" ry="9.2" fill="url(#g1)"/>
+<ellipse cx="772.1" cy="186" rx="161" ry="9" fill="url(#g1)"/>
+<ellipse cx="954.3" cy="18.3" rx="60.9" ry="2.3" fill="url(#g2)"/>
+<ellipse cx="1946.5" cy="176.6" rx="157.4" ry="8.7" fill="url(#g1)"/>
+<g transform="translate(-2048 0)"><ellipse cx="1946.5" cy="176.6" rx="157.4" ry="8.7" fill="url(#g1)"/></g>
+<ellipse cx="1083.3" cy="21.4" rx="62.5" ry="2.5" fill="url(#g1)"/>
+<ellipse cx="1664.7" cy="93.5" rx="108.6" ry="5.3" fill="url(#g2)"/>
+<ellipse cx="1845" cy="70.6" rx="101" ry="4.4" fill="url(#g1)"/>
+<ellipse cx="1827.5" cy="56.7" rx="101.5" ry="3.9" fill="url(#g1)"/>
+<ellipse cx="1408.5" cy="167.9" rx="168.6" ry="8.3" fill="url(#g2)"/>
+<ellipse cx="1699.5" cy="123.7" rx="151.4" ry="6.5" fill="url(#g1)"/>
+<ellipse cx="604.7" cy="39.9" rx="78.1" ry="3.2" fill="url(#g1)"/>
+<ellipse cx="1140.9" cy="140.5" rx="158.9" ry="7.2" fill="url(#g2)"/>
+<ellipse cx="222.1" cy="152.5" rx="174.4" ry="7.7" fill="url(#g1)"/>
+<ellipse cx="1145.6" cy="55" rx="100.5" ry="3.8" fill="url(#g1)"/>
+<ellipse cx="1948.7" cy="41.4" rx="72.3" ry="3.3" fill="url(#g2)"/>
+<ellipse cx="1109.6" cy="97.1" rx="110" ry="5.5" fill="url(#g1)"/>
+<ellipse cx="964" cy="96.9" rx="120.2" ry="5.5" fill="url(#g1)"/>
+<ellipse cx="8.1" cy="129.1" rx="138.9" ry="6.8" fill="url(#g2)"/>
+<g transform="translate(2048 0)"><ellipse cx="8.1" cy="129.1" rx="138.9" ry="6.8" fill="url(#g2)"/></g>
+<ellipse cx="290.5" cy="143.5" rx="184" ry="7.3" fill="url(#g1)"/>
+</svg>

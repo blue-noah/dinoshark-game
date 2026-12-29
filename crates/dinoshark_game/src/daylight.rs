@@ -178,6 +178,13 @@ pub fn sun_glitter(progress: f32, darkness: f32) -> f32 {
     ((progress - 0.5) * 2.0).clamp(0.0, 1.0) * (1.0 - darkness)
 }
 
+/// Quanto è tramonto: niente fino al pomeriggio, pieno quando il sole è basso, via con la notte.
+#[must_use]
+pub fn sunset(progress: f32, darkness: f32) -> f32 {
+    let amount = ((progress - 0.6) / 0.28).clamp(0.0, 1.0);
+    amount * amount * (3.0 - 2.0 * amount) * (1.0 - darkness)
+}
+
 /// Quanto è buio: 0 di giorno, 1 a metà della notte.
 #[must_use]
 pub fn darkness(night_ticks: u32) -> f32 {
