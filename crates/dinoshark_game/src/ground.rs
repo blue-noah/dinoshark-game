@@ -1,24 +1,26 @@
-//! Le caselle di terra (ADR 0053): si caricano quelle del posto, e di notte anche quelle del posto
-//! di domani, così al risveglio sono già pronte.
+//! I disegni del posto (ADR 0053 e 0056): si caricano la terra e lo sfondo di oggi, e di notte anche
+//! quelli di domani, così al risveglio sono già pronti.
 
 use bevy::prelude::*;
 
 use crate::art::Art;
 use crate::day::{Day, Journey};
-use crate::drawing::{self, SvgSettings};
+use crate::drawing;
+use crate::parallax::spawn_backdrop;
 use crate::place::Place;
 use crate::view::build_scenery;
 
-/// Carica la terra.
+/// Carica la terra e lo sfondo.
 pub struct GroundPlugin;
 
 impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            // Prima dello scenario, che nasce così con i disegni giusti.
-            load_grounds
+            // Prima dello scenario e dello sfondo, che nascono così con i disegni giusti.
+            load_places
                 .before(build_scenery)
+                .before(spawn_backdrop)
                 .run_if(resource_exists::<AssetServer>)
                 .run_if(resource_exists::<Place>)
                 .run_if(resource_exists::<Journey>),
@@ -26,7 +28,7 @@ impl Plugin for GroundPlugin {
     }
 }
 
-/// I posti di cui serve la terra: quello di oggi e, di `night`, quello di domani.
+/// I posti di cui servono i disegni: quello di oggi e, di `night`, quello di domani.
 #[must_use]
 pub fn wanted(today: Place, days_completed: u32, night: bool) -> Vec<Place> {
     let mut places = vec![today];
@@ -37,7 +39,7 @@ pub fn wanted(today: Place, days_completed: u32, night: bool) -> Vec<Place> {
     places
 }
 
-fn load_grounds(
+fn load_places(
     place: Res<Place>,
     journey: Res<Journey>,
     day: Option<Res<Day>>,
@@ -46,10 +48,9 @@ fn load_grounds(
 ) {
     let night = day.is_some_and(|day| day.simulation.day_over());
     let wanted = wanted(*place, journey.0.days_completed(), night);
-    if !art.has_grounds(&wanted) {
-        // Le luci sono già nel disegno: niente volume calcolato.
-        art.keep_grounds(&wanted, |path| {
-            drawing::load(&assets, path, SvgSettings::default())
+    if !art.has_places(&wanted) {
+        art.keep_places(&wanted, |path, settings| {
+            drawing::load(&assets, path, settings)
         });
     }
 }

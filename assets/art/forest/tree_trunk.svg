@@ -1,14 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -200 80 200">
-  <!-- Il tronco di un albero del bosco: la base è al centro del bordo in basso, la chioma va in (0, -186). Generato da tools/worlds.py. -->
-  <defs>
-    <linearGradient id="bark" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#6b4528"/><stop offset="0.5" stop-color="#9a6a42"/><stop offset="1" stop-color="#6b4528"/>
-    </linearGradient>
-  </defs>
-  <path d="M-16 0 C-10 -40 -12 -120 -8 -196 L8 -196 C12 -120 10 -40 16 0 Z" fill="url(#bark)" stroke="#4a2e1a" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M-10 -0 C-20 -4 -30 -2 -36 0 M10 0 C20 -4 30 -2 36 0" stroke="#4a2e1a" stroke-width="6" stroke-linecap="round"/>
-  <path d="M4 -110 C16 -126 24 -140 26 -160" fill="none" stroke="#7a5034" stroke-width="9" stroke-linecap="round"/>
-  <g stroke="#5a3a22" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
-    <path d="M-4 -40 V-56"/><path d="M3 -80 V-92"/><path d="M-3 -130 V-144"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-72 -200 144 200">
+<!-- Generato da tools/woods_layers.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="-22" x2="24" y1="0" y2="0"><stop offset="0" stop-color="#c08c64"/><stop offset="0.4" stop-color="#aa7657"/><stop offset="1" stop-color="#7f5650"/></linearGradient>
+</defs>
+<path d="M-4 -96C-14 -126 -34 -138 -56 -156" fill="none" stroke="#805850" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-4 -96C-14 -126 -34 -138 -56 -156" fill="none" stroke="#a37254" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5 -92C16 -124 34 -134 58 -150" fill="none" stroke="#805850" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5 -92C16 -124 34 -134 58 -150" fill="none" stroke="#a37254" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 -100C-4 -132 4 -160 0 -190" fill="none" stroke="#805850" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 -100C-4 -132 4 -160 0 -190" fill="none" stroke="#a37254" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-44 0C-26 -5 -20 -16 -17 -36C-14 -60 -16 -82 -22 -112L-6 -122L2 -108L10 -122L25 -110C17 -82 14 -60 17 -36C20 -16 27 -5 46 0C34 2 24 -1 16 -5C12 0 6 2 1 -3C-6 2 -14 1 -18 -4C-26 1 -34 2 -44 0Z" fill="#805850" stroke="#805850" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M-44 0C-26 -5 -20 -16 -17 -36C-14 -60 -16 -82 -22 -112L-6 -122L2 -108L10 -122L25 -110C17 -82 14 -60 17 -36C20 -16 27 -5 46 0C34 2 24 -1 16 -5C12 0 6 2 1 -3C-6 2 -14 1 -18 -4C-26 1 -34 2 -44 0Z" fill="url(#g0)"/>
+<path d="M-12 -14C-9 -40 -8 -66 -13 -100" fill="none" stroke="#d5a77a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<path d="M-5 -8C-3 -34 -3 -60 -5 -92" fill="none" stroke="#8d6152" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<path d="M3 -12C4 -36 3 -62 7 -96" fill="none" stroke="#d5a77a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<path d="M9 -8C10 -36 10 -60 15 -98" fill="none" stroke="#76504c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<path d="M-30 -2C-22 -6 -17 -12 -15 -22" fill="none" stroke="#d5a77a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<path d="M32 -2C24 -6 19 -12 17 -22" fill="none" stroke="#76504c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<path d="M-9 -46l3 -7M4 -58l3 -8M-3 -74l-3 -7M8 -30l3 -7" fill="none" stroke="#7d554e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
+<ellipse cx="1" cy="-52" rx="4.6" ry="6.6" fill="#76504c"/>
+<ellipse cx="1.8" cy="-51" rx="2.8" ry="4.6" fill="#5f4146"/>
+<path d="M-35 -1Q-40.5 -4.1 -44.3 -7.4Q-42 -2.4 -36.7 1Z" fill="#5f9f55"/><path d="M-31.2 0.9Q-26.2 -2.6 -24.2 -7.6Q-27.8 -4.2 -33 -0.9Z" fill="#5f9f55"/><path d="M-33.9 -0.5Q-37.1 -7 -39.8 -12.3Q-39.3 -6.1 -36.2 0.5Z" fill="#7cb65a"/><path d="M-31.7 0.4Q-29.1 -6 -29 -11.9Q-31.3 -6.7 -34.2 -0.4Z" fill="#7cb65a"/><path d="M-32.6 -0.1Q-33.1 -7.9 -34.6 -14.2Q-35.4 -7.8 -35.2 0.1Z" fill="#a2cd66"/>
+<path d="M-20.8 -0.7Q-24.6 -2.9 -27.3 -5.2Q-25.7 -1.6 -22 0.7Z" fill="#5f9f55"/><path d="M-17.9 0.6Q-14.6 -2.1 -13.5 -5.9Q-15.8 -3.3 -19.3 -0.6Z" fill="#5f9f55"/><path d="M-19.9 -0.4Q-22.5 -4.7 -24.6 -8.2Q-24 -4 -21.6 0.4Z" fill="#7cb65a"/><path d="M-18.3 0.3Q-16.3 -4.4 -16.1 -8.8Q-17.9 -5 -20.1 -0.3Z" fill="#7cb65a"/><path d="M-19 0.1Q-18.4 -5.8 -18.7 -10.8Q-20.1 -6 -20.9 -0.1Z" fill="#a2cd66"/>
+<path d="M23.2 -0.7Q19.3 -3.3 16.7 -6Q18 -2 21.8 0.7Z" fill="#5f9f55"/><path d="M26.2 0.7Q29.9 -1.8 31.3 -5.7Q28.6 -3.1 24.8 -0.7Z" fill="#5f9f55"/><path d="M24.1 -0.4Q21.4 -5.8 19.2 -10.3Q19.7 -5.2 22.2 0.4Z" fill="#7cb65a"/><path d="M25.8 0.5Q28.5 -4.3 29.3 -9Q26.9 -5.1 23.9 -0.5Z" fill="#7cb65a"/><path d="M25.1 0Q25.2 -6.5 24.3 -11.8Q23.4 -6.5 23.1 -0Z" fill="#a2cd66"/>
+<path d="M36.9 -1Q31.6 -3.9 27.8 -6.9Q30.1 -2.1 35.3 1Z" fill="#5f9f55"/><path d="M40.7 1Q46.3 -2.7 49 -7.9Q44.8 -4.4 39.1 -1Z" fill="#5f9f55"/><path d="M38.2 -0.4Q35 -7 32.5 -12.4Q32.9 -6.2 35.7 0.4Z" fill="#7cb65a"/><path d="M40.2 0.5Q43.6 -5.9 44.4 -12.1Q41.5 -6.9 37.9 -0.5Z" fill="#7cb65a"/><path d="M39.4 -0Q39.1 -9.1 37.7 -16.5Q36.8 -9 36.8 0Z" fill="#a2cd66"/>
 </svg>

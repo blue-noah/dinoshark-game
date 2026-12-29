@@ -1,4 +1,5 @@
-//! I disegni del gioco: i file SVG in `assets/art`, caricati una volta all'avvio.
+//! I disegni del gioco: i file SVG in `assets/art`. Quasi tutti si caricano all'avvio; quelli del
+//! posto e del livello quando servono.
 
 use bevy::prelude::*;
 use dinoshark_core::{Food, Species};
@@ -24,6 +25,8 @@ pub struct Art {
     /// I tronchi e le chiome degli alberi, nello stesso ordine di [`Place::ALL`].
     pub trunks: Vec<Handle<Image>>,
     pub crowns: Vec<Handle<Image>>,
+    /// I particolari dello sfondo di ogni posto, nell'ordine di [`Place::ornaments`].
+    pub ornaments: Vec<Vec<Handle<Image>>>,
     pub leaf: Handle<Image>,
     pub snowflake: Handle<Image>,
     pub bubble: Handle<Image>,
@@ -197,29 +200,61 @@ impl Art {
         )
     }
 
-    /// Se è caricata la terra dei soli posti `wanted`.
+    /// Se sono caricati la terra e lo sfondo dei soli posti `wanted`.
     #[must_use]
-    pub fn has_grounds(&self, wanted: &[Place]) -> bool {
+    pub fn has_places(&self, wanted: &[Place]) -> bool {
         Place::ALL.iter().all(|place| {
             let loaded = self.grounds.get(place.index());
             loaded.is_some_and(|tiles| !tiles.is_empty()) == wanted.contains(place)
         })
     }
 
-    /// Tiene la terra dei soli posti `wanted`: chiede con `load` quella che manca e lascia andare
-    /// l'altra (ADR 0053).
-    pub fn keep_grounds(&mut self, wanted: &[Place], load: impl Fn(String) -> Handle<Image>) {
-        self.grounds.resize(Place::ALL.len(), Vec::new());
+    /// Tiene la terra e lo sfondo dei soli posti `wanted`: chiede con `load` quelli che mancano e
+    /// lascia andare gli altri (ADR 0053 e 0056).
+    pub fn keep_places(
+        &mut self,
+        wanted: &[Place],
+        load: impl Fn(String, SvgSettings) -> Handle<Image>,
+    ) {
+        let count = Place::ALL.len();
+        self.grounds.resize(count, Vec::new());
+        self.layers.resize(count, Vec::new());
+        self.ornaments.resize(count, Vec::new());
+        self.trunks.resize(count, Handle::default());
+        self.crowns.resize(count, Handle::default());
         for place in Place::ALL {
-            let tiles = &mut self.grounds[place.index()];
+            let index = place.index();
             if !wanted.contains(&place) {
-                tiles.clear();
-            } else if tiles.is_empty() {
-                let variants = 0..GROUND_VARIANTS;
-                tiles.extend(variants.flat_map(|variant| {
-                    let load = &load;
-                    (0..GROUND_OPENINGS).map(move |open| load(ground_path(place, open, variant)))
-                }));
+                self.grounds[index].clear();
+                self.layers[index].clear();
+                self.ornaments[index].clear();
+                self.trunks[index] = Handle::default();
+                self.crowns[index] = Handle::default();
+            } else if self.grounds[index].is_empty() {
+                // Le luci della terra sono già nel disegno: niente volume calcolato.
+                self.grounds[index] = (0..GROUND_VARIANTS)
+                    .flat_map(|variant| (0..GROUND_OPENINGS).map(move |open| (open, variant)))
+                    .map(|(open, variant)| {
+                        load(ground_path(place, open, variant), SvgSettings::default())
+                    })
+                    .collect();
+                // Alberi e particolari sono sfumati come il piano su cui stanno.
+                let layers = place.layers();
+                let on_layer = |path: &str, layer: usize| {
+                    let blur = layers[layer].blur;
+                    load(path.to_owned(), SvgSettings { blur, ..default() })
+                };
+                self.layers[index] = (0..layers.len())
+                    .map(|layer| on_layer(layers[layer].path, layer))
+                    .collect();
+                self.ornaments[index] = place
+                    .ornaments()
+                    .iter()
+                    .map(|ornament| on_layer(ornament.path, ornament.layer))
+                    .collect();
+                let grove = place.grove();
+                self.trunks[index] = on_layer(grove.trunk_path, grove.layer);
+                self.crowns[index] = on_layer(grove.crown_path, grove.layer);
             }
         }
     }
@@ -228,6 +263,12 @@ impl Art {
     #[must_use]
     pub fn layer(&self, place: Place, index: usize) -> Handle<Image> {
         pick(&self.layers, place, index)
+    }
+
+    /// Il particolare `index` dello sfondo del posto.
+    #[must_use]
+    pub fn ornament(&self, place: Place, index: usize) -> Handle<Image> {
+        pick(&self.ornaments, place, index)
     }
 
     /// Il fotogramma `frame` del letto; quello vuoto se non è ancora caricato.
@@ -307,8 +348,6 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
             },
         )
     };
-    // Sfumato di `blur` unità, come il piano dello sfondo a cui appartiene.
-    let blurred = |path: &str, blur: u8| load(path.to_owned(), SvgSettings { blur, ..default() });
     Art {
         // Il dinoshark ha già le sue luci e le sue ombre: niente volume calcolato (ADR 0043).
         frames: Frame::ALL
@@ -323,12 +362,6 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         nightcap: plain("art/nightcap.svg"),
         shadow: plain("art/shadow.svg"),
         frame_corner: plain("art/frame_corner.svg"),
-        trunks: Place::ALL
-            .map(|place| blurred(place.grove().trunk_path, grove_blur(place)))
-            .to_vec(),
-        crowns: Place::ALL
-            .map(|place| blurred(place.grove().crown_path, grove_blur(place)))
-            .to_vec(),
         leaf: plain("art/leaf.svg"),
         snowflake: plain("art/snowflake.svg"),
         bubble: plain("art/bubble.svg"),
@@ -359,17 +392,12 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         star: plain("art/star.svg"),
         puff: plain("art/puff.svg"),
         glitter: plain("art/glitter.svg"),
-        layers: Place::ALL
-            .map(|place| {
-                place
-                    .layers()
-                    .iter()
-                    .map(|layer| blurred(layer.path, layer.blur))
-                    .collect()
-            })
-            .to_vec(),
-        // La terra si carica con il posto, i cibi e gli animaletti con il livello.
+        // La terra e lo sfondo si caricano con il posto, i cibi e gli animaletti con il livello.
         grounds: Vec::new(),
+        layers: Vec::new(),
+        ornaments: Vec::new(),
+        trunks: Vec::new(),
+        crowns: Vec::new(),
         foods: Vec::new(),
         critters: Vec::new(),
     }
@@ -386,11 +414,6 @@ pub const GROUND_VARIANTS: u8 = 2;
 pub fn ground_path(place: Place, open: u8, variant: u8) -> String {
     let suffix = if variant == 0 { "" } else { "_b" };
     format!("art/ground/{}/ground_{open:02}{suffix}.svg", place.name())
-}
-
-/// Gli alberi sono sfumati come il piano su cui stanno.
-fn grove_blur(place: Place) -> u8 {
-    place.layers()[place.grove().layer].blur
 }
 
 #[cfg(test)]

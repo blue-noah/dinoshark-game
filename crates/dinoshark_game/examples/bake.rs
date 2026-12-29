@@ -33,7 +33,7 @@ fn drawings() -> Vec<(String, SvgSettings)> {
     let _ = art::all(ask);
     Art::default().keep_critters(&Species::ALL, |path| ask(path, SvgSettings::default()));
     Art::default().keep_foods(&Food::ALL, |path| ask(path, SvgSettings::default()));
-    Art::default().keep_grounds(&Place::ALL, |path| ask(path, SvgSettings::default()));
+    Art::default().keep_places(&Place::ALL, ask);
     asked.into_inner().into_iter().collect()
 }
 

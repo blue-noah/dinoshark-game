@@ -36,6 +36,9 @@ pub struct Layer {
     pub climb: f32,
     /// Se si accende solo al tramonto, con i suoi colori: il cielo che si specchia nel mare.
     pub glow: bool,
+    /// La luce del tramonto su questo piano, se non è quella di tutti: l'arancione renderebbe oliva
+    /// il verde e sporca la neve (ADR 0056).
+    pub evening: Option<Color>,
 }
 
 const fn layer(
@@ -59,6 +62,7 @@ const fn layer(
         swell: 0.0,
         climb: 0.0,
         glow: false,
+        evening: None,
     }
 }
 
@@ -67,20 +71,36 @@ pub const UNITS_PER_TILE: f32 = 64.0;
 /// Larghezza di ogni piano della spiaggia, in caselle: 2048 unità.
 pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 
+/// Le nuvole, le stesse in ogni posto: lontane e vicine (ADR 0056).
+const CLOUDS_FAR: Layer = Layer {
+    blur: 2,
+    ..layer(
+        "art/sky/clouds_far.svg",
+        Vec2::new(0.04, 0.08),
+        288.0,
+        6.0,
+        -80.0,
+        0.3,
+        0.12,
+    )
+};
+const CLOUDS_NEAR: Layer = Layer {
+    blur: 1,
+    climb: 1.7,
+    ..layer(
+        "art/sky/clouds_near.svg",
+        Vec2::new(0.16, HORIZON_RISE),
+        224.0,
+        HORIZON_Y + 0.4,
+        -60.0,
+        0.2,
+        0.25,
+    )
+};
+
 /// La spiaggia del mondo rosso, dal piano più lontano al primo piano.
 pub const BEACH: [Layer; 10] = [
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/beach/clouds_far.svg",
-            Vec2::new(0.04, 0.08),
-            288.0,
-            6.0,
-            -80.0,
-            0.3,
-            0.12,
-        )
-    },
+    CLOUDS_FAR,
     Layer {
         blur: 1,
         ..layer(
@@ -93,19 +113,7 @@ pub const BEACH: [Layer; 10] = [
             0.0,
         )
     },
-    Layer {
-        blur: 1,
-        climb: 1.7,
-        ..layer(
-            "art/beach/clouds_near.svg",
-            Vec2::new(0.16, HORIZON_RISE),
-            224.0,
-            HORIZON_Y + 0.4,
-            -60.0,
-            0.2,
-            0.25,
-        )
-    },
+    CLOUDS_NEAR,
     Layer {
         blur: 1,
         swell: 0.03,
@@ -192,211 +200,116 @@ pub const BEACH: [Layer; 10] = [
     },
 ];
 
-/// Il bosco: montagne lontane, colline, il bosco fitto, il prato con gli alberi.
-pub const FOREST: [Layer; 8] = [
-    Layer {
-        blur: 4,
-        ..layer(
-            "art/sky/clouds_far.svg",
-            Vec2::new(0.04, 0.08),
-            288.0,
-            6.0,
-            -80.0,
-            0.3,
-            0.12,
-        )
-    },
-    Layer {
-        blur: 4,
-        ..layer(
-            "art/forest/mountains.svg",
-            Vec2::new(0.1, HORIZON_RISE),
-            240.0,
-            HORIZON_Y - 0.6,
-            -70.0,
-            0.45,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/sky/clouds_near.svg",
-            Vec2::new(0.16, HORIZON_RISE),
-            224.0,
-            HORIZON_Y + 0.4,
-            -60.0,
-            0.2,
-            0.25,
-        )
-    },
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/forest/hills.svg",
-            Vec2::new(0.22, HORIZON_RISE),
-            HILLS_UNITS,
-            HORIZON_Y + 0.8 - HILLS_UNITS / UNITS_PER_TILE,
-            -50.0,
-            0.2,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/forest/treeline.svg",
-            Vec2::new(0.35, 0.3),
-            WOODS_UNITS,
-            4.0 - HILLS_UNITS / UNITS_PER_TILE,
-            -45.0,
-            0.1,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/forest/meadow_back.svg",
-            Vec2::new(0.5, 0.5),
-            576.0,
-            -1.5,
-            -41.0,
-            0.05,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/forest/meadow.svg",
-            Vec2::new(0.5, 0.5),
-            576.0,
-            -1.5,
-            -40.0,
-            0.05,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/forest/front.svg",
-            Vec2::new(1.3, 1.3),
-            96.0,
-            -0.8,
-            5.0,
-            0.0,
-            0.0,
-        )
-    },
-];
+/// Il bosco: montagne, la collina con il mulino, gli alberelli con la casetta, il prato.
+pub const FOREST: [Layer; 8] = highland(
+    [
+        "art/forest/mountains.svg",
+        "art/forest/hills.svg",
+        "art/forest/treeline.svg",
+        "art/forest/meadow_back.svg",
+        "art/forest/meadow.svg",
+        "art/forest/front.svg",
+    ],
+    Color::srgb(0.9, 0.76, 0.86),
+);
 
-/// La montagna innevata: cime, pendii, abeti lontani, la neve con gli abeti.
-pub const SNOW: [Layer; 8] = [
-    Layer {
-        blur: 4,
-        ..layer(
-            "art/sky/clouds_far.svg",
-            Vec2::new(0.04, 0.08),
-            288.0,
-            6.0,
-            -80.0,
-            0.3,
-            0.12,
-        )
-    },
-    Layer {
-        blur: 4,
-        ..layer(
-            "art/snow/peaks.svg",
-            Vec2::new(0.1, HORIZON_RISE),
-            240.0,
-            HORIZON_Y - 0.6,
-            -70.0,
-            0.45,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/sky/clouds_near.svg",
-            Vec2::new(0.16, HORIZON_RISE),
-            224.0,
-            HORIZON_Y + 0.4,
-            -60.0,
-            0.2,
-            0.25,
-        )
-    },
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/snow/slopes.svg",
-            Vec2::new(0.22, HORIZON_RISE),
-            HILLS_UNITS,
-            HORIZON_Y + 0.8 - HILLS_UNITS / UNITS_PER_TILE,
-            -50.0,
-            0.2,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/snow/pines_far.svg",
-            Vec2::new(0.35, 0.3),
-            WOODS_UNITS,
-            4.0 - HILLS_UNITS / UNITS_PER_TILE,
-            -45.0,
-            0.1,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/snow/snow_back.svg",
-            Vec2::new(0.5, 0.5),
-            576.0,
-            -1.5,
-            -41.0,
-            0.05,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/snow/snow_front.svg",
-            Vec2::new(0.5, 0.5),
-            576.0,
-            -1.5,
-            -40.0,
-            0.05,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 2,
-        ..layer(
-            "art/snow/front.svg",
-            Vec2::new(1.3, 1.3),
-            96.0,
-            -0.8,
-            5.0,
-            0.0,
-            0.0,
-        )
-    },
-];
+/// La montagna innevata: cime, abeti lontani, gli abeti con la casetta, la neve.
+pub const SNOW: [Layer; 8] = highland(
+    [
+        "art/snow/peaks.svg",
+        "art/snow/slopes.svg",
+        "art/snow/pines_far.svg",
+        "art/snow/snow_back.svg",
+        "art/snow/snow_front.svg",
+        "art/snow/front.svg",
+    ],
+    Color::srgb(1.0, 0.82, 0.84),
+);
 
-/// Altezza delle colline e dei boschi lontani, in unità: scendono dietro il prato.
-const HILLS_UNITS: f32 = 384.0;
-/// Altezza dei boschi lontani, in unità: come le colline più un margine sopra le punte degli
-/// alberi, che altrimenti verrebbero tagliate. Poggiano dove poggiano le colline.
-const WOODS_UNITS: f32 = HILLS_UNITS + 64.0;
+/// I piani di bosco e neve, che hanno la stessa struttura: monti, bosco lontano, bosco vicino, prato
+/// di dietro, prato e primo piano. Al tramonto prendono la luce `evening`.
+const fn highland(
+    [mountains, far_woods, woods, back, meadow, front]: [&'static str; 6],
+    evening: Color,
+) -> [Layer; 8] {
+    let evening = Some(evening);
+    [
+        CLOUDS_FAR,
+        Layer {
+            blur: 2,
+            evening,
+            ..layer(
+                mountains,
+                Vec2::new(0.1, HORIZON_RISE),
+                240.0,
+                HORIZON_Y - 0.6,
+                -70.0,
+                0.35,
+                0.0,
+            )
+        },
+        CLOUDS_NEAR,
+        Layer {
+            blur: 1,
+            evening,
+            ..layer(
+                far_woods,
+                Vec2::new(0.22, HORIZON_RISE),
+                WOODS_UNITS,
+                -1.0,
+                -50.0,
+                0.2,
+                0.0,
+            )
+        },
+        Layer {
+            evening,
+            ..layer(
+                woods,
+                Vec2::new(0.35, 0.3),
+                WOODS_UNITS,
+                -2.0,
+                -45.0,
+                0.1,
+                0.0,
+            )
+        },
+        Layer {
+            evening,
+            ..layer(
+                back,
+                Vec2::new(0.5, 0.5),
+                SHORE_UNITS,
+                -1.5,
+                -41.0,
+                0.05,
+                0.0,
+            )
+        },
+        Layer {
+            evening,
+            ..layer(
+                meadow,
+                Vec2::new(0.5, 0.5),
+                MEADOW_UNITS,
+                -1.5,
+                -40.0,
+                0.05,
+                0.0,
+            )
+        },
+        Layer {
+            blur: 2,
+            evening,
+            ..layer(front, Vec2::new(1.3, 1.3), 96.0, -0.8, 5.0, 0.0, 0.0)
+        },
+    ]
+}
+
+/// Altezza dei boschi, in unità: scendono dietro il prato.
+const WOODS_UNITS: f32 = 448.0;
+/// Altezza del prato davanti, in unità.
+const MEADOW_UNITS: f32 = 288.0;
 
 /// Altezza del mare, in unità: scende tanto da restare dietro le dune anche quando la telecamera
 /// sale in alto.
@@ -404,7 +317,7 @@ const SEA_UNITS: f32 = 384.0;
 /// Altezza dei luccichii, in unità: solo la parte alta del mare.
 const GLINTS_UNITS: f32 = 208.0;
 
-/// Altezza della riva con le palme e della duna davanti, in unità: solo la parte bassa delle 576 su
+/// Altezza del piano con gli alberi e della duna davanti, in unità: solo la parte bassa delle 576 su
 /// cui si misurano gli alberi, perché sopra non c'è niente da disegnare (ADR 0052).
 const SHORE_UNITS: f32 = 352.0;
 const DUNES_UNITS: f32 = 304.0;
@@ -468,7 +381,10 @@ pub fn layer_tint(layer: &Layer, progress: f32, darkness: f32) -> Color {
         return Color::WHITE.with_alpha(sunset(progress, darkness));
     }
     let horizon = sky(progress, darkness).horizon;
-    blend(light(progress, darkness), horizon, layer.haze)
+    let tint = blend(light(progress, darkness), horizon, layer.haze);
+    layer.evening.map_or(tint, |evening| {
+        blend(tint, evening, sunset(progress, darkness))
+    })
 }
 
 /// Una copia di un piano dello sfondo.
@@ -502,7 +418,7 @@ impl Plugin for ParallaxPlugin {
 }
 
 /// Cambiato il posto cambia lo sfondo: via i piani di prima, dentro quelli nuovi.
-fn spawn_backdrop(
+pub(crate) fn spawn_backdrop(
     mut commands: Commands,
     art: Res<Art>,
     place: Res<Place>,

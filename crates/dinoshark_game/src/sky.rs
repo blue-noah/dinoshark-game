@@ -10,6 +10,7 @@ use bevy::sprite::Anchor;
 
 use crate::daylight::{Daylight, HORIZON_Y, sky, sky_at, sun_color, sun_glitter, sun_position};
 use crate::parallax::{HORIZON_RISE, layer_y};
+use crate::place::Place;
 use crate::view::VIEW_HEIGHT;
 
 /// Righe della sfumatura del cielo: il filtro lineare la rende continua.
@@ -206,15 +207,20 @@ fn place_sun(
     sprite.color = sun_color(daylight.progress).with_alpha(1.0 - daylight.darkness);
 }
 
+/// Il riflesso c'è solo dove c'è il mare.
 fn place_glitter(
     daylight: Res<Daylight>,
+    place: Res<Place>,
     camera: Single<&Transform, (With<Camera2d>, Without<Glitter>)>,
     mut glitter: Single<(&mut Transform, &mut Sprite), With<Glitter>>,
 ) {
     let (transform, sprite) = &mut *glitter;
     transform.translation.x = camera.translation.x + sun_position(daylight.progress).x;
     transform.translation.y = horizon_y(camera.translation.y);
-    let strength = sun_glitter(daylight.progress, daylight.darkness);
+    let strength = match *place {
+        Place::Beach => sun_glitter(daylight.progress, daylight.darkness),
+        Place::Forest | Place::Snow => 0.0,
+    };
     sprite.color = sun_color(daylight.progress).with_alpha(strength);
 }
 

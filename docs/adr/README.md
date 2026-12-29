@@ -56,3 +56,4 @@
 | [0053](0053-terra-vettoriale-e-tramonto.md) | La terra ridisegnata da Sunny Land, e il mare al tramonto |
 | [0054](0054-parallasse-verticale-amiga.md) | Un po' di parallasse verticale sull'Amiga |
 | [0055](0055-riepilogo-della-sera.md) | Il riepilogo della sera e i conti che restano |
+| [0056](0056-bosco-e-neve-vettoriali.md) | Bosco e neve ridisegnati dai quadri, caricati con il loro posto |

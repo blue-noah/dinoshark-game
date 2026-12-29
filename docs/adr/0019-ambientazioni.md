@@ -16,7 +16,7 @@ Un livello solo, sempre sulla spiaggia, stanca presto. Ogni mondo colorato dura 
 - **Ogni posto ha i suoi cibi**, e ogni cibo cresce in un posto solo: la frutta e la verdura dell'estate al mare (anguria, ciliegia, pomodoro, peperone, albicocca), quella del bosco e dell'orto nel bosco (fragoline, mela come sugli alberi, ravanello, carota), agrumi e zucche sulla neve. Con i mondi di tutti i colori questa regola è cambiata: vedi ADR 0021.
 - **I boschi lontani hanno un margine sopra le punte degli alberi**: il disegno è più alto delle colline ma poggia nello stesso punto, così abeti e chiome non vengono tagliati dal bordo.
 - **Un animaletto nuovo per posto**: il riccio nel bosco e il pinguino sulla neve, con le stesse regole degli altri.
-- Gli sfondi nuovi nascono da `tools/worlds.py` e i livelli da `tools/level_grid.py`, che controlla che chi cammina abbia terra sotto i piedi.
+- Gli sfondi nuovi nascono da `tools/worlds.py` (dall'[ADR 0056](0056-bosco-e-neve-vettoriali.md) da `tools/woods_layers.py`) e i livelli da `tools/level_grid.py`, che controlla che chi cammina abbia terra sotto i piedi.
 
 ## Conseguenze
 

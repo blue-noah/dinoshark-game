@@ -36,6 +36,7 @@ fn given_every_place_when_reading_its_parts_then_each_has_its_own_name_level_and
     assert_eq!(Place::Snow.weather(), Some(Weather::Snow));
     assert_eq!(Place::Forest.layers(), FOREST.as_slice());
     assert_eq!(*Place::Snow.grove(), SNOW_GROVE);
+    assert_eq!(Place::Beach.ornaments(), []);
 }
 
 fn level(place: Place, variant: usize) -> Level {
