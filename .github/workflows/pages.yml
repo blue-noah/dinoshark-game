@@ -16,7 +16,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # Le icone si generano con un esempio nativo, che compila Bevy anche per Linux.
-  BEVY_LINUX_DEPS: pkg-config libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+  BEVY_LINUX_DEPS: pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
 
 jobs:
   build:
