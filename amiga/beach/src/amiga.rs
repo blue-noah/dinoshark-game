@@ -13,9 +13,9 @@ use dinoshark_amiga_rt::{frames, print};
 use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
-use crate::art::{Creature, MOMENTS, food_stamp, tile_stamp};
+use crate::art::{CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, critter_frame, food_stamp, tile_stamp};
 use crate::backdrop;
-use crate::bank;
+use crate::bank::{self, Bank};
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
@@ -184,6 +184,7 @@ impl Drop for Chip {
 
 /// Tutti i quadri degli sprite in Chip (vedi [`bank`]), e dove punta ogni sprite in questo quadro.
 struct Sprites {
+    bank: Bank,
     chip: Chip,
     shown: [usize; 8],
 }
@@ -321,11 +322,14 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     let preparing = frames();
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = Chip::new(exec, geometry.bytes())?;
+    let bank = Bank::new(level.critters().iter().map(|(_, species)| *species));
+    let mut chip = Chip::new(exec, 2 * bank.words())?;
+    bank.fill(chip.words());
     let mut sprites = Sprites {
-        chip: Chip::new(exec, 2 * bank::WORDS)?,
+        bank,
+        chip,
         shown: [bank::BLANK; 8],
     };
-    bank::fill(sprites.chip.words());
     paint_level(planes.bytes(), geometry, &level);
     let mut background = Chip::new(exec, backdrop::BYTES)?;
     backdrop::paint(background.bytes());
@@ -514,13 +518,12 @@ impl Day {
         let time = self.frames;
         let shown = self.simulation.critters().iter().filter_map(|critter| {
             let (x, feet) = screen_point(critter.position);
-            let creature = Creature::of(critter.species);
-            let (width, height) = creature.size();
             let (width, height) = (
-                i32::try_from(width).unwrap_or(0),
-                i32::try_from(height).unwrap_or(0),
+                i32::try_from(CRITTER_WIDTH).unwrap_or(0),
+                i32::try_from(CRITTER_ROWS).unwrap_or(0),
             );
-            let frame = creature.frame(x, time);
+            let facing_right = critter.direction >= 0;
+            let frame = critter_frame(critter.species, x, facing_right, time);
             let (x, feet) = (x - scroll, feet + lift);
             (-width / 2..crate::SCREEN_WIDTH + width / 2)
                 .contains(&x)
@@ -532,24 +535,19 @@ impl Day {
                     frame,
                     x: x - width / 2,
                     y: feet - height,
-                    facing_right: critter.direction >= 0,
+                    facing_right,
                 })
         });
         let slots = cast(shown);
         let moment = light::moment(self.simulation.day_progress(), self.night);
         self.light(copper, layout, moment);
-        for (pair, (sprite, slot)) in SPRITES.into_iter().zip(slots).enumerate() {
+        for (sprite, slot) in SPRITES.into_iter().zip(slots) {
             match slot {
                 Some(shown) => {
-                    let creature = Creature::of(shown.kind.species);
-                    let at = bank::critter(
-                        pair,
-                        creature,
-                        shown.kind.demonic,
-                        shown.frame,
-                        shown.facing_right,
-                    );
-                    sprites.show(sprite, at, creature.size().1, (shown.x, shown.y));
+                    let at = sprites
+                        .bank
+                        .critter(shown.kind, shown.frame, shown.facing_right);
+                    sprites.show(sprite, at, CRITTER_ROWS, (shown.x, shown.y));
                 }
                 None => sprites.hide(sprite),
             }
@@ -557,7 +555,6 @@ impl Day {
         copper::point_sprites(copper.words(), layout, sprites.pointers());
     }
 
-    /// Cancella dai bitplane i cibi mangiati da poco.
     /// Porta i colori della lista verso il momento `moment`: la prima volta tutti insieme, poi una
     /// parte per quadro, perché tutti insieme non entrano in un quadro dell'A1200 di serie.
     fn light(&mut self, copper: &mut Chip, layout: &copper::Layout, moment: usize) {
@@ -580,6 +577,7 @@ impl Day {
         }
     }
 
+    /// Cancella dai bitplane i cibi mangiati da poco.
     fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Chip) {
         for (index, (tile, food)) in self.simulation.level().foods().iter().enumerate() {
             if self.simulation.is_eaten(index) && !self.erased[index] {

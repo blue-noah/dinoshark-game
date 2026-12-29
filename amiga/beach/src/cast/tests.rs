@@ -40,6 +40,33 @@ fn given_more_critters_than_sprites_when_casting_then_the_extra_ones_are_not_sho
 }
 
 #[test]
+fn given_twins_on_the_same_frame_when_casting_then_each_takes_its_own_frame() {
+    let last = |x| Shown {
+        frame: CRITTER_FRAMES - 1,
+        ..shown(CRAB, x)
+    };
+    let slots = cast([last(1), last(2), last(3)]);
+    assert_eq!(
+        slots.map(|slot| slot.map(|shown| (shown.frame, shown.x))),
+        [Some((CRITTER_FRAMES - 1, 1)), Some((0, 2)), Some((1, 3))]
+    );
+}
+
+#[test]
+fn given_different_drawings_on_the_same_frame_when_casting_then_nothing_changes() {
+    let demon = Kind {
+        demonic: true,
+        ..CRAB
+    };
+    let left = Shown {
+        facing_right: false,
+        ..shown(CRAB, 3)
+    };
+    let all = [shown(CRAB, 1), shown(demon, 2), left];
+    assert_eq!(cast(all), all.map(Some));
+}
+
+#[test]
 fn given_the_free_sprites_when_listing_them_then_they_are_the_even_halves_of_the_other_pairs() {
     assert_eq!(SPRITES.len(), SLOTS);
     assert!(SPRITES.iter().all(|sprite| sprite % 2 == 0 && *sprite > 1));

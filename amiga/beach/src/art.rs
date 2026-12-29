@@ -10,8 +10,8 @@ use dinoshark_core::{Food, Level, Species, Tile};
 mod drawings;
 
 pub use drawings::{
-    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, EAGLE, EAGLE_DEMON, FROG, FROG_DEMON, HORIZON_LINE,
-    MIDDLE_LINE, MOMENTS, OPOSSUM, OPOSSUM_DEMON, SCENERY_COLORS, SPRITE_COLORS,
+    BACKGROUND_COLORS, BACKGROUND_WIDTH, BANDS, HORIZON_LINE, MIDDLE_LINE, MOMENTS, SCENERY_COLORS,
+    SPRITE_COLORS,
 };
 
 /// I bitplane dello sfondo, uno dopo l'altro: quattro piani di 256 righe larghe
@@ -309,59 +309,42 @@ impl Pose {
     }
 }
 
-/// Gli animaletti di Sunny Land (ADR 0041): ogni specie del gioco ne prende uno, secondo come si
-/// muove.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Creature {
-    Opossum,
-    Frog,
-    Eagle,
+/// La larghezza, l'altezza e i quadri di ogni animaletto (ADR 0044).
+pub const CRITTER_WIDTH: usize = drawings::CRAB_0[0].len();
+pub const CRITTER_ROWS: usize = drawings::CRAB_0.len();
+pub const CRITTER_FRAMES: usize = drawings::CRAB.len();
+
+/// I quadri di un'animazione di un animaletto, girato a destra.
+pub type CritterDrawings = [&'static [&'static str; CRITTER_ROWS]; CRITTER_FRAMES];
+
+/// I disegni di una specie, demoniaca o normale, con i colori di [`SPRITE_COLORS`].
+#[must_use]
+pub const fn critter(species: Species, demonic: bool) -> CritterDrawings {
+    match (species, demonic) {
+        (Species::Crab, false) => drawings::CRAB,
+        (Species::Crab, true) => drawings::CRAB_DEMON,
+        (Species::Snail, false) => drawings::SNAIL,
+        (Species::Snail, true) => drawings::SNAIL_DEMON,
+        (Species::Imp, false) => drawings::IMP,
+        (Species::Imp, true) => drawings::IMP_DEMON,
+        (Species::Hedgehog, false) => drawings::HEDGEHOG,
+        (Species::Hedgehog, true) => drawings::HEDGEHOG_DEMON,
+        (Species::Penguin, false) => drawings::PENGUIN,
+        (Species::Penguin, true) => drawings::PENGUIN_DEMON,
+    }
 }
 
-impl Creature {
-    pub const ALL: [Self; 3] = [Self::Opossum, Self::Frog, Self::Eagle];
-
-    /// L'animaletto di una specie: il folletto vola, come l'aquila; il granchio e il riccio
-    /// corrono, come l'opossum; la lumaca e il pinguino vanno piano, a salti come la rana.
-    #[must_use]
-    pub const fn of(species: Species) -> Self {
-        match species {
-            Species::Imp => Self::Eagle,
-            Species::Crab | Species::Hedgehog => Self::Opossum,
-            Species::Snail | Species::Penguin => Self::Frog,
-        }
+/// Il quadro da mostrare di un animaletto nel punto `x` del livello: chi cammina cambia quadro ogni
+/// 3 punti di strada, chi vola batte le ali col tempo, un quadro ogni 4 dello schermo.
+#[must_use]
+pub fn critter_frame(species: Species, x: i32, facing_right: bool, time: u32) -> usize {
+    if species.flies() {
+        return usize::try_from(time / 4).unwrap_or(0) % CRITTER_FRAMES;
     }
-
-    /// I quadri dell'animaletto.
-    #[must_use]
-    pub const fn frames(self) -> usize {
-        match self {
-            Self::Opossum => drawings::OPOSSUM.len(),
-            Self::Frog => drawings::FROG.len(),
-            Self::Eagle => drawings::EAGLE.len(),
-        }
-    }
-
-    /// La larghezza e l'altezza dei disegni, in punti.
-    #[must_use]
-    pub const fn size(self) -> (usize, usize) {
-        match self {
-            Self::Opossum => (drawings::OPOSSUM_0[0].len(), drawings::OPOSSUM_0.len()),
-            Self::Frog => (drawings::FROG_0[0].len(), drawings::FROG_0.len()),
-            Self::Eagle => (drawings::EAGLE_0[0].len(), drawings::EAGLE_0.len()),
-        }
-    }
-
-    /// Il quadro da mostrare: l'opossum corre con i passi, un quadro ogni 4 punti di strada; la rana
-    /// salta e l'aquila batte le ali col tempo, un quadro ogni 6 quadri dello schermo.
-    #[must_use]
-    pub fn frame(self, x: i32, time: u32) -> usize {
-        let step = match self {
-            Self::Opossum => x.unsigned_abs() / 4,
-            Self::Frog | Self::Eagle => time / 6,
-        };
-        usize::try_from(step).unwrap_or(0) % self.frames()
-    }
+    // Verso sinistra la strada è al contrario, i passi no.
+    let road = if facing_right { x } else { -x };
+    let frames = i32::try_from(CRITTER_FRAMES).unwrap_or(1);
+    usize::try_from(road.div_euclid(3).rem_euclid(frames)).unwrap_or(0)
 }
 
 /// I simboli dei disegni, come li scrive `amiga/artgen`: `.` vale 0, poi uno per colore fino al

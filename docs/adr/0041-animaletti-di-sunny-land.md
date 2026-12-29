@@ -3,6 +3,7 @@
 ## Stato
 
 Accettata. Sostituisce gli animaletti disegnati a mano dell'[ADR 0037](0037-animaletti-disegnati-a-mano.md).
+I disegni sono sostituiti dall'[ADR 0044](0044-animaletti-con-pixellab.md).
 
 ## Contesto
 

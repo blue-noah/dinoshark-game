@@ -13,7 +13,6 @@ pub const SHEET: Sheet = Sheet {
     width: 48,
     height: 32,
     frames: POSES.len(),
-    demon: &[],
 };
 
 /// I nomi delle pose, nell'ordine del foglio: ferma, il respiro, gli otto passi, il salto e la

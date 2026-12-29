@@ -52,59 +52,48 @@ fn given_every_pose_when_reading_it_then_it_is_forty_eight_points_wide_in_the_sp
 }
 
 #[test]
-fn given_every_creature_when_reading_its_frames_then_they_fit_a_sprite_and_stand_on_their_last_row()
-{
-    fn check<const ROWS: usize, const FRAMES: usize>(
-        frames: [&[&str; ROWS]; FRAMES],
-        size: (usize, usize),
-    ) {
-        assert_eq!(ROWS, size.1);
-        for frame in frames {
-            for row in frame {
-                assert_eq!(row.len(), size.0);
-                assert!(
-                    row.bytes()
-                        .all(|c| (1..=15).contains(&symbol(c)) || c == b'.'),
-                    "{row}"
+fn given_every_critter_when_reading_its_frames_then_they_are_in_the_sprite_colours_and_move() {
+    for species in Species::ALL {
+        for demonic in [false, true] {
+            let frames = critter(species, demonic);
+            for frame in frames {
+                for row in frame {
+                    assert_eq!(row.len(), CRITTER_WIDTH, "{species:?}");
+                    assert!(
+                        row.bytes()
+                            .all(|c| (1..=15).contains(&symbol(c)) || c == b'.'),
+                        "{species:?} {row}"
+                    );
+                }
+            }
+            // Almeno un quadro tocca terra, e ogni quadro è diverso dal prossimo.
+            assert!(
+                frames
+                    .iter()
+                    .any(|frame| frame[CRITTER_ROWS - 1].bytes().any(|c| c != b'.'))
+            );
+            for index in 0..CRITTER_FRAMES {
+                assert_ne!(
+                    frames[index],
+                    frames[(index + 1) % CRITTER_FRAMES],
+                    "{species:?} {index}"
                 );
             }
         }
-        assert!(size.0 <= crate::sprite::WIDTH && size.1 <= crate::gallery::MOST_ROWS);
+        assert_ne!(critter(species, false), critter(species, true));
     }
-    check(OPOSSUM, Creature::Opossum.size());
-    check(OPOSSUM_DEMON, Creature::Opossum.size());
-    check(FROG, Creature::Frog.size());
-    check(FROG_DEMON, Creature::Frog.size());
-    check(EAGLE, Creature::Eagle.size());
-    check(EAGLE_DEMON, Creature::Eagle.size());
-    // I demoniaci hanno altri colori.
-    assert_ne!(OPOSSUM[0], OPOSSUM_DEMON[0]);
-    assert_ne!(FROG[0], FROG_DEMON[0]);
-    assert_ne!(EAGLE[0], EAGLE_DEMON[0]);
+    const { assert!(CRITTER_WIDTH <= crate::sprite::WIDTH) };
 }
 
 #[test]
-fn given_the_species_when_choosing_their_creature_then_the_imp_flies_as_the_eagle() {
-    assert_eq!(Creature::of(Species::Imp), Creature::Eagle);
-    assert_eq!(Creature::of(Species::Crab), Creature::Opossum);
-    assert_eq!(Creature::of(Species::Hedgehog), Creature::Opossum);
-    assert_eq!(Creature::of(Species::Snail), Creature::Frog);
-    assert_eq!(Creature::of(Species::Penguin), Creature::Frog);
-    assert_eq!(Creature::ALL.map(Creature::frames), [6, 3, 4]);
-}
-
-#[test]
-fn given_time_and_place_when_choosing_a_frame_then_the_opossum_runs_with_its_steps() {
-    // L'opossum cambia quadro ogni 4 punti di strada, e ricomincia dopo sei.
-    assert_eq!(Creature::Opossum.frame(0, 99), 0);
-    assert_eq!(Creature::Opossum.frame(7, 0), 1);
-    assert_eq!(Creature::Opossum.frame(24, 0), 0);
-    assert_eq!(Creature::Opossum.frame(-5, 0), 1);
-    // La rana e l'aquila cambiano ogni 6 quadri dello schermo.
-    assert_eq!(Creature::Frog.frame(100, 5), 0);
-    assert_eq!(Creature::Frog.frame(100, 6), 1);
-    assert_eq!(Creature::Frog.frame(0, 18), 0);
-    assert_eq!(Creature::Eagle.frame(0, 23), 3);
+fn given_time_and_place_when_choosing_a_frame_then_walkers_follow_the_road_and_the_imp_the_time() {
+    let crab = |x, right| critter_frame(Species::Crab, x, right, 99);
+    assert_eq!([0, 2, 3, 23, 24].map(|x| crab(x, true)), [0, 0, 1, 7, 0]);
+    // Verso sinistra i passi vanno avanti lo stesso.
+    assert_eq!([24, 21, 18].map(|x| crab(x, false)), [0, 1, 2]);
+    assert_eq!(crab(-3, true), 7);
+    let imp = |time| critter_frame(Species::Imp, 50, true, time);
+    assert_eq!([0, 3, 4, 31, 32].map(imp), [0, 0, 1, 7, 0]);
 }
 
 #[test]

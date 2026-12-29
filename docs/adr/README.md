@@ -44,3 +44,4 @@
 | [0041](0041-animaletti-di-sunny-land.md) | Gli animaletti dell'Amiga da Sunny Land, in coppie di sprite agganciati |
 | [0042](0042-dinoshark-con-pixellab.md) | Il dinoshark dell'Amiga da PixelLab |
 | [0043](0043-dinoshark-vettoriale-dallo-sprite.md) | Il dinoshark del gioco ridisegnato dallo sprite |
+| [0044](0044-animaletti-con-pixellab.md) | Gli animaletti dell'Amiga da PixelLab, una copia sola in Chip |
