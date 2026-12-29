@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Generato da tools/scoreboard.py: non modificarlo a mano. -->
+  <defs>
+    <linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="236"><stop offset="0" stop-color="#454b9a"/><stop offset="1" stop-color="#2c2f6c"/></linearGradient>
+    <linearGradient id="border" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="252"><stop offset="0" stop-color="#a9b4ff"/><stop offset="0.5" stop-color="#7a7fe0"/><stop offset="1" stop-color="#4f50ab"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="254" height="254" rx="38" fill="#2b2c4a"/>
+  <rect x="6" y="6" width="244" height="244" rx="33" fill="url(#border)"/>
+  <rect x="8.5" y="8.5" width="239.0" height="239.0" rx="30.5" fill="none" stroke="#e6e9ff" stroke-width="2.5" opacity="0.8"/>
+  <rect x="15" y="15" width="226" height="226" rx="25" fill="#2b2c4a" opacity="0.55"/>
+  <rect x="17.5" y="17.5" width="221.0" height="221.0" rx="22.5" fill="url(#paper)"/>
+  <path d="M31 23 Q32.28 29.72 39 31 Q32.28 32.28 31 39 Q29.72 32.28 23 31 Q29.72 29.72 31 23 Z" fill="#fff3b8" opacity="0.9"/>
+  <path d="M225 23 Q226.28 29.72 233 31 Q226.28 32.28 225 39 Q223.72 32.28 217 31 Q223.72 29.72 225 23 Z" fill="#fff3b8" opacity="0.9"/>
+  <path d="M31 217 Q32.28 223.72 39 225 Q32.28 226.28 31 233 Q29.72 226.28 23 225 Q29.72 223.72 31 217 Z" fill="#fff3b8" opacity="0.9"/>
+  <path d="M225 217 Q226.28 223.72 233 225 Q226.28 226.28 225 233 Q223.72 226.28 217 225 Q223.72 223.72 225 217 Z" fill="#fff3b8" opacity="0.9"/>
+</svg>

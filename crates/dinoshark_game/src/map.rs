@@ -2,18 +2,20 @@
 //! l'ultima arcobaleno. Le isole dei mondi finiti hanno una stellina e il dinoshark sta sull'isola
 //! scelta. Si apre e si chiude con il pulsante in alto a sinistra, il tasto M o Start del gamepad;
 //! si va in un mondo toccando la sua isola, oppure con destra, sinistra e il salto. Mentre è aperta
-//! la giornata è ferma e i comandi touch sono spenti.
+//! la giornata è ferma e i comandi touch sono spenti. In basso ci sono i conti dall'inizio del gioco,
+//! i cibi e gli animaletti (ADR 0055).
 
 use bevy::ecs::system::SystemParam;
 use bevy::input::touch::Touch;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
-use dinoshark_core::{Horizontal, Intent, Progress, RAINBOW_WORLD, Rainbow};
+use dinoshark_core::{Horizontal, Intent, Progress, RAINBOW_WORLD, Rainbow, Tally};
 
 use crate::anim::Frame;
 use crate::art::Art;
-use crate::day::{Journey, Paused, PlayerIntent, WorldChosen};
+use crate::day::{Journey, Paused, PlayerIntent, Totals, WorldChosen};
 use crate::input::read_player_intent;
+use crate::numbers::{ICON_RATIO, Number, TotalsLine, WriteNumbers};
 use crate::palette::{VEIL, rainbow};
 use crate::touch::{IDLE_ALPHA, MAP_BUTTON_SIZE, SafeArea, Screen, TouchControls};
 use crate::view::spawn_camera;
@@ -161,6 +163,29 @@ pub fn has_star(progress: Progress, world: u32) -> bool {
     )
 }
 
+/// La riga dei conti dall'inizio del gioco: in basso al centro, piccola.
+#[must_use]
+pub fn totals_line(screen: &Screen, totals: &Tally) -> TotalsLine {
+    let height = (screen.size.y * 0.11).clamp(30.0, 72.0);
+    let center = Vec2::new(
+        screen.safe.left + safe_width(screen) / 2.0,
+        screen.size.y - screen.safe.bottom - TOTALS_MARGIN - height / 2.0,
+    );
+    TotalsLine::new(center, Vec2::new(safe_width(screen) * 0.9, height), totals)
+}
+
+/// Quanto la riga dei conti sta sopra il bordo sicuro, in punti.
+const TOTALS_MARGIN: f32 = 10.0;
+
+/// Un pezzo della riga dei conti sulla mappa.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapTotal {
+    Basket,
+    Foods,
+    Heart,
+    Critters,
+}
+
 /// Un pezzo della mappa disegnata.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapPart {
@@ -229,6 +254,13 @@ pub struct MapInput<'w, 's> {
 }
 
 impl MapInput<'_, '_> {
+    /// Si è toccato o cliccato qualcosa che non è il pulsante della mappa.
+    pub(crate) fn tapped_scene(&self) -> bool {
+        let screen = self.screen();
+        let taps = self.presses().taps;
+        taps.iter().any(|tap| !screen.on_map_button(*tap))
+    }
+
     fn screen(&self) -> Screen {
         Screen::new(self.window.size(), *self.safe)
     }
@@ -261,6 +293,7 @@ pub struct WorldMapPlugin;
 impl Plugin for WorldMapPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<WorldMap>()
+            .init_resource::<Totals>()
             .add_systems(Startup, spawn_map.after(spawn_camera))
             .add_systems(
                 PreUpdate,
@@ -269,7 +302,7 @@ impl Plugin for WorldMapPlugin {
                     .after(read_player_intent)
                     .run_if(resource_exists::<Touches>),
             )
-            .add_systems(Update, draw_map);
+            .add_systems(Update, (draw_map, draw_totals.in_set(WriteNumbers)));
     }
 }
 
@@ -329,6 +362,28 @@ fn spawn_map(mut commands: Commands, art: Res<Art>, camera: Single<Entity, With<
         Sprite::from_image(art.frame(Frame::Stand)),
         0.4,
     );
+    for (total, image) in [
+        (MapTotal::Basket, art.basket.clone()),
+        (MapTotal::Heart, art.heart.clone()),
+    ] {
+        commands.spawn((
+            total,
+            Sprite::from_image(image),
+            Transform::from_xyz(0.0, 0.0, 0.2),
+            ChildOf(root),
+        ));
+    }
+    for total in [MapTotal::Foods, MapTotal::Critters] {
+        commands.spawn((
+            total,
+            Number {
+                value: 0,
+                height: 0.0,
+            },
+            Transform::from_xyz(0.0, 0.0, 0.2),
+            ChildOf(root),
+        ));
+    }
 }
 
 fn use_map(
@@ -387,6 +442,46 @@ fn draw_map(
         } else {
             Visibility::Hidden
         });
+    }
+}
+
+fn draw_totals(
+    map: Res<WorldMap>,
+    totals: Res<Totals>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    safe: Res<SafeArea>,
+    mut parts: Query<(
+        &MapTotal,
+        &mut Transform,
+        Option<&mut Sprite>,
+        Option<&mut Number>,
+    )>,
+) {
+    if !map.open {
+        return;
+    }
+    let screen = Screen::new(window.size(), *safe);
+    let line = totals_line(&screen, &totals.0);
+    let tiles = screen.tiles_per_point();
+    for (total, mut transform, sprite, number) in &mut parts {
+        let (at, value) = match total {
+            MapTotal::Basket => (line.basket, 0),
+            MapTotal::Foods => (line.foods, totals.0.all_foods()),
+            MapTotal::Heart => (line.heart, 0),
+            MapTotal::Critters => (line.critters, totals.0.all_critters()),
+        };
+        let at = screen.to_view(at);
+        transform.translation.x = at.x;
+        transform.translation.y = at.y;
+        if let Some(mut sprite) = sprite {
+            sprite.custom_size = Some(Vec2::new(ICON_RATIO, 1.0) * line.icon * tiles);
+        }
+        if let Some(mut number) = number {
+            number.set_if_neq(Number {
+                value,
+                height: line.number * tiles,
+            });
+        }
     }
 }
 

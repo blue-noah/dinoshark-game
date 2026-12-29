@@ -151,6 +151,12 @@ impl Food {
         }
     }
 
+    /// La posizione in [`Food::ALL`].
+    #[must_use]
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
     /// Il nome usato dagli agenti e nei file.
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -218,6 +224,13 @@ mod tests {
             assert_eq!(Rainbow::from_name(color.name()), Some(color));
         }
         assert_eq!(Rainbow::from_name("pink"), None);
+    }
+
+    #[test]
+    fn given_every_food_when_asking_its_place_then_it_is_the_one_in_the_list() {
+        for (index, food) in Food::ALL.into_iter().enumerate() {
+            assert_eq!(food.index(), index, "{food:?}");
+        }
     }
 
     #[test]

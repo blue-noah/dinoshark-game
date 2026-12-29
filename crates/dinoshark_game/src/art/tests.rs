@@ -50,12 +50,19 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.map_island,
         art.map_rainbow,
         art.map_dot,
+        art.basket,
+        art.heart,
+        art.score_sun,
+        art.board_today,
+        art.board_total,
         art.sun,
         art.moon,
         art.star,
         art.puff,
         art.glitter,
     ];
+    assert_eq!(art.digits.len(), 10);
+    handles.extend(art.digits.iter().cloned());
     handles.extend(art.beds.iter().cloned());
     handles.extend(art.layers.iter().flatten().cloned());
     handles.extend(art.trunks.iter().cloned());
@@ -99,7 +106,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        26 + Place::ALL.len() * (16 * 2 + 2)
+        41 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len())

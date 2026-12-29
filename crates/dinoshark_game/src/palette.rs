@@ -11,6 +11,9 @@ pub const FRAME: Color = Color::oklch(0.33, 0.08, 285.0);
 /// così il dinoshark della mappa non si confonde con quello del gioco.
 pub const VEIL: Color = Color::oklcha(0.33, 0.08, 285.0, 0.96);
 
+/// Il velo del riepilogo della sera: sotto si intravede ancora la notte.
+pub const RECAP_VEIL: Color = Color::oklcha(0.2, 0.07, 285.0, 0.72);
+
 /// Il colore Bevy di un colore dell'arcobaleno.
 #[must_use]
 pub fn rainbow(color: Rainbow) -> Color {

@@ -1,5 +1,5 @@
 //! Il salvataggio dei progressi (ADR 0020): ogni volta che la progressione cambia, a fine giornata o
-//! scegliendo un mondo sulla mappa, si scrive dove resta tra una partita e l'altra; all'avvio si
+//! scegliendo un mondo sulla mappa, si scrive, con i conti dei cibi e degli animaletti (ADR 0055), dove resta tra una partita e l'altra; all'avvio si
 //! rilegge. Sul web nel `localStorage` del browser, sul desktop in un file nella cartella dei dati.
 
 use std::ffi::OsString;
@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use bevy::prelude::*;
-use dinoshark_core::Progress;
+use dinoshark_core::{Progress, Tally};
 
-use crate::day::Journey;
+use crate::day::{Journey, Totals};
 use crate::place::Place;
 
 /// Dove si salva la progressione.
@@ -108,10 +108,16 @@ impl Plugin for SavePlugin {
 }
 
 /// Riprende da dove si era arrivati, nel posto della giornata a cui si era arrivati.
-fn load_progress(slot: Res<SaveSlot>, mut journey: ResMut<Journey>, mut place: ResMut<Place>) {
+fn load_progress(
+    slot: Res<SaveSlot>,
+    mut journey: ResMut<Journey>,
+    mut totals: ResMut<Totals>,
+    mut place: ResMut<Place>,
+) {
     let Some(text) = slot.read() else {
         return;
     };
+    totals.0 = Tally::from_text(&text);
     match Progress::from_text(&text) {
         Ok(progress) => {
             journey.0 = progress;
@@ -121,8 +127,10 @@ fn load_progress(slot: Res<SaveSlot>, mut journey: ResMut<Journey>, mut place: R
     }
 }
 
-fn save_progress(slot: Res<SaveSlot>, journey: Res<Journey>) {
-    if let Err(error) = slot.write(&journey.0.to_text()) {
+fn save_progress(slot: Res<SaveSlot>, journey: Res<Journey>, totals: Res<Totals>) {
+    // I conti cambiano solo a fine giornata, insieme alla progressione.
+    let text = journey.0.to_text() + &totals.0.to_text();
+    if let Err(error) = slot.write(&text) {
         warn!("non riesco a salvare i progressi: {error}");
     }
 }

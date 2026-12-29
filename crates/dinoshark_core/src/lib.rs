@@ -16,6 +16,7 @@ pub mod intent;
 pub mod level;
 pub mod progress;
 pub mod simulation;
+pub mod tally;
 pub mod tuning;
 
 pub use controller::{Dinoshark, Event};
@@ -26,6 +27,7 @@ pub use intent::{Horizontal, Intent};
 pub use level::{FOOD_SYMBOL, Level, LevelError, Tile};
 pub use progress::{DAYS_PER_WORLD, Progress, RAINBOW_WORLD, SaveError};
 pub use simulation::Simulation;
+pub use tally::Tally;
 pub use tuning::Tuning;
 
 #[cfg(test)]

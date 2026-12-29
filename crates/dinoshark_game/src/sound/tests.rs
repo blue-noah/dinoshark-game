@@ -281,3 +281,14 @@ fn given_an_audio_output_when_the_plugin_is_added_then_tones_can_be_played_throu
 
     assert_eq!(app.world().resource::<Sounds>().0.len(), Cue::ALL.len());
 }
+
+#[test]
+fn given_a_chime_asked_by_the_recap_when_a_frame_runs_then_it_plays() {
+    let mut app = app();
+    app.world_mut().write_message(Chime(Cue::Purify));
+
+    app.update();
+
+    let expected = app.world().resource::<Sounds>().of(Cue::Purify).unwrap();
+    assert_eq!(playing(&mut app), [expected]);
+}
