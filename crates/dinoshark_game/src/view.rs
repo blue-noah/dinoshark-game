@@ -93,8 +93,8 @@ pub struct FoodSprite(pub usize);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Plate(pub Rainbow);
 
-/// Lato dei cibi, in caselle.
-pub const FOOD_SIZE: f32 = 0.7;
+/// Lato del disegno di un cibo, in caselle: con il suo margine il cibo riempie quasi la casella.
+pub const FOOD_SIZE: f32 = 0.95;
 const PLATE_SIZE: Vec2 = Vec2::new(20.0 * TILES_PER_UNIT, 27.0 * TILES_PER_UNIT);
 
 /// Disegna la giornata in corso.
@@ -152,7 +152,7 @@ pub fn ground_variant(tile: IVec2) -> u8 {
     u8::from(mixed < 2)
 }
 
-fn build_scenery(
+pub(crate) fn build_scenery(
     mut commands: Commands,
     day: Res<Day>,
     art: Res<Art>,
@@ -207,7 +207,7 @@ fn build_scenery(
             DayScenery,
             FoodSprite(index),
             Lit,
-            sprite(art.food(*food), Vec2::splat(FOOD_SIZE)),
+            sprite(art.food(*food, 0), Vec2::splat(FOOD_SIZE)),
             Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
         ));
     }

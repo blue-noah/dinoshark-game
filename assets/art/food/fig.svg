@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Fico -->
-  <path d="M64 22 Q74 22 78 40 Q82 54 98 66 Q114 82 102 104 Q90 122 64 120 Q38 122 26 104 Q14 82 30 66 Q46 54 50 40 Q54 22 64 22 Z" fill="#a04acb" stroke="#5c2382" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M60 22 L58 10 L70 10 L68 22 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round"/>
-  <ellipse cx="44" cy="86" rx="7" ry="13" fill="#ffffff" opacity="0.4"/>
-</svg>

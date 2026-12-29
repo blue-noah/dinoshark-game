@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Lime -->
-  <circle cx="64" cy="68" r="44" fill="#6fcf3a" stroke="#3a8a1f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M64 24 Q70 10 86 8 Q80 24 64 24 Z" fill="#6cc04a" stroke="#2f7d32" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-  <ellipse cx="46" cy="52" rx="8" ry="12" fill="#ffffff" opacity="0.5"/>
-</svg>

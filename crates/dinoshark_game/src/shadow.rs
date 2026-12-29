@@ -12,7 +12,7 @@ use crate::view::{DayScenery, DinosharkSprite, FOOD_SIZE, FoodSprite};
 /// Larghezza delle ombre, in caselle, quando chi la proietta tocca terra.
 const DINOSHARK_SHADOW: f32 = 1.0;
 const CRITTER_SHADOW: f32 = 0.9;
-const FOOD_SHADOW: f32 = 0.4;
+const FOOD_SHADOW: f32 = 0.55;
 /// L'ombra è un'ellisse tre volte più larga che alta.
 const SHADOW_ASPECT: f32 = 0.33;
 /// Quanto è scura un'ombra a terra.

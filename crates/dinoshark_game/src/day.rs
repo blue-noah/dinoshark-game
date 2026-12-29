@@ -155,6 +155,21 @@ pub(crate) fn level_of(
         .and_then(|source| Level::from_ascii(&source.0).ok())
 }
 
+/// Il livello di domani, già apparecchiato: solo di notte, e se è già caricato.
+pub(crate) fn tomorrow(
+    day: &Day,
+    journey: Option<&Journey>,
+    levels: Option<&Levels>,
+    sources: Option<&Assets<LevelSource>>,
+) -> Option<Level> {
+    let mut progress = journey.filter(|_| day.simulation.day_over())?.0;
+    progress.complete_day();
+    let days = progress.days_completed();
+    let place = Place::of_day(days);
+    level_of(place, Place::variant_of_day(days), levels, sources)
+        .map(|level| serve(level, place, &progress))
+}
+
 /// Porta il giocatore all'inizio del mondo scelto e ricomincia la giornata, se ce n'è una.
 fn start_chosen_world(
     mut chosen: MessageReader<WorldChosen>,

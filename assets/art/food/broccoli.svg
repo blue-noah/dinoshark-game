@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Broccolo -->
-  <path d="M54 70 L50 118 Q64 124 78 118 L74 70 Z" fill="#9bd66a" stroke="#4f8a2a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-  <g fill="#3fa34a" stroke="#1f6b2a" stroke-width="5"><circle cx="40" cy="56" r="24"/><circle cx="88" cy="56" r="24"/><circle cx="64" cy="38" r="28"/></g>
-  <circle cx="54" cy="30" r="7" fill="#ffffff" opacity="0.4"/>
-</svg>

@@ -12,8 +12,8 @@ pub const FIRST_FOOD_TICK: u32 = 40;
 pub const FOOD_INTERVAL: u32 = 10;
 /// Quanto dura il saltello di un cibo che compare.
 pub const POP_TICKS: u32 = 12;
-/// Lato di un cibo del riepilogo, in caselle.
-pub const RECAP_FOOD_SIZE: f32 = 0.8;
+/// Lato di un cibo del riepilogo, in caselle. Qui i cibi stanno fermi: si contano meglio.
+pub const RECAP_FOOD_SIZE: f32 = 1.05;
 /// L'altezza della fila, rispetto al centro della vista.
 const ROW_Y: f32 = 2.3;
 /// La fila non è mai più larga di così.
@@ -87,7 +87,7 @@ fn show_recap(
             .spawn((
                 RecapFood { position },
                 Sprite {
-                    image: art.food(*food),
+                    image: art.food(*food, 0),
                     custom_size: Some(Vec2::splat(RECAP_FOOD_SIZE)),
                     ..default()
                 },
