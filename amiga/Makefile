@@ -52,7 +52,7 @@ beach-build: ASSEMBLY := beach/src/call.s
 OUT = $(BUILD)/$(NAME)
 RELEASE = $(OUT)/target/$(TARGET)/release
 
-.PHONY: probe probe-stock probe-build beach beach-stock play beach-shot beach-build art clean
+.PHONY: probe probe-stock probe-build beach beach-stock play play-stock beach-shot beach-build art clean
 
 probe: probe-build
 	$(RUN) --run $(BUILD)/probe/dinoshark-probe \
@@ -69,8 +69,11 @@ beach-stock:
 
 # Si gioca e basta: senza pilota automatico, e la finestra resta aperta finché non la si chiude.
 play: beach-build
-	"$(COPPERLINE)" $(KICKSTART) --config a1200-stock.toml --run-stack 16384 \
+	"$(COPPERLINE)" $(KICKSTART) --config $(MACHINE) --run-stack 16384 \
 		--run $(BUILD)/beach/dinoshark-beach --run-args gioca
+
+play-stock:
+	$(MAKE) play MACHINE=a1200-stock.toml
 
 beach-shot: beach-build
 	$(RUN) --run $(BUILD)/beach/dinoshark-beach \

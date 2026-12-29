@@ -10,4 +10,4 @@
 mod amiga;
 
 #[cfg(target_arch = "m68k")]
-pub use amiga::{frames, print};
+pub use amiga::{arena_used, frames, print};

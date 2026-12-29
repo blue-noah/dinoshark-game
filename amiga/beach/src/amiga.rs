@@ -9,7 +9,7 @@
 use alloc::vec;
 use core::ptr::{read_volatile, write_volatile};
 
-use dinoshark_amiga_rt::{frames, print};
+use dinoshark_amiga_rt::{arena_used, frames, print};
 use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
 use crate::LEVEL;
@@ -49,6 +49,7 @@ const MOST_ARGS: usize = 256;
 const FORBID: i32 = -132;
 const PERMIT: i32 = -138;
 const ALLOC_MEM: i32 = -198;
+const AVAIL_MEM: i32 = -216;
 const FREE_MEM: i32 = -210;
 const CLOSE_LIBRARY: i32 = -414;
 const OPEN_LIBRARY: i32 = -552;
@@ -305,6 +306,11 @@ fn show(exec: u32, graphics: u32, level: Level, play: bool) -> i32 {
         u32::from(day.simulation.day_over()),
         day.meals(),
     );
+    print(
+        b"spiaggia: heap %ld byte, Chip rimasta %ld\n\0",
+        u32::try_from(arena_used()).unwrap_or(0),
+        outcome.chip_left,
+    );
     if day.simulation.day_over() { 0 } else { 5 }
 }
 
@@ -315,6 +321,8 @@ struct Outcome {
     prepared: u32,
     elapsed: u32,
     busiest: u32,
+    /// I byte di Chip ancora liberi con tutto lo schermo pronto.
+    chip_left: u32,
 }
 
 /// Prepara lo schermo in Chip e gioca la giornata, con il copper nostro; `None` se manca memoria.
@@ -336,6 +344,9 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     let (list, layout) = copper::build(geometry, sprites.pointers());
     let mut copper_chip = Chip::new(exec, 2 * list.len())?;
     copper_chip.words().copy_from_slice(&list);
+
+    // SAFETY: AvailMem(d1 = requisiti) di exec.library.
+    let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
 
     let mut day = Day::new(level, play);
     day.background = background.address;
@@ -370,6 +381,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
         prepared,
         elapsed,
         busiest,
+        chip_left,
     })
 }
 

@@ -45,3 +45,4 @@
 | [0042](0042-dinoshark-con-pixellab.md) | Il dinoshark dell'Amiga da PixelLab |
 | [0043](0043-dinoshark-vettoriale-dallo-sprite.md) | Il dinoshark del gioco ridisegnato dallo sprite |
 | [0044](0044-animaletti-con-pixellab.md) | Gli animaletti dell'Amiga da PixelLab, una copia sola in Chip |
+| [0045](0045-macchina-di-riferimento-68030.md) | Amiga: si punta al 68030 con 4 MB di Fast, e si degrada fino all'A1200 di serie |

@@ -54,7 +54,9 @@ struct Arena {
     used: UnsafeCell<usize>,
 }
 
-const ARENA_BYTES: usize = 512 * 1024;
+/// Sei volte quello che usa la spiaggia, 21 KB: sull'A1200 di serie l'arena sta in Chip, e ogni KB in
+/// più manca alla grafica (ADR 0045).
+const ARENA_BYTES: usize = 128 * 1024;
 
 // SAFETY: i programmi hanno un solo filo di esecuzione e nessuna interruzione tocca l'arena.
 unsafe impl Sync for Arena {}
@@ -83,6 +85,13 @@ unsafe impl GlobalAlloc for Arena {
             *used = start;
         }
     }
+}
+
+/// I byte dell'arena in uso adesso.
+#[must_use]
+pub fn arena_used() -> usize {
+    // SAFETY: un solo filo di esecuzione, e si legge soltanto.
+    unsafe { *ARENA.used.get() }
 }
 
 #[global_allocator]
