@@ -52,3 +52,4 @@
 | [0049](0049-disegni-web-gia-convertiti.md) | Sul web i disegni arrivano già convertiti |
 | [0050](0050-spiaggia-con-pixellab.md) | Lo sfondo della spiaggia dell'Amiga da PixelLab |
 | [0051](0051-cibi-vettoriali-animati.md) | I cibi del gioco ridisegnati dagli sprite, animati |
+| [0052](0052-spiaggia-vettoriale-dal-quadro.md) | Lo sfondo della spiaggia ridisegnato dal quadro, in vettoriale |

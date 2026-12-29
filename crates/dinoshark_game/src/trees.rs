@@ -11,8 +11,8 @@ use crate::daylight::Daylight;
 use crate::parallax::{Backdrop, UNITS_PER_TILE, layer_tint};
 use crate::place::Place;
 
-/// Un albero nel disegno del suo piano, largo 2048 unità e alto 576: dove poggia la base, quanto è
-/// grande e se guarda dall'altra parte.
+/// Un albero sul suo piano, largo 2048 unità e misurato come se fosse alto 576: dove poggia la
+/// base, quanto è grande e se guarda dall'altra parte.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tree {
     pub base: Vec2,
@@ -63,15 +63,15 @@ pub const BEACH_GROVE: Grove = Grove {
     layer: 6,
     trunk_path: "art/beach/palm_trunk.svg",
     crown_path: "art/beach/palm_crown.svg",
-    trunk: units(64.0, 212.0),
-    crown: units(248.0, 236.0),
+    trunk: units(112.0, 216.0),
+    crown: units(288.0, 288.0),
     crown_at: units(22.0, 204.0),
     sway: 0.07,
     trees: &[
-        tree(300.0, 342.0, 1.0, false),
-        tree(372.0, 354.0, 0.78, false),
-        tree(1180.0, 344.0, 0.92, true),
-        tree(1720.0, 350.0, 0.85, false),
+        tree(300.0, 336.0, 1.0, false),
+        tree(372.0, 344.0, 0.78, false),
+        tree(1180.0, 334.0, 0.92, true),
+        tree(1720.0, 340.0, 0.85, false),
     ],
 };
 
