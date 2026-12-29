@@ -22,6 +22,7 @@ use crate::gait::Gait;
 use crate::gallery::{DINOSHARK_WIDTH, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::light;
+use crate::machine;
 use crate::pilot::Pilot;
 use crate::planes::{Geometry, erase_stamp, paint_level, paint_stamp};
 use crate::sprite;
@@ -59,6 +60,11 @@ const WAIT_TOF: i32 = -270;
 const ACTI_VIEW: u32 = 34;
 const COPINIT: u32 = 38;
 const MEMF_CHIP: u32 = 1 << 1;
+const MEMF_FAST: u32 = 1 << 2;
+/// Con questo `AvailMem` dà tutta la memoria montata, non solo quella libera.
+const MEMF_TOTAL: u32 = 1 << 19;
+/// Dove sta `AttnFlags`, i bit del processore, nella base di exec.library.
+const ATTN_FLAGS: u32 = 296;
 const MEMF_CLEAR: u32 = 1 << 16;
 
 /// I registri del chipset che si scrivono dal processore.
@@ -215,6 +221,18 @@ impl Sprites {
     }
 }
 
+/// Se la macchina è almeno quella di riferimento (ADR 0045).
+fn on_reference_machine(exec: u32) -> bool {
+    // SAFETY: `AttnFlags` è un campo pubblico di ExecBase; AvailMem(d1 = requisiti) di exec.library.
+    let (processor, fast) = unsafe {
+        (
+            read_volatile((exec + ATTN_FLAGS) as *const u16),
+            call(exec, AVAIL_MEM, 0, MEMF_FAST | MEMF_TOTAL, 0, 0),
+        )
+    };
+    machine::is_reference(processor, fast)
+}
+
 /// La riga di comando del programma, da dos.library; vuota se non si legge.
 fn arguments(exec: u32) -> alloc::vec::Vec<u8> {
     let mut line = alloc::vec::Vec::new();
@@ -255,6 +273,11 @@ pub extern "C" fn _start() -> i32 {
         print(b"spiaggia: manca graphics.library\n\0", 0, 0);
         return 20;
     }
+    print(
+        b"spiaggia: macchina di riferimento %ld\n\0",
+        u32::from(on_reference_machine(exec)),
+        0,
+    );
     let play = wants_play(&arguments(exec));
     let code = show(exec, graphics, level, play);
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
