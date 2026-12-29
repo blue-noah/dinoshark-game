@@ -136,6 +136,18 @@ pub(crate) fn spawn_camera(mut commands: Commands) {
     ));
 }
 
+/// La variante della casella di terra in `tile`: cambia in modo irregolare, così i sassolini
+/// non fanno un motivo che si ripete. È la stessa scelta dell'Amiga.
+#[must_use]
+pub fn ground_variant(tile: IVec2) -> u8 {
+    let mixed = tile
+        .x
+        .wrapping_mul(7)
+        .wrapping_add(tile.y.wrapping_mul(13))
+        .rem_euclid(5);
+    u8::from(mixed < 2)
+}
+
 fn build_scenery(
     mut commands: Commands,
     day: Res<Day>,
@@ -149,7 +161,9 @@ fn build_scenery(
     let level = day.simulation.level();
     for (position, tile) in tiles(level) {
         let image = match tile {
-            TileArt::Ground(open) => art.ground(*place, open),
+            TileArt::Ground(open) => {
+                art.ground(*place, open, ground_variant(position.floor().as_ivec2()))
+            }
             TileArt::Bed => art.bed.clone(),
             TileArt::Bridge => art.bridge.clone(),
             TileArt::BridgeStart | TileArt::BridgeEnd => art.bridge_end.clone(),

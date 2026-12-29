@@ -53,6 +53,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.sun,
         art.moon,
         art.star,
+        art.puff,
         art.glitter,
     ];
     handles.extend(art.foods.iter().cloned());
@@ -90,7 +91,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        25 + Place::ALL.len() * (16 + 2)
+        26 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len())

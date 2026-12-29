@@ -1,7 +1,9 @@
 """Genera assets/art/ground/<mondo>/ground_NN.svg: le 16 caselle di terra di ogni mondo, una per ogni
 combinazione di lati liberi (cielo o vuoto) attorno alla casella.
 
-NN è la maschera dei lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra. I lati liberi hanno
+NN è la maschera dei lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a sinistra. Ogni casella ha due
+varianti, con i sassolini in punti diversi: ground_NN.svg e ground_NN_b.svg. Il gioco le alterna in
+modo irregolare, perché non si veda la ripetizione (docs/guida-pixel-art.md, sezione 11). I lati liberi hanno
 il contorno e, dove due lati liberi si incontrano, l'angolo arrotondato; i lati chiusi escono dal
 disegno, così le caselle vicine si uniscono senza giunture. Sopra il cielo cresce l'erba, o si
 posa la neve, che ricade un po' sui lati liberi.
@@ -81,10 +83,20 @@ def grass(mask: int) -> str:
     return path
 
 
-def pebbles(mask: int, colors: dict) -> str:
-    spots = [(30, 74, 11, 7), (92, 98, 9, 6), (64, 52, 6, 4), (104, 64, 5, 3), (40, 110, 8, 5)]
+# I sassolini di ogni variante: sotto l'erba, e in più quelli dove l'erba non c'è.
+SPOTS = [
+    ([(30, 74, 11, 7), (92, 98, 9, 6), (64, 52, 6, 4), (104, 64, 5, 3), (40, 110, 8, 5)],
+     [(36, 24, 10, 6), (96, 18, 6, 4)]),
+    ([(78, 70, 10, 6), (24, 96, 7, 5), (110, 108, 8, 5), (48, 56, 5, 3), (66, 114, 4, 3)],
+     [(20, 30, 6, 4), (72, 20, 9, 6), (114, 36, 4, 3)]),
+]
+
+
+def pebbles(mask: int, colors: dict, variant: int = 0) -> str:
+    under_grass, elsewhere = SPOTS[variant]
+    spots = list(under_grass)
     if not mask & TOP:
-        spots += [(36, 24, 10, 6), (96, 18, 6, 4)]
+        spots += elsewhere
     out = []
     for x, y, rx, ry in spots:
         out.append(f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="{colors["pebble"]}"/>')
@@ -92,12 +104,12 @@ def pebbles(mask: int, colors: dict) -> str:
     return "\n    ".join(out)
 
 
-def tile(mask: int, colors: dict) -> str:
+def tile(mask: int, colors: dict, variant: int = 0) -> str:
     x0, y0, x1, y1 = box(mask)
     body = rounded(x0, y0, x1, y1, *radii(mask))
     parts = [
         f'<path d="{body}" fill="{colors["dirt"]}"/>',
-        pebbles(mask, colors),
+        pebbles(mask, colors, variant),
     ]
     if mask & TOP:
         parts.append('<rect x="-30" y="0" width="188" height="90" fill="url(#sun)" clip-path="url(#body)"/>')
@@ -137,7 +149,8 @@ def main() -> None:
         global GRASS_BASE, GRASS_DIP, GRASS_DRIP, SCALLOP
         GRASS_BASE, GRASS_DIP, GRASS_DRIP, SCALLOP = colors.get("shape", (30, 12, 14, 16))
         for mask in range(16):
-            (out / f"ground_{mask:02}.svg").write_text(tile(mask, colors))
+            for variant, suffix in enumerate(["", "_b"]):
+                (out / f"ground_{mask:02}{suffix}.svg").write_text(tile(mask, colors, variant))
 
 
 if __name__ == "__main__":
