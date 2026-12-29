@@ -57,3 +57,4 @@
 | [0054](0054-parallasse-verticale-amiga.md) | Un po' di parallasse verticale sull'Amiga |
 | [0055](0055-riepilogo-della-sera.md) | Il riepilogo della sera e i conti che restano |
 | [0056](0056-bosco-e-neve-vettoriali.md) | Bosco e neve ridisegnati dai quadri, caricati con il loro posto |
+| [0057](0057-riepilogo-della-sera-amiga.md) | Il riepilogo della sera sull'Amiga, e i conti su disco |

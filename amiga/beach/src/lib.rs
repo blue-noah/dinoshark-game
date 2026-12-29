@@ -12,7 +12,9 @@
 //!   `BPLCON1`;
 //! - **il dinoshark e gli animaletti** sono sprite hardware, con i disegni del gioco ridotti dagli
 //!   SVG (ADR 0029), mossi dal core vero (`dinoshark_core`): li comanda il joystick nella porta 2
-//!   (ADR 0031) o, finché nessuno lo tocca, un pilota automatico.
+//!   (ADR 0031) o, finché nessuno lo tocca, un pilota automatico;
+//! - **il riepilogo della sera** è un secondo schermo di quattro bitplane al posto del livello, con i
+//!   conti che restano su disco (ADR 0057).
 //!
 //! Tutto ciò che si può calcolare senza l'Amiga sta qui e si prova sul Mac con `cargo test`.
 //! L'hardware, cioè la memoria Chip, i registri e le chiamate al sistema, è in `amiga.rs`.
@@ -29,12 +31,15 @@ pub mod cast;
 pub mod copper;
 pub mod gait;
 pub mod gallery;
+pub mod ink;
 pub mod joystick;
 pub mod light;
 pub mod machine;
 pub mod pantry;
 pub mod pilot;
 pub mod planes;
+pub mod save;
+pub mod scoreboard;
 pub mod sprite;
 pub mod view;
 

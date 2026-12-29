@@ -313,3 +313,27 @@ fn given_new_sprite_addresses_when_pointing_the_list_then_each_sprite_register_f
         assert_eq!(u32::from(high) << 16 | u32::from(low), address, "{index}");
     }
 }
+
+#[test]
+fn given_the_list_when_aiming_at_planes_of_another_width_then_the_modulo_follows() {
+    let geometry = Geometry::new(72, 9);
+    let other = Geometry::new(10, 8);
+    let (mut words, mut layout) = build(geometry, [0; 8]);
+    let looking = Aim {
+        planes: 0x1_0000,
+        front: Fetch::new(0),
+        lift: 0,
+        background: 0x8_0000,
+        back: [Fetch::new(0); BANDS.len()],
+    };
+    for shown in [other, geometry] {
+        aim(&mut words, &mut layout, shown, looking);
+
+        let expected = u16::try_from(shown.row_bytes - FETCH_BYTES).unwrap();
+        assert_eq!(moved(&words, register::BPL1MOD), Some(expected));
+        // Lo schermo mostra le ultime righe dei bitplane.
+        let first = usize::try_from(shown.room()).unwrap() * shown.row_bytes;
+        let low = u16::try_from(first).unwrap();
+        assert_eq!(moved(&words, register::BPL1PTH + 2), Some(low));
+    }
+}

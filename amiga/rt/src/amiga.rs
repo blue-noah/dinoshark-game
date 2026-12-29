@@ -4,6 +4,8 @@ use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
 use core::panic::PanicInfo;
 
+use crate::arena::Stack;
+
 /// La trappola uaelib: esiste solo negli emulatori, dove a `$F0FF60` c'è un `JSR` o la A-line.
 const UAELIB: *const u16 = 0x00F0_FF60 as *const u16;
 /// La porta di debug di `WinUAE` e Copperline: argomenti a `$BFFF00`, formato a `$BFFF04`. Su un Amiga
@@ -46,12 +48,10 @@ pub fn frames() -> u32 {
     }
 }
 
-/// Un'arena di memoria a pila: si va avanti a ogni richiesta e si torna indietro quando si libera
-/// l'ultimo blocco dato. Basta ai nostri programmi, dove quasi tutto ciò che si libera è l'ultimo
-/// arrivato: gli eventi di ogni passo della simulazione.
+/// La memoria di tutto il programma, data e ripresa da [`Stack`].
 struct Arena {
     memory: UnsafeCell<[u8; ARENA_BYTES]>,
-    used: UnsafeCell<usize>,
+    stack: UnsafeCell<Stack>,
 }
 
 /// Sei volte quello che usa la spiaggia, 21 KB: sull'A1200 di serie l'arena sta in Chip, e ogni KB in
@@ -64,26 +64,32 @@ unsafe impl Sync for Arena {}
 // SAFETY: ogni blocco è allineato come chiesto e non si sovrappone a nessun blocco ancora in uso.
 unsafe impl GlobalAlloc for Arena {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        // SAFETY: un solo filo di esecuzione, quindi nessun altro accesso a `used` nel frattempo.
-        let used = unsafe { &mut *self.used.get() };
         let base = self.memory.get().cast::<u8>();
-        let start = (base as usize + *used).next_multiple_of(layout.align()) - base as usize;
-        let end = start + layout.size();
-        if end > ARENA_BYTES {
-            return core::ptr::null_mut();
+        // SAFETY: un solo filo di esecuzione. Della memoria, `take` tocca solo l'intestazione del
+        // blocco nuovo, che non è di nessuno.
+        let (stack, memory) = unsafe {
+            (
+                &mut *self.stack.get(),
+                core::slice::from_raw_parts_mut(base, ARENA_BYTES),
+            )
+        };
+        match stack.take(memory, layout) {
+            // SAFETY: `start` è dentro l'arena.
+            Some(start) => unsafe { base.add(start) },
+            None => core::ptr::null_mut(),
         }
-        *used = end;
-        // SAFETY: `start` è dentro l'arena, perché `end` non la supera.
-        unsafe { base.add(start) }
     }
 
-    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
-        // SAFETY: come in `alloc`.
-        let used = unsafe { &mut *self.used.get() };
-        let start = pointer as usize - self.memory.get() as usize;
-        if start + layout.size() == *used {
-            *used = start;
-        }
+    unsafe fn dealloc(&self, pointer: *mut u8, _: Layout) {
+        let base = self.memory.get().cast::<u8>();
+        // SAFETY: come in `alloc`: si toccano solo le intestazioni.
+        let (stack, memory) = unsafe {
+            (
+                &mut *self.stack.get(),
+                core::slice::from_raw_parts_mut(base, ARENA_BYTES),
+            )
+        };
+        stack.give_back(memory, pointer as usize - base as usize);
     }
 }
 
@@ -91,13 +97,13 @@ unsafe impl GlobalAlloc for Arena {
 #[must_use]
 pub fn arena_used() -> usize {
     // SAFETY: un solo filo di esecuzione, e si legge soltanto.
-    unsafe { *ARENA.used.get() }
+    unsafe { (*ARENA.stack.get()).used() }
 }
 
 #[global_allocator]
 static ARENA: Arena = Arena {
     memory: UnsafeCell::new([0; ARENA_BYTES]),
-    used: UnsafeCell::new(0),
+    stack: UnsafeCell::new(Stack::new()),
 };
 
 #[panic_handler]

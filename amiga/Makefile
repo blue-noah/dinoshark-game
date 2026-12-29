@@ -67,7 +67,8 @@ beach: beach-build
 beach-stock:
 	$(MAKE) beach MACHINE=a1200-stock.toml
 
-# Si gioca e basta: senza pilota automatico, e la finestra resta aperta finché non la si chiude.
+# Si gioca e basta: senza pilota automatico, una giornata dopo l'altra, e la finestra resta aperta finché
+# non la si chiude. I conti restano in build/beach/dinoshark.save.
 play: beach-build
 	"$(COPPERLINE)" $(KICKSTART) --config $(MACHINE) --run-stack 16384 \
 		--run $(BUILD)/beach/dinoshark-beach --run-args gioca

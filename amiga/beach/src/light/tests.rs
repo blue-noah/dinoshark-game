@@ -79,3 +79,13 @@ fn given_the_moments_when_the_day_goes_then_the_light_ends_darker_than_it_starts
     assert!(brightness(last.light) < brightness(first.light));
     assert!(brightness(last.zenith) < brightness(first.zenith));
 }
+
+#[test]
+fn given_the_dawn_when_it_passes_then_it_goes_from_the_night_to_the_morning_and_only_brightens() {
+    assert_eq!(dawn(0), MOMENTS[MOMENTS.len() - 1]);
+    assert_eq!(dawn(DAWN_STEPS), MOMENTS[0]);
+    let green = |step| dawn(step).light >> 8 & 0xFF;
+    for step in 0..DAWN_STEPS {
+        assert!(green(step) <= green(step + 1), "{step}");
+    }
+}
