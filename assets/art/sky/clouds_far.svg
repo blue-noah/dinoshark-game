@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 288">
+  <!-- Nuvole alte e sottili, lontanissime. Si ripete in orizzontale: niente tocca i bordi. -->
+  <defs>
+    <linearGradient id="streak" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="0.7" stop-color="#fff6fb" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="streak-soft" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="300" cy="60" rx="240" ry="9" fill="url(#streak)"/>
+  <ellipse cx="380" cy="80" rx="180" ry="6" fill="url(#streak-soft)"/>
+  <ellipse cx="260" cy="96" rx="120" ry="5" fill="url(#streak-soft)"/>
+  <ellipse cx="900" cy="150" rx="300" ry="11" fill="url(#streak)"/>
+  <ellipse cx="980" cy="172" rx="210" ry="7" fill="url(#streak-soft)"/>
+  <ellipse cx="840" cy="190" rx="140" ry="5" fill="url(#streak-soft)"/>
+  <ellipse cx="1480" cy="70" rx="260" ry="10" fill="url(#streak)"/>
+  <ellipse cx="1560" cy="92" rx="170" ry="6" fill="url(#streak-soft)"/>
+  <ellipse cx="1760" cy="220" rx="200" ry="8" fill="url(#streak)"/>
+  <ellipse cx="1700" cy="240" rx="120" ry="5" fill="url(#streak-soft)"/>
+  <ellipse cx="560" cy="250" rx="150" ry="6" fill="url(#streak-soft)"/>
+</svg>

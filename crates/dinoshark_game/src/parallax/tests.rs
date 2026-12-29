@@ -205,9 +205,10 @@ fn given_the_beach_when_blurring_its_layers_then_the_far_ones_are_softer_than_th
             .blur
     };
 
-    assert!(blur("islands.svg") > blur("sea.svg"));
+    assert!(blur("clouds_far.svg") > blur("islands.svg"));
+    assert!(blur("islands.svg") > blur("dunes_back.svg"));
     assert!(blur("sea.svg") > blur("dunes.svg"));
-    assert!(every_layer().all(|layer| layer.blur > 0));
+    assert!(blur("front.svg") > blur("dunes.svg"));
     for place in [Place::Forest, Place::Snow] {
         let layers = place.layers();
         assert!(layers[1].blur > layers[3].blur && layers[3].blur > layers[5].blur);
@@ -250,9 +251,9 @@ fn given_the_horizon_when_the_camera_rises_then_islands_clouds_and_sea_move_toge
 #[test]
 fn given_the_camera_high_up_when_drawing_the_beach_then_the_sea_still_ends_behind_the_dunes() {
     let sea = BEACH[3];
-    let dunes = BEACH[5];
-    // Il punto più basso del profilo delle dune, sopra il loro bordo inferiore.
-    let lowest_dune = (576.0 - 128.0 - 200.0) / UNITS_PER_TILE;
+    let dunes = BEACH[6];
+    // Il punto più basso della riva, sopra il bordo inferiore del suo disegno.
+    let lowest_dune = (576.0 - 320.0) / UNITS_PER_TILE;
     for step in 0..=40 {
         #[allow(clippy::cast_precision_loss)]
         let camera_y = REST_CAMERA_Y + step as f32 * 0.25;

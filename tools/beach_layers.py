@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Genera lo sfondo della spiaggia in assets/art/beach/ (ADR 0052).
+
+I piani ricalcano il quadro dell'Amiga (`amiga/art/pixellab/beach`, ADR 0050): 64 unità per casella,
+2048 di larghezza, e dopo il bordo destro ricominciano dal sinistro. La luce è neutra: la tinta della
+giornata la mette il gioco. Rilanciarlo dopo aver cambiato un disegno: `python3 tools/beach_layers.py`.
+"""
+
+from pathlib import Path
+
+from beach import palms, sand, sea, sky
+
+OUT = Path(__file__).resolve().parent.parent / "assets" / "art" / "beach"
+NOTE = "Generato da tools/beach_layers.py: non modificarlo a mano."
+DRAWINGS = {
+    "clouds_far": sky.clouds_far,
+    "clouds_near": sky.clouds_near,
+    "islands": sky.islands,
+    "sea": sea.sea,
+    "sea_glints": sea.sea_glints,
+    "sea_waves": sea.sea_waves,
+    "dunes_back": sand.dunes_back,
+    "dunes": sand.dunes,
+    "front": sand.front,
+    "palm_trunk": palms.trunk,
+    "palm_crown": palms.crown,
+}
+
+if __name__ == "__main__":
+    for name, draw in DRAWINGS.items():
+        (OUT / f"{name}.svg").write_text(draw(NOTE).svg())
+    print(f"{len(DRAWINGS)} disegni in {OUT}")

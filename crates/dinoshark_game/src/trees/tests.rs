@@ -15,7 +15,7 @@ fn given_the_palms_of_the_beach_when_placing_them_then_they_stand_on_the_back_du
     );
     let first = grove.trees[0].offset();
     assert!((first.x - (300.0 - 1024.0) / UNITS_PER_TILE).abs() < f32::EPSILON);
-    assert!((first.y - (576.0 - 342.0) / UNITS_PER_TILE).abs() < f32::EPSILON);
+    assert!((first.y - (576.0 - 336.0) / UNITS_PER_TILE).abs() < f32::EPSILON);
 }
 
 #[test]

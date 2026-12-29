@@ -1,4 +1,5 @@
-"""Genera assets/art/beach/clouds_near.svg: cumuli morbidi con la pancia piatta in ombra.
+"""Genera assets/art/sky/clouds_near.svg, le nuvole di bosco e neve: cumuli morbidi con la pancia
+piatta in ombra. Quelle della spiaggia sono in tools/beach_layers.py.
 
 Ogni nuvola è un mucchio di sbuffi. Tre strati per sbuffo: l'ombra lilla sotto, il corpo chiaro
 spostato in alto, un riflesso bianco in alto a sinistra; la base è tagliata piatta e tutto è

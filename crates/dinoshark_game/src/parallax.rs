@@ -28,7 +28,7 @@ pub struct Layer {
     pub haze: f32,
     /// Quanto scorre da solo, in caselle al secondo: il vento sulle nuvole, le onde sul mare.
     pub drift: f32,
-    /// Quanto è sfumato, in unità del disegno: più è lontano, più è sfumato.
+    /// Quanto è sfumato, in unità del disegno: più è lontano, più è sfumato; 0 nitido.
     pub blur: u8,
     /// Quanto sale e scende piano, in caselle: il mare che si gonfia.
     pub swell: f32,
@@ -64,7 +64,7 @@ pub const BEACH_WIDTH: f32 = 2048.0 / UNITS_PER_TILE;
 /// La spiaggia del mondo rosso, dal piano più lontano al primo piano.
 pub const BEACH: [Layer; 9] = [
     Layer {
-        blur: 4,
+        blur: 2,
         ..layer(
             "art/beach/clouds_far.svg",
             Vec2::new(0.04, 0.08),
@@ -76,7 +76,7 @@ pub const BEACH: [Layer; 9] = [
         )
     },
     Layer {
-        blur: 4,
+        blur: 1,
         ..layer(
             "art/beach/islands.svg",
             Vec2::new(0.1, HORIZON_RISE),
@@ -88,7 +88,7 @@ pub const BEACH: [Layer; 9] = [
         )
     },
     Layer {
-        blur: 2,
+        blur: 1,
         ..layer(
             "art/beach/clouds_near.svg",
             Vec2::new(0.16, HORIZON_RISE),
@@ -100,7 +100,7 @@ pub const BEACH: [Layer; 9] = [
         )
     },
     Layer {
-        blur: 2,
+        blur: 1,
         swell: 0.03,
         ..layer(
             "art/beach/sea.svg",
@@ -126,7 +126,6 @@ pub const BEACH: [Layer; 9] = [
         )
     },
     Layer {
-        blur: 1,
         swell: 0.09,
         ..layer(
             "art/beach/sea_waves.svg",
@@ -138,30 +137,24 @@ pub const BEACH: [Layer; 9] = [
             0.22,
         )
     },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/beach/dunes_back.svg",
-            Vec2::new(0.5, 0.5),
-            576.0,
-            -1.5,
-            -41.0,
-            0.05,
-            0.0,
-        )
-    },
-    Layer {
-        blur: 1,
-        ..layer(
-            "art/beach/dunes.svg",
-            Vec2::new(0.5, 0.5),
-            576.0,
-            -1.5,
-            -40.0,
-            0.05,
-            0.0,
-        )
-    },
+    layer(
+        "art/beach/dunes_back.svg",
+        Vec2::new(0.5, 0.5),
+        SHORE_UNITS,
+        -1.5,
+        -41.0,
+        0.05,
+        0.0,
+    ),
+    layer(
+        "art/beach/dunes.svg",
+        Vec2::new(0.5, 0.5),
+        DUNES_UNITS,
+        -1.5,
+        -40.0,
+        0.05,
+        0.0,
+    ),
     Layer {
         blur: 2,
         ..layer(
@@ -181,7 +174,7 @@ pub const FOREST: [Layer; 8] = [
     Layer {
         blur: 4,
         ..layer(
-            "art/beach/clouds_far.svg",
+            "art/sky/clouds_far.svg",
             Vec2::new(0.04, 0.08),
             288.0,
             6.0,
@@ -205,7 +198,7 @@ pub const FOREST: [Layer; 8] = [
     Layer {
         blur: 2,
         ..layer(
-            "art/beach/clouds_near.svg",
+            "art/sky/clouds_near.svg",
             Vec2::new(0.16, HORIZON_RISE),
             224.0,
             HORIZON_Y + 0.4,
@@ -265,7 +258,7 @@ pub const FOREST: [Layer; 8] = [
     Layer {
         blur: 2,
         ..layer(
-            "art/beach/front.svg",
+            "art/forest/front.svg",
             Vec2::new(1.3, 1.3),
             96.0,
             -0.8,
@@ -281,7 +274,7 @@ pub const SNOW: [Layer; 8] = [
     Layer {
         blur: 4,
         ..layer(
-            "art/beach/clouds_far.svg",
+            "art/sky/clouds_far.svg",
             Vec2::new(0.04, 0.08),
             288.0,
             6.0,
@@ -305,7 +298,7 @@ pub const SNOW: [Layer; 8] = [
     Layer {
         blur: 2,
         ..layer(
-            "art/beach/clouds_near.svg",
+            "art/sky/clouds_near.svg",
             Vec2::new(0.16, HORIZON_RISE),
             224.0,
             HORIZON_Y + 0.4,
@@ -387,6 +380,11 @@ const WOODS_UNITS: f32 = HILLS_UNITS + 64.0;
 const SEA_UNITS: f32 = 384.0;
 /// Altezza dei luccichii, in unità: solo la parte alta del mare.
 const GLINTS_UNITS: f32 = 208.0;
+
+/// Altezza della riva con le palme e della duna davanti, in unità: solo la parte bassa delle 576 su
+/// cui si misurano gli alberi, perché sopra non c'è niente da disegnare (ADR 0052).
+const SHORE_UNITS: f32 = 352.0;
+const DUNES_UNITS: f32 = 304.0;
 
 /// L'altezza della telecamera per cui sono disegnati i piani: il primo livello della spiaggia con il
 /// dinoshark a terra.
