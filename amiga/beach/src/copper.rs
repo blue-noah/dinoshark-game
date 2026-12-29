@@ -10,9 +10,8 @@
 use alloc::vec::Vec;
 
 use crate::SCREEN_HEIGHT;
-use crate::art::{BACKGROUND_COLORS, BANDS, DINOSHARK_COLORS, Moment, SCENERY_COLORS, halves};
+use crate::art::{BACKGROUND_COLORS, BANDS, Moment, SCENERY_COLORS, SPRITE_COLORS, halves};
 use crate::backdrop;
-use crate::cast::{SLOTS, SPRITES};
 use crate::light::{hazy, sky_lines, tint};
 use crate::planes::{Geometry, PLANES};
 use crate::view::{FETCH_BYTES, Fetch};
@@ -64,30 +63,29 @@ const BAND_COLOURS: usize = 15;
 pub struct Layout {
     /// Il valore di `BPLCON1`.
     scroll: usize,
+    /// Il valore di `SPR0PTH`; gli altri puntatori degli sprite seguono, come quelli dei bitplane.
+    sprites_at: usize,
     /// Il valore di `BPL1PTH`; gli altri puntatori seguono, due parole di valore ogni quattro. I
     /// dispari, da `BPL1PT`, sono il livello, i pari lo sfondo.
     planes: usize,
     /// Per ogni fascia dello sfondo dopo la prima: il `BPL2MOD` della riga prima, che porta i
     /// puntatori dello sfondo dove legge la fascia, e il `BPLCON1` della sua prima riga.
     bands: [(usize, usize); BANDS.len()],
-    /// La metà alta del primo colore degli animaletti; ogni colore occupa [`COLOUR_WORDS`] parole.
-    critters: usize,
     /// Le metà alte dei colori che cambiano con la luce: il cielo di ogni riga, lo scenario, ogni
-    /// fascia dello sfondo e il dinoshark. La metà bassa è sempre quattro parole dopo.
+    /// fascia dello sfondo e gli sprite. La metà bassa è sempre quattro parole dopo.
     sky: [u16; SCREEN_LINES],
     scenery: [u16; SCENERY_COLORS.len()],
     background: [[u16; BAND_COLOURS]; BANDS.len()],
-    dinoshark: [u16; DINOSHARK_COLORS.len()],
+    sprites: [u16; SPRITE_COLORS.len()],
 }
 
 /// Le righe dello schermo.
 #[allow(clippy::cast_sign_loss)]
 const SCREEN_LINES: usize = SCREEN_HEIGHT as usize;
 
-/// I banchi dei colori degli sprite, sopra i 64 dei bitplane: con `BPLCON4` = `$0054` i dispari, e
-/// le coppie agganciate, usano i colori da 64 a 79, i pari quelli da 80 a 95.
-const ODD_SPRITE_COLOURS: usize = 64;
-const EVEN_SPRITE_COLOURS: usize = 80;
+/// I colori delle coppie di sprite agganciati, sopra i 64 dei bitplane: con `BPLCON4` = `$0054`
+/// sono quelli da 64 a 79, il primo trasparente.
+const SPRITE_COLOURS: usize = 64;
 const BPLCON4: u16 = 0x0054;
 /// `FMODE`: sprite larghi 64 punti e bitplane letti a 64 bit, che lasciano liberi molti più cicli
 /// della memoria Chip al processore e al copper.
@@ -96,19 +94,6 @@ const FMODE: u16 = 0x000F;
 const DDFSTRT: u16 = 0x0018;
 const DDFSTOP: u16 = 0x00B8;
 
-/// Il primo dei tre colori dello sprite `sprite`, da solo: ogni coppia ha quattro colori nel banco
-/// del pari e quattro in quello del dispari, e il primo è il trasparente.
-const fn critter_colour(sprite: usize) -> usize {
-    let bank = if sprite % 2 == 0 {
-        EVEN_SPRITE_COLOURS
-    } else {
-        ODD_SPRITE_COLOURS
-    };
-    bank + 4 * (sprite / 2) + 1
-}
-/// Le parole di un colore sopra il 31 nella lista: cinque `MOVE`, vedi [`List::colour`].
-const COLOUR_WORDS: usize = 10;
-
 /// La lista per i bitplane di `geometry`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
 /// scorrimento e i bitplane si puntano poi con [`aim`], i colori con [`light`].
 #[must_use]
@@ -116,13 +101,13 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     let mut list = List(Vec::new(), BPLCON3);
     let mut layout = Layout {
         scroll: 0,
+        sprites_at: 0,
         planes: 0,
         bands: [(0, 0); BANDS.len()],
-        critters: 0,
         sky: [0; SCREEN_LINES],
         scenery: [0; SCENERY_COLORS.len()],
         background: [[0; BAND_COLOURS]; BANDS.len()],
-        dinoshark: [0; DINOSHARK_COLORS.len()],
+        sprites: [0; SPRITE_COLORS.len()],
     };
     list.mov(register::DIWSTRT, 0x2C81);
     list.mov(register::DIWSTOP, 0x2CC1);
@@ -142,7 +127,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     list.mov(register::BPL1MOD, modulo);
     list.mov(register::BPL2MOD, BACK_MODULO);
     layout.planes = list.pointers(register::BPL1PTH, &[0; PLANES + backdrop::PLANES]);
-    list.pointers(register::SPR0PTH, &sprites);
+    layout.sprites_at = list.pointers(register::SPR0PTH, &sprites);
     for (index, at) in layout.scenery.iter_mut().enumerate() {
         *at = place(list.colour(1 + index, 0));
     }
@@ -150,20 +135,10 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
     for (band, places) in layout.background.iter_mut().enumerate().take(2) {
         *places = list.palette(band);
     }
-    // Il dinoshark, nella coppia agganciata 0 e 1, usa i colori da 65 a 71: gli altri del banco
-    // restano agli sprite dispari degli animaletti.
-    for (index, at) in layout.dinoshark.iter_mut().enumerate() {
-        *at = place(list.colour(ODD_SPRITE_COLOURS + 1 + index, 0));
+    // Tutte le coppie agganciate, dinoshark e animaletti, usano i colori da 65 a 79.
+    for (index, at) in layout.sprites.iter_mut().enumerate() {
+        *at = place(list.colour(SPRITE_COLOURS + 1 + index, 0));
     }
-    let mut critters = None;
-    for sprite in SPRITES {
-        let first = critter_colour(sprite);
-        for index in first..first + 3 {
-            let at = list.colour(index, 0);
-            critters.get_or_insert(at);
-        }
-    }
-    layout.critters = critters.unwrap_or(0);
     list.lines(&mut layout);
     list.0.extend(END);
     (list.0, layout)
@@ -182,7 +157,7 @@ fn put(words: &mut [u16], at: usize, colour: u32) {
 }
 
 /// Le parti in cui si dà la luce a una lista, una per quadro: quattro quarti di cielo, lo scenario
-/// con il dinoshark, poi una fascia dello sfondo alla volta.
+/// con gli sprite, poi una fascia dello sfondo alla volta.
 pub const LIGHT_PARTS: usize = SKY_PARTS + 1 + BANDS.len();
 const SKY_PARTS: usize = 4;
 
@@ -194,7 +169,7 @@ pub fn light(words: &mut [u16], layout: &Layout, moment: Moment) {
 }
 
 /// Dà ai colori della lista la luce del momento `moment`, solo nella parte `part` di
-/// [`LIGHT_PARTS`]: il cielo di un quarto delle righe, lo scenario e il dinoshark, o una fascia dello
+/// [`LIGHT_PARTS`]: il cielo di un quarto delle righe, lo scenario e gli sprite, o una fascia dello
 /// sfondo con la sua foschia. Tutto insieme è troppo per un quadro dell'A1200 di serie.
 pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usize) {
     if part < SKY_PARTS {
@@ -208,7 +183,7 @@ pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usiz
         for (colour, at) in SCENERY_COLORS.into_iter().zip(layout.scenery) {
             put(words, usize::from(at), tint(colour, moment.light));
         }
-        for (colour, at) in DINOSHARK_COLORS.into_iter().zip(layout.dinoshark) {
+        for (colour, at) in SPRITE_COLORS.into_iter().zip(layout.sprites) {
             put(words, usize::from(at), tint(colour, moment.light));
         }
     } else if let Some(band) = BANDS.get(part - SKY_PARTS - 1) {
@@ -223,15 +198,12 @@ pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usiz
     }
 }
 
-/// Dà agli sprite degli animaletti, nell'ordine di [`SPRITES`], i loro tre colori, illuminati da
-/// `light`.
-pub fn paint_critters(words: &mut [u16], layout: &Layout, colours: [[u32; 3]; SLOTS], light: u32) {
-    for (index, colour) in colours.into_iter().flatten().enumerate() {
-        put(
-            words,
-            layout.critters + COLOUR_WORDS * index,
-            tint(colour, light),
-        );
+/// Punta gli otto sprite della lista `words` sugli indirizzi di Chip `sprites`.
+pub fn point_sprites(words: &mut [u16], layout: &Layout, sprites: [u32; 8]) {
+    for (index, address) in sprites.into_iter().enumerate() {
+        let at = layout.sprites_at + 4 * index;
+        words[at] = high(address);
+        words[at + 2] = low(address);
     }
 }
 

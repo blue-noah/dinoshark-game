@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, background, colours_const, critters, declared_colours, dinoshark,
+    Colour, SUPERSAMPLE, background, colours_const, creatures, declared_colours, dinoshark,
     drawing_const, ground, light, nearest, parse_pam, polish, reduce, rows,
 };
 use dinoshark_core::Food;
@@ -17,9 +17,8 @@ use dinoshark_core::Food;
 const TILE: usize = ground::TILE;
 /// Lo sfondo resta disegnato con la casella da 24 di prima, finché non arriva quello di Sunny Land.
 const BACKGROUND_TILE: usize = 24;
-/// Il foglio delle caselle di Sunny Land (ADR 0039).
-const SUNNY_LAND_TILESET: &str =
-    concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land/tileset.png");
+/// I disegni di Sunny Land (ADR 0039).
+const SUNNY_LAND: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land");
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
 /// I cibi sono grandi 0,7 caselle, come nel gioco.
@@ -55,15 +54,18 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
     );
 
     out.push_str(&colours_const(
-        "DINOSHARK_COLORS",
-        "I colori del dinoshark, nella coppia di sprite agganciati 0 e 1.",
-        &dinoshark::PALETTE,
+        "SPRITE_COLORS",
+        "I colori di tutti gli sprite, agganciati a coppie: quelli degli animaletti di Sunny Land.",
+        &creatures::PALETTE,
     ));
     for pose in &dinoshark::POSES {
         let indices: Vec<Option<usize>> = dinoshark::frame(pose)
             .into_iter()
             .flatten()
-            .map(|colour| usize::from(colour).checked_sub(1))
+            .map(|colour| {
+                let index = usize::from(colour).checked_sub(1)?;
+                usize::from(dinoshark::IN_SPRITES[index]).checked_sub(1)
+            })
             .collect();
         let _ = write!(
             out,
@@ -76,24 +78,52 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
         );
     }
 
-    for critter in critters::CRITTERS {
-        let name = critter.name.to_uppercase();
-        let source = format!("`critters/{}.svg`", critter.name);
-        let rows: Vec<String> = critter.rows.iter().map(|row| (*row).to_owned()).collect();
-        let _ = write!(
-            out,
-            "\n{}{}",
-            colours_const(
-                &format!("{name}_COLORS"),
-                &format!("I tre colori di {source}, disegnato a mano."),
-                &critter.colours
-            ),
-            drawing_const(&name, &format!("Il disegno di {source}, a mano."), &rows),
-        );
-    }
+    creatures_source(&mut out)?;
     scenery(art, &mut out)?;
     background(art, bitplanes, &mut out)?;
     Ok(out)
+}
+
+/// Gli animaletti di Sunny Land, quadro per quadro, normali e demoniaci, come costanti e come
+/// liste di quadri.
+fn creatures_source(out: &mut String) -> Result<(), String> {
+    for sheet in &creatures::SHEETS {
+        let path = Path::new(SUNNY_LAND).join(sheet.file);
+        let frames = creatures::frames(&read_png(&path)?, sheet)?;
+        for (suffix, demonic) in [("", false), ("_DEMON", true)] {
+            let mut names = Vec::new();
+            for (index, frame) in frames.iter().enumerate() {
+                let frame = if demonic {
+                    creatures::demonic(sheet, frame)
+                } else {
+                    frame.clone()
+                };
+                let indices: Vec<Option<usize>> = frame
+                    .into_iter()
+                    .flatten()
+                    .map(|colour| usize::from(colour).checked_sub(1))
+                    .collect();
+                let name = format!("{}{suffix}_{index}", sheet.name);
+                let comment = format!("Il quadro {index} di `{}`, da Sunny Land.", sheet.file);
+                let _ = write!(
+                    out,
+                    "\n{}",
+                    drawing_const(&name, &comment, &rows(&indices, sheet.width))
+                );
+                names.push(format!("&{name}"));
+            }
+            let _ = write!(
+                out,
+                "\n/// I quadri di `{}`.\npub const {}{suffix}: [&[&str; {}]; {}] = [{}];\n",
+                sheet.file,
+                sheet.name,
+                sheet.height,
+                sheet.frames,
+                names.join(", ")
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Un disegno dello scenario: il nome della costante, l'SVG e le misure in punti.
@@ -215,7 +245,7 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
 
 /// Le caselle di terra dal foglio di Sunny Land, in tutte le varianti, come costanti.
 fn grounds_source(out: &mut String) -> Result<(), String> {
-    let sheet = read_png(Path::new(SUNNY_LAND_TILESET))?;
+    let sheet = read_png(&Path::new(SUNNY_LAND).join("tileset.png"))?;
     for variant in 0..ground::VARIANTS {
         for open in 0..GROUND_VARIANTS {
             let indices: Vec<Option<usize>> = ground::ground(&sheet, open, variant)?

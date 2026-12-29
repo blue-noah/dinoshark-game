@@ -1,5 +1,5 @@
 use super::*;
-use crate::art::{BACKGROUND_COLORS, MOMENTS, SCENERY_COLORS, halves};
+use crate::art::{BACKGROUND_COLORS, MOMENTS, SCENERY_COLORS, SPRITE_COLORS, halves};
 use crate::light::{hazy, tint};
 
 /// Le istruzioni della lista, a coppie di parole.
@@ -57,15 +57,6 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
     let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
     let moment = MOMENTS[20];
     light(&mut words, &layout, moment);
-    let critters = [
-        [0x12_3456, 0x65_4321, 0xAB_CDEF],
-        [0x11_1111, 0x22_2222, 0x33_3333],
-        [0x44_4444, 0x55_5555, 0x66_6666],
-        [0x77_7777, 0x88_8888, 0x99_9999],
-        [0xAA_AAAA, 0xBB_BBBB, 0xCC_CCCC],
-    ];
-    paint_critters(&mut words, &layout, critters, moment.light);
-    let critters = critters.map(|colours| lit(colours, moment.light));
 
     let colours = palette(&words);
     assert_eq!(colours[0], crate::light::sky(moment, 0));
@@ -83,21 +74,10 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
     assert_eq!(colours[16], 0);
     assert_eq!(colours[32], 0);
     assert!(colours[48..64].iter().all(|colour| *colour == 0));
-    // Il dinoshark nel banco dei dispari, da 64; gli animaletti negli sprite 2, 4, 5, 6 e 7: i pari
-    // nel banco da 80, i dispari in quello da 64, quattro colori a coppia.
-    assert_eq!(
-        colours[65..65 + DINOSHARK_COLORS.len()],
-        lit(DINOSHARK_COLORS, moment.light)
-    );
-    assert_eq!(colours[85..88], critters[0]);
-    assert_eq!(colours[89..92], critters[1]);
-    assert_eq!(colours[73..76], critters[2]);
-    assert_eq!(colours[93..96], critters[3]);
-    assert_eq!(colours[77..80], critters[4]);
-    for unused in [64, 72, 76, 80, 81, 82, 83, 84, 88, 92] {
-        assert_eq!(colours[unused], 0, "{unused}");
-    }
-    assert!(colours[96..].iter().all(|colour| *colour == 0));
+    // Gli sprite, tutti agganciati a coppie, nel banco da 64: il 64 è il trasparente.
+    assert_eq!(colours[65..80], lit(SPRITE_COLORS, moment.light));
+    assert_eq!(colours[64], 0);
+    assert!(colours[80..].iter().all(|colour| *colour == 0));
 }
 
 #[test]
@@ -295,5 +275,18 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
     for (line, (_, _, _, colours)) in seen.iter().enumerate() {
         let wanted = crate::light::sky(moment, i32::try_from(line).unwrap());
         assert_eq!(colours[0], wanted, "riga {line}");
+    }
+}
+
+#[test]
+fn given_new_sprite_addresses_when_pointing_the_list_then_each_sprite_register_follows() {
+    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
+    let addresses =
+        core::array::from_fn(|index| 0x0001_0000 + 0x100 * u32::try_from(index).unwrap());
+    point_sprites(&mut words, &layout, addresses);
+    for (index, address) in (0u16..).zip(addresses) {
+        let high = moved(&words, register::SPR0PTH + 4 * index).unwrap();
+        let low = moved(&words, register::SPR0PTH + 4 * index + 2).unwrap();
+        assert_eq!(u32::from(high) << 16 | u32::from(low), address, "{index}");
     }
 }

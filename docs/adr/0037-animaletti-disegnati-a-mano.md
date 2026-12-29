@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata.
+Accettata. Sostituita da [0041](0041-animaletti-di-sunny-land.md): gli animaletti vengono da Sunny Land.
 
 ## Contesto
 

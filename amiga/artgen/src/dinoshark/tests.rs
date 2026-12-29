@@ -73,3 +73,17 @@ fn given_a_slanted_leg_when_drawing_it_then_the_foot_moves_by_steps_of_one() {
     assert_eq!(starts, [4, 4, 5, 5, 6]);
     assert_eq!(drawing[4][6..10], [2; 4]);
 }
+
+#[test]
+fn given_the_sprite_colours_when_moving_the_dinoshark_there_then_its_tones_keep_their_order() {
+    let luma = |colour: Colour| {
+        let channel = |shift: u32| f64::from(colour >> shift & 0xFF);
+        0.299 * channel(16) + 0.587 * channel(8) + 0.114 * channel(0)
+    };
+    let mapped = IN_SPRITES.map(|index| crate::creatures::PALETTE[usize::from(index) - 1]);
+    // Il contorno, l'ombra, il corpo e la pancia vanno dal più scuro al più chiaro, come prima.
+    for pair in [(1, 2), (2, 3), (3, 4)] {
+        assert!(luma(mapped[pair.0]) < luma(mapped[pair.1]), "{pair:?}");
+    }
+    assert!(IN_SPRITES.iter().all(|index| (1..=15).contains(index)));
+}

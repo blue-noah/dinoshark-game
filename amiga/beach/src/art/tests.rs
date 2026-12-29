@@ -31,8 +31,8 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
 }
 
 #[test]
-fn given_every_pose_when_reading_it_then_it_is_thirty_two_points_wide_in_the_dinoshark_colours() {
-    let most = u8::try_from(DINOSHARK_COLORS.len()).unwrap();
+fn given_every_pose_when_reading_it_then_it_is_thirty_two_points_wide_in_the_sprite_colours() {
+    let most = u8::try_from(SPRITE_COLORS.len()).unwrap();
     for pose in Pose::ALL {
         for row in pose.drawing() {
             assert_eq!(row.len(), 32, "{pose:?}");
@@ -56,20 +56,59 @@ fn given_every_pose_when_reading_it_then_it_is_thirty_two_points_wide_in_the_din
 }
 
 #[test]
-fn given_every_critter_when_reading_it_then_it_is_a_tile_wide_in_three_colours() {
-    for species in Species::ALL {
-        let calm = critter(species, false);
-        let demonic = critter(species, true);
-        assert_ne!(calm, demonic, "{species:?}");
-        for art in [calm, demonic] {
-            for row in art.rows {
-                assert_eq!(row.len(), 24, "{species:?}");
-                assert!(row.bytes().all(|c| symbol(c) <= 3), "{species:?}: {row}");
+fn given_every_creature_when_reading_its_frames_then_they_fit_a_sprite_and_stand_on_their_last_row()
+{
+    fn check<const ROWS: usize, const FRAMES: usize>(
+        frames: [&[&str; ROWS]; FRAMES],
+        size: (usize, usize),
+    ) {
+        assert_eq!(ROWS, size.1);
+        for frame in frames {
+            for row in frame {
+                assert_eq!(row.len(), size.0);
+                assert!(
+                    row.bytes()
+                        .all(|c| (1..=15).contains(&symbol(c)) || c == b'.'),
+                    "{row}"
+                );
             }
         }
+        assert!(size.0 <= crate::sprite::WIDTH && size.1 <= crate::gallery::MOST_ROWS);
     }
-    // Il granchio demoniaco è viola, come nel gioco.
-    assert!(critter(Species::Crab, true).colours.contains(&0x6A_2FA0));
+    check(OPOSSUM, Creature::Opossum.size());
+    check(OPOSSUM_DEMON, Creature::Opossum.size());
+    check(FROG, Creature::Frog.size());
+    check(FROG_DEMON, Creature::Frog.size());
+    check(EAGLE, Creature::Eagle.size());
+    check(EAGLE_DEMON, Creature::Eagle.size());
+    // I demoniaci hanno altri colori.
+    assert_ne!(OPOSSUM[0], OPOSSUM_DEMON[0]);
+    assert_ne!(FROG[0], FROG_DEMON[0]);
+    assert_ne!(EAGLE[0], EAGLE_DEMON[0]);
+}
+
+#[test]
+fn given_the_species_when_choosing_their_creature_then_the_imp_flies_as_the_eagle() {
+    assert_eq!(Creature::of(Species::Imp), Creature::Eagle);
+    assert_eq!(Creature::of(Species::Crab), Creature::Opossum);
+    assert_eq!(Creature::of(Species::Hedgehog), Creature::Opossum);
+    assert_eq!(Creature::of(Species::Snail), Creature::Frog);
+    assert_eq!(Creature::of(Species::Penguin), Creature::Frog);
+    assert_eq!(Creature::ALL.map(Creature::frames), [6, 3, 4]);
+}
+
+#[test]
+fn given_time_and_place_when_choosing_a_frame_then_the_opossum_runs_with_its_steps() {
+    // L'opossum cambia quadro ogni 4 punti di strada, e ricomincia dopo sei.
+    assert_eq!(Creature::Opossum.frame(0, 99), 0);
+    assert_eq!(Creature::Opossum.frame(7, 0), 1);
+    assert_eq!(Creature::Opossum.frame(24, 0), 0);
+    assert_eq!(Creature::Opossum.frame(-5, 0), 1);
+    // La rana e l'aquila cambiano ogni 6 quadri dello schermo.
+    assert_eq!(Creature::Frog.frame(100, 5), 0);
+    assert_eq!(Creature::Frog.frame(100, 6), 1);
+    assert_eq!(Creature::Frog.frame(0, 18), 0);
+    assert_eq!(Creature::Eagle.frame(0, 23), 3);
 }
 
 #[test]

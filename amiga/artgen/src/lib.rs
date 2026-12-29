@@ -6,7 +6,7 @@
 //! che un'Amiga con pochi colori non saprebbe mostrare.
 
 pub mod background;
-pub mod critters;
+pub mod creatures;
 pub mod dinoshark;
 pub mod ground;
 pub mod light;
