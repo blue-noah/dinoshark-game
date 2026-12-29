@@ -7,6 +7,7 @@
 
 pub mod background;
 pub mod critters;
+pub mod dinoshark;
 pub mod ground;
 pub mod light;
 pub mod lint;
