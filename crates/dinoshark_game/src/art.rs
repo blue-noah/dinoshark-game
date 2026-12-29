@@ -45,6 +45,8 @@ pub struct Art {
     pub sun: Handle<Image>,
     pub moon: Handle<Image>,
     pub star: Handle<Image>,
+    /// Uno sbuffo di sabbia tondo.
+    pub puff: Handle<Image>,
     pub glitter: Handle<Image>,
     /// I piani dello sfondo di ogni posto, nello stesso ordine di [`Place::ALL`] e di
     /// [`Place::layers`].
@@ -189,6 +191,7 @@ fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
         sun: assets.load("art/sun.svg"),
         moon: assets.load("art/moon.svg"),
         star: assets.load("art/star.svg"),
+        puff: assets.load("art/puff.svg"),
         glitter: assets.load("art/glitter.svg"),
         layers: Place::ALL
             .map(|place| {

@@ -342,3 +342,42 @@ fn given_a_critter_pushing_the_dinoshark_when_frames_are_drawn_then_the_dinoshar
     }
     assert!(hidden > 0);
 }
+
+#[test]
+fn given_sparkles_and_dust_when_drawn_then_they_are_stars_and_round_puffs_that_spin_and_shrink() {
+    let (mut app, _) = app_with_dinoshark();
+    // Due disegni diversi, per distinguerli.
+    let star: Handle<Image> = bevy::asset::uuid_handle!("6c1b3f8e-6a8e-4d1f-9a43-2f1e0d5b7a01");
+    let puff: Handle<Image> = bevy::asset::uuid_handle!("6c1b3f8e-6a8e-4d1f-9a43-2f1e0d5b7a02");
+    {
+        let mut art = app.world_mut().resource_mut::<Art>();
+        art.star = star.clone();
+        art.puff = puff.clone();
+    }
+    happens(&mut app, Event::Ate(Food::Strawberry));
+    happens(&mut app, Event::Landed);
+    tick(&mut app, 3);
+    // I disegni arrivano prima di disegnare il quadro.
+    app.world_mut().run_schedule(PostUpdate);
+
+    let images: Vec<Handle<Image>> = app
+        .world_mut()
+        .query_filtered::<&Sprite, With<Sparkle>>()
+        .iter(app.world())
+        .map(|sprite| sprite.image.clone())
+        .collect();
+    assert!(!images.is_empty() && images.iter().all(|image| *image == star));
+    let puffs: Vec<Handle<Image>> = app
+        .world_mut()
+        .query_filtered::<&Sprite, With<Dust>>()
+        .iter(app.world())
+        .map(|sprite| sprite.image.clone())
+        .collect();
+    assert!(!puffs.is_empty() && puffs.iter().all(|image| *image == puff));
+    let turned = app
+        .world_mut()
+        .query_filtered::<&Transform, With<Sparkle>>()
+        .iter(app.world())
+        .all(|transform| transform.rotation != Quat::IDENTITY && transform.scale.x < 1.0);
+    assert!(turned);
+}
