@@ -1,48 +1,38 @@
 //! Tutti i quadri degli sprite in memoria Chip, preparati all'avvio (ADR 0041).
 //!
-//! Sull'A1200 di serie la Chip è lenta: ricopiare a ogni cambio di quadro un animaletto alto 41
+//! Sull'A1200 di serie la Chip è lenta: ricopiare a ogni cambio di quadro un animaletto alto 40
 //! righe, a 16 parole per riga, porta il lavoro di un quadro oltre lo schermo. Così ogni quadro di
 //! ogni disegno sta già in Chip, con le sue parole di controllo, e a ogni quadro dello schermo il
 //! copper punta gli sprite sul quadro giusto: si riscrivono solo le parole di controllo.
 //!
-//! Le parole di controllo dicono dove sta lo sprite, e due animaletti nello stesso quadro della loro
-//! animazione possono stare in posti diversi: ogni coppia di sprite ha quindi la sua serie di quadri.
-//! La coppia 0 e 1 ha le pose del dinoshark, le altre tre tutti gli animaletti. In fondo c'è uno
-//! sprite vuoto, che spegne quelli senza niente da mostrare.
+//! Le parole di controllo dicono dove sta lo sprite, quindi due animaletti non possono mostrare
+//! insieme lo stesso quadro: [`crate::cast::cast`] ne dà uno diverso a ciascuno, e di ogni quadro
+//! basta una copia. In cima c'è uno sprite vuoto, che spegne quelli senza niente da mostrare; poi le
+//! pose del dinoshark; poi solo gli animaletti che vivono nel livello (ADR 0044).
 
-use crate::art::{Creature, Pose};
+use alloc::vec::Vec;
+
+use dinoshark_core::Species;
+
+use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, Pose};
+use crate::cast::Kind;
 use crate::gallery::{Gallery, PIECES, ROWS};
 use crate::sprite;
-
-/// Le coppie per gli animaletti, dopo quella del dinoshark.
-const CRITTER_PAIRS: usize = 3;
 
 /// Le parole di un quadro: i due pezzi, uno dopo l'altro, ognuno alto `rows` righe.
 const fn entry(rows: usize) -> usize {
     PIECES * sprite::words(rows)
 }
 
-/// Le parole delle pose del dinoshark, nei due versi.
-const DINOSHARK_WORDS: usize = Pose::ALL.len() * 2 * entry(ROWS);
-
-/// Le parole di un animaletto: i suoi quadri, normali e demoniaci, nei due versi.
-const fn creature_words(creature: Creature) -> usize {
-    creature.frames() * 2 * 2 * entry(creature.size().1)
-}
-
-/// Le parole di tutti gli animaletti, per una coppia.
-const PAIR_WORDS: usize = creature_words(Creature::Opossum)
-    + creature_words(Creature::Frog)
-    + creature_words(Creature::Eagle);
-
-/// Lo sprite vuoto: le sue parole di controllo a zero.
+/// Dove comincia, in parole, lo sprite vuoto: le sue parole di controllo a zero.
+pub const BLANK: usize = 0;
 const BLANK_WORDS: usize = 2 * sprite::ROW_WORDS;
 
-/// Tutte le parole della serie.
-pub const WORDS: usize = DINOSHARK_WORDS + CRITTER_PAIRS * PAIR_WORDS + BLANK_WORDS;
+/// Le parole delle pose del dinoshark, nei due versi, dopo lo sprite vuoto.
+const DINOSHARK_WORDS: usize = Pose::ALL.len() * 2 * entry(ROWS);
 
-/// Dove comincia, in parole, lo sprite vuoto.
-pub const BLANK: usize = WORDS - BLANK_WORDS;
+/// Le parole di una specie: i suoi quadri, normali e demoniaci, nei due versi.
+const SPECIES_WORDS: usize = CRITTER_FRAMES * 2 * 2 * entry(CRITTER_ROWS);
 
 /// Dove comincia, in parole, la posa `pose` del dinoshark nel verso dato: prima il pezzo pari, poi
 /// il dispari, lungo [`sprite::words`] di [`ROWS`].
@@ -52,68 +42,80 @@ pub fn dinoshark(pose: Pose, facing_right: bool) -> usize {
         .iter()
         .position(|other| *other == pose)
         .unwrap_or(0);
-    (2 * pose + usize::from(!facing_right)) * entry(ROWS)
+    BLANK_WORDS + (2 * pose + usize::from(!facing_right)) * entry(ROWS)
 }
 
-/// Dove comincia, in parole, il quadro `frame` di `creature`, demoniaco o no e nel verso dato, nella
-/// serie della coppia di animaletti `pair` (da 0 a 2).
-#[must_use]
-pub fn critter(
-    pair: usize,
-    creature: Creature,
-    demonic: bool,
-    frame: usize,
-    facing_right: bool,
-) -> usize {
-    let before: usize = Creature::ALL
-        .iter()
-        .take_while(|other| **other != creature)
-        .map(|other| creature_words(*other))
-        .sum();
-    let index = (usize::from(demonic) * creature.frames() + frame % creature.frames()) * 2
-        + usize::from(!facing_right);
-    DINOSHARK_WORDS + pair * PAIR_WORDS + before + index * entry(creature.size().1)
+/// Com'è fatta la serie di un livello: le specie che ci vivono, in ordine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bank {
+    species: Vec<Species>,
 }
 
-/// Scrive in `words`, lunga [`WORDS`], tutti i quadri, con le parole di controllo a zero.
-pub fn fill(words: &mut [u16]) {
-    let mut put = |at: usize, pieces: [&[u16]; PIECES]| {
-        let mut at = at;
-        for piece in pieces {
-            let rows = piece.len() / sprite::ROW_WORDS;
-            sprite::place(
-                &mut words[at..at + sprite::words(rows)],
-                piece,
-                0,
-                -1,
-                false,
-            );
-            at += sprite::words(rows);
+impl Bank {
+    /// La serie per le specie `living`, anche ripetute.
+    #[must_use]
+    pub fn new(living: impl IntoIterator<Item = Species>) -> Self {
+        let mut species = Vec::new();
+        for one in living {
+            if !species.contains(&one) {
+                species.push(one);
+            }
         }
-    };
-    for pose in Pose::ALL {
-        for facing_right in [true, false] {
-            put(
-                dinoshark(pose, facing_right),
-                Gallery.dinoshark(pose, facing_right),
-            );
-        }
+        Self { species }
     }
-    for pair in 0..CRITTER_PAIRS {
-        for creature in Creature::ALL {
+
+    /// Le parole di tutta la serie.
+    #[must_use]
+    pub fn words(&self) -> usize {
+        BLANK_WORDS + DINOSHARK_WORDS + self.species.len() * SPECIES_WORDS
+    }
+
+    /// Dove comincia, in parole, il quadro `frame` di un animaletto nel verso dato; lo
+    /// sprite vuoto se la sua specie non è nel livello.
+    #[must_use]
+    pub fn critter(&self, kind: Kind, frame: usize, facing_right: bool) -> usize {
+        let Some(species) = self.species.iter().position(|other| *other == kind.species) else {
+            return BLANK;
+        };
+        let index = (usize::from(kind.demonic) * CRITTER_FRAMES + frame % CRITTER_FRAMES) * 2
+            + usize::from(!facing_right);
+        BLANK_WORDS + DINOSHARK_WORDS + species * SPECIES_WORDS + index * entry(CRITTER_ROWS)
+    }
+
+    /// Scrive in `words`, lunga [`Bank::words`], tutti i quadri, con le parole di controllo a zero.
+    pub fn fill(&self, words: &mut [u16]) {
+        words[BLANK..BLANK_WORDS].fill(0);
+        for pose in Pose::ALL {
+            for facing_right in [true, false] {
+                let at = dinoshark(pose, facing_right);
+                put(words, at, Gallery.dinoshark(pose, facing_right));
+            }
+        }
+        for species in &self.species {
             for demonic in [false, true] {
-                for frame in 0..creature.frames() {
+                let kind = Kind {
+                    species: *species,
+                    demonic,
+                };
+                for frame in 0..CRITTER_FRAMES {
                     for facing_right in [true, false] {
-                        put(
-                            critter(pair, creature, demonic, frame, facing_right),
-                            Gallery.creature(creature, demonic, frame, facing_right),
-                        );
+                        let at = self.critter(kind, frame, facing_right);
+                        put(words, at, Gallery.critter(kind, frame, facing_right));
                     }
                 }
             }
         }
     }
-    words[BLANK..].fill(0);
+}
+
+/// Scrive in `words`, dalla parola `at`, i due pezzi di un quadro, spenti.
+fn put(words: &mut [u16], at: usize, pieces: [&[u16]; PIECES]) {
+    let mut at = at;
+    for piece in pieces {
+        let length = sprite::words(piece.len() / sprite::ROW_WORDS);
+        sprite::place(&mut words[at..at + length], piece, 0, -1, false);
+        at += length;
+    }
 }
 
 /// Sposta lo sprite che comincia alla parola `at` di `words`, alto `rows` righe, nel punto `(x, y)`

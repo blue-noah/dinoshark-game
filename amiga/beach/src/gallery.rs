@@ -5,14 +5,14 @@
 //! niente da preparare. Sono tutti coppie di sprite agganciati, con i 15 colori di
 //! [`crate::art::SPRITE_COLORS`]: il pari prende i due bit bassi del colore, il dispari i due alti.
 
-use crate::art::{Creature, EAGLE, EAGLE_DEMON, FROG, FROG_DEMON, OPOSSUM, OPOSSUM_DEMON, Pose};
+use dinoshark_core::Species;
+
+use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, Pose, critter};
 use crate::cast::Kind;
 use crate::sprite;
 
 /// Le righe del dinoshark.
 pub const ROWS: usize = 32;
-/// Le righe più alte di uno sprite: l'aquila, alta 41 punti, sta sotto.
-pub const MOST_ROWS: usize = 48;
 /// I pezzi di una coppia agganciata: il pari e il dispari.
 pub const PIECES: usize = 2;
 /// La larghezza del disegno del dinoshark, dentro lo sprite largo [`sprite::WIDTH`].
@@ -39,21 +39,6 @@ const fn turns<const ROWS: usize>(art: &[&str; ROWS]) -> Turns<ROWS> {
     all
 }
 
-/// I quadri `frames` di un animaletto, normali e demoniaci (`demons`).
-const fn creature<const ROWS: usize, const FRAMES: usize>(
-    frames: [&[&str; ROWS]; FRAMES],
-    demons: [&[&str; ROWS]; FRAMES],
-) -> [[Turns<ROWS>; FRAMES]; 2] {
-    let mut all = [[[[[[0; sprite::ROW_WORDS]; ROWS]; PIECES]; 2]; FRAMES]; 2];
-    let mut frame = 0;
-    while frame < FRAMES {
-        all[0][frame] = turns(frames[frame]);
-        all[1][frame] = turns(demons[frame]);
-        frame += 1;
-    }
-    all
-}
-
 /// Il dinoshark per posa.
 static DINOSHARK: [Turns<ROWS>; Pose::ALL.len()] = {
     let mut all = [[[[[0; sprite::ROW_WORDS]; ROWS]; PIECES]; 2]; Pose::ALL.len()];
@@ -65,10 +50,34 @@ static DINOSHARK: [Turns<ROWS>; Pose::ALL.len()] = {
     all
 };
 
-/// Gli animaletti, per demoniaco o no, quadro, verso e pezzo.
-static OPOSSUMS: [[Turns<28>; 6]; 2] = creature(OPOSSUM, OPOSSUM_DEMON);
-static FROGS: [[Turns<32>; 3]; 2] = creature(FROG, FROG_DEMON);
-static EAGLES: [[Turns<41>; 4]; 2] = creature(EAGLE, EAGLE_DEMON);
+/// I quadri di un'animazione di un animaletto.
+type Cycle = [Turns<CRITTER_ROWS>; CRITTER_FRAMES];
+
+/// L'animazione di una specie, demoniaca o normale. La calcola solo il compilatore: la pila
+/// dell'Amiga non c'entra.
+#[allow(clippy::large_stack_arrays)]
+const fn cycle(species: Species, demonic: bool) -> Cycle {
+    let drawings = critter(species, demonic);
+    let mut all = [[[[[0; sprite::ROW_WORDS]; CRITTER_ROWS]; PIECES]; 2]; CRITTER_FRAMES];
+    let mut frame = 0;
+    while frame < CRITTER_FRAMES {
+        all[frame] = turns(drawings[frame]);
+        frame += 1;
+    }
+    all
+}
+
+// Una costante per animazione: tutte insieme sarebbero un calcolo troppo lungo per il compilatore.
+static CRAB: Cycle = cycle(Species::Crab, false);
+static CRAB_DEMON: Cycle = cycle(Species::Crab, true);
+static SNAIL: Cycle = cycle(Species::Snail, false);
+static SNAIL_DEMON: Cycle = cycle(Species::Snail, true);
+static IMP: Cycle = cycle(Species::Imp, false);
+static IMP_DEMON: Cycle = cycle(Species::Imp, true);
+static HEDGEHOG: Cycle = cycle(Species::Hedgehog, false);
+static HEDGEHOG_DEMON: Cycle = cycle(Species::Hedgehog, true);
+static PENGUIN: Cycle = cycle(Species::Penguin, false);
+static PENGUIN_DEMON: Cycle = cycle(Species::Penguin, true);
 
 /// I dati di tutti gli sprite.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -88,29 +97,19 @@ impl Gallery {
     /// I due pezzi di un animaletto di quel tipo, nel quadro `frame` e nel verso dato.
     #[must_use]
     pub fn critter(self, kind: Kind, frame: usize, facing_right: bool) -> [&'static [u16]; PIECES] {
-        self.creature(
-            Creature::of(kind.species),
-            kind.demonic,
-            frame,
-            facing_right,
-        )
-    }
-
-    /// I due pezzi di `creature`, demoniaco o no, nel quadro `frame` e nel verso dato.
-    #[must_use]
-    pub fn creature(
-        self,
-        creature: Creature,
-        demonic: bool,
-        frame: usize,
-        facing_right: bool,
-    ) -> [&'static [u16]; PIECES] {
-        let (demonic, facing) = (usize::from(demonic), usize::from(!facing_right));
-        match creature {
-            Creature::Opossum => flatten(&OPOSSUMS[demonic][frame % 6][facing]),
-            Creature::Frog => flatten(&FROGS[demonic][frame % 3][facing]),
-            Creature::Eagle => flatten(&EAGLES[demonic][frame % 4][facing]),
-        }
+        let cycle = match (kind.species, kind.demonic) {
+            (Species::Crab, false) => &CRAB,
+            (Species::Crab, true) => &CRAB_DEMON,
+            (Species::Snail, false) => &SNAIL,
+            (Species::Snail, true) => &SNAIL_DEMON,
+            (Species::Imp, false) => &IMP,
+            (Species::Imp, true) => &IMP_DEMON,
+            (Species::Hedgehog, false) => &HEDGEHOG,
+            (Species::Hedgehog, true) => &HEDGEHOG_DEMON,
+            (Species::Penguin, false) => &PENGUIN,
+            (Species::Penguin, true) => &PENGUIN_DEMON,
+        };
+        flatten(&cycle[frame % CRITTER_FRAMES][usize::from(!facing_right)])
     }
 }
 

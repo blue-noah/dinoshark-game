@@ -19,7 +19,7 @@ const TILE: usize = ground::TILE;
 const BACKGROUND_TILE: usize = 24;
 /// I disegni di Sunny Land (ADR 0039).
 const SUNNY_LAND: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land");
-/// Il dinoshark generato con `PixelLab` (ADR 0042).
+/// Il dinoshark e gli animaletti generati con `PixelLab` (ADR 0042 e 0044).
 const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/pixellab");
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
@@ -57,7 +57,7 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
 
     out.push_str(&colours_const(
         "SPRITE_COLORS",
-        "I colori di tutti gli sprite, agganciati a coppie: quelli degli animaletti di Sunny Land.",
+        "I colori di tutti gli sprite, agganciati a coppie: dinoshark e animaletti.",
         &creatures::PALETTE,
     ));
     let path = Path::new(PIXELLAB).join(dinoshark::SHEET.file);
@@ -85,44 +85,36 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
     Ok(out)
 }
 
-/// Gli animaletti di Sunny Land, quadro per quadro, normali e demoniaci, come costanti e come
-/// liste di quadri.
+/// Gli animaletti, quadro per quadro, normali e demoniaci, come costanti e come liste di quadri.
 fn creatures_source(out: &mut String) -> Result<(), String> {
     for sheet in &creatures::SHEETS {
-        let path = Path::new(SUNNY_LAND).join(sheet.file);
+        let path = Path::new(PIXELLAB).join(sheet.file);
         let frames = creatures::frames(&read_png(&path)?, sheet)?;
-        for (suffix, demonic) in [("", false), ("_DEMON", true)] {
-            let mut names = Vec::new();
-            for (index, frame) in frames.iter().enumerate() {
-                let frame = if demonic {
-                    creatures::demonic(sheet, frame)
-                } else {
-                    frame.clone()
-                };
-                let indices: Vec<Option<usize>> = frame
-                    .into_iter()
-                    .flatten()
-                    .map(|colour| usize::from(colour).checked_sub(1))
-                    .collect();
-                let name = format!("{}{suffix}_{index}", sheet.name);
-                let comment = format!("Il quadro {index} di `{}`, da Sunny Land.", sheet.file);
-                let _ = write!(
-                    out,
-                    "\n{}",
-                    drawing_const(&name, &comment, &rows(&indices, sheet.width))
-                );
-                names.push(format!("&{name}"));
-            }
+        let mut names = Vec::new();
+        for (index, frame) in frames.into_iter().enumerate() {
+            let indices: Vec<Option<usize>> = frame
+                .into_iter()
+                .flatten()
+                .map(|colour| usize::from(colour).checked_sub(1))
+                .collect();
+            let name = format!("{}_{index}", sheet.name);
+            let comment = format!("Il quadro {index} di `{}`.", sheet.file);
             let _ = write!(
                 out,
-                "\n/// I quadri di `{}`.\npub const {}{suffix}: [&[&str; {}]; {}] = [{}];\n",
-                sheet.file,
-                sheet.name,
-                sheet.height,
-                sheet.frames,
-                names.join(", ")
+                "\n{}",
+                drawing_const(&name, &comment, &rows(&indices, sheet.width))
             );
+            names.push(format!("&{name}"));
         }
+        let _ = write!(
+            out,
+            "\n/// I quadri di `{}`.\npub const {}: [&[&str; {}]; {}] = [{}];\n",
+            sheet.file,
+            sheet.name,
+            sheet.height,
+            sheet.frames,
+            names.join(", ")
+        );
     }
     Ok(())
 }
