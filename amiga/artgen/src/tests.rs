@@ -76,28 +76,6 @@ fn given_half_clear_points_when_reducing_them_then_they_stay_painted_and_ties_go
 }
 
 #[test]
-fn given_many_colours_when_keeping_two_then_a_rare_dark_one_beats_a_common_near_twin() {
-    let palette = [0x10_1010, 0xF0_F0F0, 0xE0_E0E0, 0x80_8080];
-    let mut points = vec![Some(1); 5];
-    points.extend([Some(2); 4]);
-    points.extend([Some(3), Some(0), Some(0), None]);
-    let (colours, remapped) = keep_closest(&points, &palette, 2);
-    // Il chiaro e il suo quasi gemello insieme sbaglierebbero il nero: si tiene il nero.
-    assert_eq!(colours, [0xE0_E0E0, 0x10_1010]);
-    assert_eq!(remapped[0], Some(0));
-    assert_eq!(remapped[9], Some(0));
-    assert_eq!(remapped[10], Some(1));
-    assert_eq!(remapped[12], None);
-}
-
-#[test]
-fn given_fewer_colours_than_allowed_when_keeping_them_then_all_stay() {
-    let (colours, remapped) = keep_closest(&[Some(1), Some(1), Some(0)], &[0x11, 0x22, 0x33], 3);
-    assert_eq!(colours, [0x22, 0x11]);
-    assert_eq!(remapped, [Some(0), Some(0), Some(1)]);
-}
-
-#[test]
 fn given_points_when_writing_rows_then_dots_are_clear_and_digits_start_at_one() {
     let points = [None, Some(0), Some(9), Some(14)];
     assert_eq!(rows(&points, 2), [".1", "af"]);

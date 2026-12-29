@@ -8,22 +8,18 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, background, colours_const, declared_colours, drawing_const, ground,
-    keep_closest, light, nearest, parse_pam, polish, reduce, rows,
+    Colour, SUPERSAMPLE, background, colours_const, critters, declared_colours, drawing_const,
+    ground, light, nearest, parse_pam, polish, reduce, rows,
 };
-use dinoshark_core::{Food, Species};
+use dinoshark_core::Food;
 
 /// Il lato di una casella, in punti: 24, perché sull'Amiga si vedano 10,7 caselle in altezza,
 /// come le 10 del gioco (ADR 0032).
 const TILE: usize = 24;
 /// Il dinoshark è largo 4/3 di una casella e alto una, come nel gioco: 32 × 24 punti.
 const DINOSHARK_SIZE: (usize, usize) = (TILE * 4 / 3, TILE);
-/// Gli animaletti sono grandi una casella.
-const CRITTER_SIZE: (usize, usize) = (TILE, TILE);
 /// I colori di uno sprite agganciato sono 15, ma gli ultimi otto servono agli animaletti.
 const DINOSHARK_MOST_COLOURS: usize = 8;
-/// Uno sprite da solo ha tre colori.
-const CRITTER_COLOURS: usize = 3;
 
 const DINOSHARK_FRAMES: [(&str, &str); 8] = [
     ("STAND", "stand"),
@@ -103,31 +99,20 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
         );
     }
 
-    let (width, height) = CRITTER_SIZE;
-    for species in Species::ALL.map(Species::name) {
-        for suffix in ["", "_demon"] {
-            let path = art.join(format!("critters/{species}{suffix}.svg"));
-            let declared = declared_colours(&read(&path)?);
-            let image = rasterize(&path, width, height)?;
-            let points = reduce(&image, width, height, &declared);
-            let (colours, points) = keep_closest(&points, &declared, CRITTER_COLOURS);
-            let name = format!("{species}{suffix}").to_uppercase();
-            let source = format!("`critters/{species}{suffix}.svg`");
-            let _ = write!(
-                out,
-                "\n{}{}",
-                colours_const(
-                    &format!("{name}_COLORS"),
-                    &format!("I tre colori di {source}."),
-                    &colours
-                ),
-                drawing_const(
-                    &name,
-                    &format!("Il disegno di {source}."),
-                    &rows(&points, width)
-                ),
-            );
-        }
+    for critter in critters::CRITTERS {
+        let name = critter.name.to_uppercase();
+        let source = format!("`critters/{}.svg`", critter.name);
+        let rows: Vec<String> = critter.rows.iter().map(|row| (*row).to_owned()).collect();
+        let _ = write!(
+            out,
+            "\n{}{}",
+            colours_const(
+                &format!("{name}_COLORS"),
+                &format!("I tre colori di {source}, disegnato a mano."),
+                &critter.colours
+            ),
+            drawing_const(&name, &format!("Il disegno di {source}, a mano."), &rows),
+        );
     }
     scenery(art, &mut out)?;
     background(art, bitplanes, &mut out)?;

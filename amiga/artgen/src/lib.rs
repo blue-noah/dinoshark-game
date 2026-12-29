@@ -6,8 +6,10 @@
 //! che un'Amiga con pochi colori non saprebbe mostrare.
 
 pub mod background;
+pub mod critters;
 pub mod ground;
 pub mod light;
+pub mod lint;
 pub mod polish;
 
 use std::collections::BTreeSet;
@@ -146,57 +148,6 @@ pub fn reduce(
         }
     }
     points
-}
-
-/// Tiene solo `keep` colori del disegno `points`: quelli che, presi al posto degli altri, cambiano
-/// meno i punti, contando per ogni punto quanto è lontano il colore che lo sostituisce. Gli altri
-/// punti passano al più vicino dei tenuti. Restituisce i colori tenuti, dal più usato, e il disegno
-/// con i nuovi indici.
-#[must_use]
-pub fn keep_closest(
-    points: &[Option<usize>],
-    palette: &[Colour],
-    keep: usize,
-) -> (Vec<Colour>, Vec<Option<usize>>) {
-    let mut counts = vec![0u64; palette.len()];
-    for index in points.iter().flatten() {
-        counts[*index] += 1;
-    }
-    let used: Vec<usize> = (0..palette.len())
-        .filter(|&index| counts[index] > 0)
-        .collect();
-    let cost = |kept: &[usize]| -> u64 {
-        used.iter()
-            .map(|&index| {
-                let closest = kept
-                    .iter()
-                    .map(|&other| distance(palette[index], palette[other]))
-                    .min()
-                    .unwrap_or(0);
-                counts[index] * u64::from(closest.unsigned_abs())
-            })
-            .sum()
-    };
-    let mut best: Vec<usize> = used.iter().copied().take(keep).collect();
-    for mask in 0u32..1 << used.len() {
-        if mask.count_ones() as usize != keep.min(used.len()) {
-            continue;
-        }
-        let kept: Vec<usize> = (0..used.len())
-            .filter(|bit| mask >> bit & 1 == 1)
-            .map(|bit| used[bit])
-            .collect();
-        if cost(&kept) < cost(&best) {
-            best = kept;
-        }
-    }
-    best.sort_by_key(|&index| (u64::MAX - counts[index], index));
-    let colours: Vec<Colour> = best.iter().map(|&index| palette[index]).collect();
-    let remapped = points
-        .iter()
-        .map(|point| point.map(|index| nearest(&colours, palette[index])))
-        .collect();
-    (colours, remapped)
 }
 
 /// I simboli dei disegni: `.` è il trasparente, poi uno per colore, fino al 63. Fino al 15 sono le
