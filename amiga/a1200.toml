@@ -1,5 +1,5 @@
-# La macchina di misura per Copperline: A1200 PAL AGA con un acceleratore 68030 a 50 MHz,
-# 2 MB di Chip RAM e 16 MB di Fast RAM, senza FPU (ADR 0026).
+# La macchina di riferimento per Copperline (ADR 0045): A1200 PAL AGA con un acceleratore 68030 a 50 MHz,
+# 2 MB di Chip RAM e 4 MB di Fast RAM, il minimo, senza FPU.
 #
 # Senza ROM parte la ROM AROS inclusa in Copperline. Una Kickstart 3.1 propria si passa da riga
 # di comando, KICKSTART=... make probe: né la ROM né il suo percorso entrano nel repository.
@@ -13,7 +13,7 @@ clock_mhz = 50.0
 
 [memory]
 chip = "2M"
-accelerator = "16M"
+accelerator = "4M"
 
 [chipset]
 revision = "AGA"
