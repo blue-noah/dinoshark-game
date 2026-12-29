@@ -8,29 +8,14 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, background, colours_const, critters, declared_colours, drawing_const,
-    ground, light, nearest, parse_pam, polish, reduce, rows,
+    Colour, SUPERSAMPLE, background, colours_const, critters, declared_colours, dinoshark,
+    drawing_const, ground, light, nearest, parse_pam, polish, reduce, rows,
 };
 use dinoshark_core::Food;
 
 /// Il lato di una casella, in punti: 24, perché sull'Amiga si vedano 10,7 caselle in altezza,
 /// come le 10 del gioco (ADR 0032).
 const TILE: usize = 24;
-/// Il dinoshark è largo 4/3 di una casella e alto una, come nel gioco: 32 × 24 punti.
-const DINOSHARK_SIZE: (usize, usize) = (TILE * 4 / 3, TILE);
-/// I colori di uno sprite agganciato sono 15, ma gli ultimi otto servono agli animaletti.
-const DINOSHARK_MOST_COLOURS: usize = 8;
-
-const DINOSHARK_FRAMES: [(&str, &str); 8] = [
-    ("STAND", "stand"),
-    ("BREATHE", "breathe"),
-    ("WALK_0", "walk_0"),
-    ("WALK_1", "walk_1"),
-    ("WALK_2", "walk_2"),
-    ("WALK_3", "walk_3"),
-    ("JUMP", "jump"),
-    ("FALL", "fall"),
-];
 /// Il letto è largo 1,6 caselle, come nel gioco.
 const BED_SIZE: (usize, usize) = (TILE * 8 / 5, TILE);
 /// I cibi sono grandi 0,7 caselle, come nel gioco.
@@ -65,36 +50,24 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
          use super::{Band, Moment};\n\n",
     );
 
-    let frames: Vec<(&str, String)> = DINOSHARK_FRAMES
-        .iter()
-        .map(|(name, file)| Ok((*name, read(&art.join(format!("dinoshark/{file}.svg")))?)))
-        .collect::<Result<_, String>>()?;
-    let mut palette: Vec<Colour> = frames
-        .iter()
-        .flat_map(|(_, svg)| declared_colours(svg))
-        .collect();
-    palette.sort_unstable();
-    palette.dedup();
-    if palette.len() > DINOSHARK_MOST_COLOURS {
-        return Err(format!("il dinoshark ha {} colori", palette.len()));
-    }
     out.push_str(&colours_const(
         "DINOSHARK_COLORS",
         "I colori del dinoshark, nella coppia di sprite agganciati 0 e 1.",
-        &palette,
+        &dinoshark::PALETTE,
     ));
-    let (width, height) = DINOSHARK_SIZE;
-    for ((name, _), (_, file)) in frames.iter().zip(DINOSHARK_FRAMES) {
-        let image = rasterize(&art.join(format!("dinoshark/{file}.svg")), width, height)?;
-        let points = reduce(&image, width, height, &palette);
-        let comment = format!("Il dinoshark, `dinoshark/{file}.svg`.");
+    for pose in &dinoshark::POSES {
+        let indices: Vec<Option<usize>> = dinoshark::frame(pose)
+            .into_iter()
+            .flatten()
+            .map(|colour| usize::from(colour).checked_sub(1))
+            .collect();
         let _ = write!(
             out,
             "\n{}",
             drawing_const(
-                &format!("DINOSHARK_{name}"),
-                &comment,
-                &rows(&points, width)
+                &format!("DINOSHARK_{}", pose.name),
+                "Il dinoshark, disegnato a mano.",
+                &rows(&indices, dinoshark::WIDTH)
             )
         );
     }
