@@ -453,6 +453,17 @@ fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), Stri
     Ok(())
 }
 
+/// I toni piatti di un piano, se va ridotto: le nuvole e le isole sono forme con la luce e
+/// l'ombra, e le loro sfumature diventerebbero gradini. Il mare, i riflessi, le onde e le dune
+/// restano come sono: le loro strisce seguono l'orizzonte.
+fn plane_tones(name: &str) -> Option<usize> {
+    match name {
+        "clouds_far" | "islands" => Some(3),
+        "clouds_near" => Some(4),
+        _ => None,
+    }
+}
+
 /// I piani della spiaggia rasterizzati, con la cima di ognuno sullo schermo.
 fn beach_planes(art: &Path, tile: f32) -> Result<Vec<background::Plane>, String> {
     let mut planes = Vec::new();
@@ -461,11 +472,14 @@ fn beach_planes(art: &Path, tile: f32) -> Result<Vec<background::Plane>, String>
         let pixels = (height * tile).round() as usize;
         #[allow(clippy::cast_possible_truncation)]
         let top = (256.0 - (bottom + height) * tile).round() as i32;
-        let image = rasterize_exact(
+        let mut image = rasterize_exact(
             &art.join(format!("beach/{name}.svg")),
             BACKGROUND_WIDTH,
             pixels,
         )?;
+        if let Some(tones) = plane_tones(name) {
+            background::posterize(&mut image, tones);
+        }
         // La foschia la mette l'Amiga, con la luce del momento: qui i colori restano quelli del
         // disegno.
         planes.push(background::Plane {
