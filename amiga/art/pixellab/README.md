@@ -30,3 +30,9 @@ limone un quadro è stato ripulito di un trattino.
 In `bed/` (ADR 0048): `bed.png`, 8 quadri da 48 × 48 nei colori dello scenario, con la pediera ferma e
 senza punti staccati; `original-bed.png`, i quadri come sono usciti; `original-candidate.png`, la
 proposta scelta tra 16.
+
+## La spiaggia
+
+In `beach/`, lo sfondo (ADR 0050). `original-picture.png` è il quadro come è uscito, `original-layer-*`
+gli strati in cui PixelLab l'ha diviso, senza il cielo. `planes.py` li ricompone nei quattro piani che
+legge `artgen`.

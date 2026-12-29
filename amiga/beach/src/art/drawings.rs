@@ -14986,7 +14986,7 @@ pub const FOODS: [[&[&str; 32]; 8]; 31] = [
 ];
 
 /// La larghezza dello sfondo, in punti: si ripete.
-pub const BACKGROUND_WIDTH: usize = 768;
+pub const BACKGROUND_WIDTH: usize = 512;
 
 /// Le fasce dello sfondo, dall'alto: la prima riga, quanto scorre in 256esimi del terreno,
 /// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in
@@ -14995,46 +14995,46 @@ pub const BANDS: [Band; 4] = [
     Band {
         line: 0,
         speed: 10,
-        drift: 15,
+        drift: 20,
         haze: 77,
-    }, // clouds_far
+    }, // clouds
     Band {
-        line: 78,
+        line: 87,
         speed: 26,
         drift: 0,
-        haze: 81,
-    }, // clouds_near
+        haze: 90,
+    }, // islands
     Band {
         line: 155,
         speed: 56,
         drift: 0,
-        haze: 37,
+        haze: 38,
     }, // sea
     Band {
-        line: 192,
+        line: 179,
         speed: 128,
         drift: 0,
-        haze: 14,
-    }, // dunes_back
+        haze: 13,
+    }, // dunes
 ];
 
 /// I colori di ogni fascia dello sfondo, come nel disegno: la luce li tinge sull'Amiga.
 pub const BACKGROUND_COLORS: [[u32; 15]; 4] = [
     [
-        0xFF_F7FB, 0xFF_FAFD, 0xFF_FEFF, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
-        0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        0x67_C0C6, 0x6E_AFDC, 0x79_C9C9, 0x85_C4E5, 0x9A_CDE1, 0x9B_B5B6, 0xAE_CCC6, 0xBB_D8D5,
+        0xC5_D2C7, 0xCD_BDC7, 0xD8_E1CB, 0xE4_D9D2, 0xEC_F6E1, 0xED_E3D6, 0xF7_EED9,
     ],
     [
-        0x9F_BCD4, 0xC7_DAE8, 0xCB_C1E2, 0xE5_9697, 0xE7_E1F4, 0xF1_ECF9, 0xFB_F9FD, 0xFF_F7FB,
-        0xFF_FAFD, 0xFF_FEFF, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        0x9A_CDE1, 0x9B_B5B6, 0xA7_D2DD, 0xAE_CCC6, 0xAF_CDC6, 0xB0_D5D9, 0xBB_D8D5, 0xC5_D2C7,
+        0xCA_DDD1, 0xCD_BDC7, 0xDF_7677, 0xE4_D9D2, 0xED_E3D6, 0xF7_EED9, 0x00_0000,
     ],
     [
-        0x5B_BAD9, 0x5C_B1B0, 0x65_AD85, 0x69_C3DE, 0x7A_CBE2, 0x8D_D4E6, 0x92_C7CB, 0x9C_DAE9,
-        0xAD_E1ED, 0xB9_D2C3, 0xBA_E7F0, 0xCE_EEF5, 0xDB_DABB, 0xEF_FCFE, 0xF6_E1B4,
+        0x67_C0C6, 0x79_C9C9, 0x8C_D1CD, 0x9B_B5B6, 0x9B_D7D0, 0xAA_DDD3, 0xB9_E3D6, 0xCD_EBDA,
+        0xEC_F6E1, 0xF7_EED9, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
     ],
     [
-        0x53_B2D3, 0x6B_B193, 0x70_BBD0, 0x74_AA54, 0x85_C8DF, 0x8B_B364, 0x9F_C6C3, 0xA8_BF78,
-        0xC9_CC90, 0xCB_D3B9, 0xE5_BC7C, 0xE9_C384, 0xED_C98C, 0xEF_D49E, 0xF4_DEAF,
+        0x5A_B7C1, 0x5E_9166, 0x79_C9C9, 0x80_AA5E, 0x8C_D1CD, 0xA9_C666, 0xBD_8765, 0xCD_BDC7,
+        0xDC_A360, 0xDF_7677, 0xE3_DECA, 0xED_BF73, 0xF1_C87F, 0xF4_EBD8, 0xF5_D99A,
     ],
 ];
 

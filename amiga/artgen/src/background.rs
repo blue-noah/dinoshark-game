@@ -1,4 +1,4 @@
-//! Lo sfondo a fasce dell'Amiga, dai piani della spiaggia del gioco (ADR 0033).
+//! Lo sfondo a fasce dell'Amiga, dai piani della spiaggia (ADR 0033 e 0050).
 //!
 //! I piani si sovrappongono, dal più lontano al più vicino, con la foschia della distanza. Ogni riga
 //! dello schermo scorre poi a una velocità sola, quella del piano che ci si vede di più: le righe
@@ -192,39 +192,6 @@ pub fn quantize(counts: &[(Colour, u64)], most: usize) -> Vec<Colour> {
     centres.sort_unstable();
     centres.dedup();
     centres
-}
-
-/// Il piano `image` ridotto a `tones` toni piatti, con i bordi pieni: ogni punto coperto almeno
-/// per metà diventa opaco, gli altri spariscono. Così le sfumature dell'SVG non diventano gradini
-/// (banding) e i bordi sfumati non lasciano aloni di colori in mezzo (guida alla pixel art,
-/// sezione 6).
-pub fn posterize(image: &mut crate::Image, tones: usize) {
-    let rgb = |[r, g, b, _]: [u8; 4]| u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b);
-    let mut counts: Vec<(Colour, u64)> = image
-        .pixels
-        .iter()
-        .filter(|pixel| pixel[3] >= 128)
-        .map(|pixel| (rgb(*pixel), 1))
-        .collect();
-    counts.sort_unstable();
-    counts.dedup_by(|next, kept| {
-        let same = next.0 == kept.0;
-        if same {
-            kept.1 += next.1;
-        }
-        same
-    });
-    let palette = quantize(&counts, tones);
-    for pixel in &mut image.pixels {
-        if pixel[3] < 128 {
-            *pixel = [0; 4];
-            continue;
-        }
-        let colour = palette[crate::nearest(&palette, rgb(*pixel))];
-        #[allow(clippy::cast_possible_truncation)]
-        let channel = |shift: u32| (colour >> shift & 0xFF) as u8;
-        *pixel = [channel(16), channel(8), channel(0), 255];
-    }
 }
 
 /// I bitplane, uno dopo l'altro, di un disegno `width` × `height` dato come indici: il colore
