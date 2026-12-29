@@ -1,13 +1,14 @@
 //! La giornata in corso: lo shell fa avanzare la simulazione del core a passo fisso (ADR 0003).
 
 use bevy::prelude::*;
-use dinoshark_core::{Event, Intent, Level, Progress, Rainbow, Simulation, Tuning};
+use dinoshark_core::{Event, Intent, Level, Progress, Rainbow, Simulation, Tally, Tuning};
 
 use crate::level_asset::{LevelSource, Levels};
 use crate::place::Place;
+use crate::recap::Show;
 
-/// Passi di notte prima che il dinoshark si svegli per una nuova giornata: 7 secondi, il tempo
-/// del riepilogo della sera.
+/// Passi di notte prima che il dinoshark si svegli per una nuova giornata: almeno 7 secondi, di più
+/// se il riepilogo della sera ha tanto da mostrare (vedi [`Show::night`]). A metà di questi è buio.
 pub const NIGHT_TICKS: u32 = 420;
 
 /// La giornata in corso.
@@ -63,6 +64,11 @@ pub struct PlateLit(pub Rainbow);
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Journey(pub Progress);
 
+/// I cibi mangiati e gli animaletti tornati buoni in tutte le giornate completate, in qualunque
+/// mondo: tornare indietro sulla mappa non li tocca.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Totals(pub Tally);
+
 /// La giornata è ferma: per esempio mentre si guarda la mappa dei mondi.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Paused(pub bool);
@@ -87,6 +93,7 @@ impl Plugin for DayPlugin {
         app.init_resource::<PlayerIntent>()
             .init_resource::<Place>()
             .init_resource::<Journey>()
+            .init_resource::<Totals>()
             .init_resource::<Paused>()
             .add_message::<DayEvent>()
             .add_message::<WorldChosen>()
@@ -205,13 +212,16 @@ fn advance_day(
     sources: Option<Res<Assets<LevelSource>>>,
     intent: Res<PlayerIntent>,
     mut journey: ResMut<Journey>,
+    mut totals: ResMut<Totals>,
     mut events: MessageWriter<DayEvent>,
     mut started: MessageWriter<DayStarted>,
     mut plates: MessageWriter<PlateLit>,
 ) {
     if day.simulation.day_over() {
         day.night_ticks += 1;
-        if day.night_ticks >= NIGHT_TICKS {
+        let today = Tally::of_day(&day.simulation);
+        if day.night_ticks >= Show::new(&today).night() {
+            totals.0 = totals.0.plus(&today);
             if let Some(color) = journey.0.complete_day() {
                 plates.write(PlateLit(color));
             }

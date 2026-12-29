@@ -71,6 +71,11 @@ fn given_a_player_pressing_jump_when_a_fixed_step_runs_then_the_jump_is_announce
     assert!(written::<DayEvent>(&app).contains(&DayEvent(Event::Jumped)));
 }
 
+/// Quanto dura la notte dopo la giornata di `app`.
+fn night_of(app: &App) -> u32 {
+    Show::new(&Tally::of_day(&day(app).simulation)).night()
+}
+
 /// Porta il dinoshark nel letto accanto alla partenza.
 fn go_to_bed(app: &mut App) {
     for _ in 0..60 {
@@ -99,7 +104,7 @@ fn given_a_dinoshark_in_bed_when_the_night_is_not_over_then_it_keeps_sleeping() 
 fn given_a_dinoshark_in_bed_when_the_night_is_over_then_a_new_day_starts_at_the_beginning() {
     let mut app = app_with_day(BED_NEXT_DOOR);
     go_to_bed(&mut app);
-    let night = usize::try_from(NIGHT_TICKS).unwrap();
+    let night = usize::try_from(night_of(&app)).unwrap();
 
     advance(&mut app, Intent::default(), night - 1);
     assert!(day(&app).simulation.day_over());
@@ -220,11 +225,8 @@ fn given_only_the_first_levels_when_asking_for_a_later_one_then_the_first_of_the
 
 fn sleep_through_the_night(app: &mut App) {
     go_to_bed(app);
-    advance(
-        app,
-        Intent::default(),
-        usize::try_from(NIGHT_TICKS).unwrap(),
-    );
+    let night = usize::try_from(night_of(app)).unwrap();
+    advance(app, Intent::default(), night);
 }
 
 #[test]
@@ -375,4 +377,24 @@ fn given_no_day_yet_when_a_world_is_chosen_then_the_journey_moves_and_no_day_sta
     assert_eq!(app.world().resource::<Journey>().0.world(), 5);
     assert!(app.world().get_resource::<Day>().is_none());
     assert_eq!(written::<DayStarted>(&app), vec![]);
+}
+
+#[test]
+fn given_a_day_with_a_meal_when_the_night_is_over_then_it_joins_the_totals_and_a_world_chosen_keeps_them()
+ {
+    let mut app = app_with_day("S*B\n###");
+    app.insert_resource(Totals(Tally::from_text("foods kiwi:4\ncritters crab:2")));
+    go_to_bed(&mut app);
+    assert_eq!(app.world().resource::<Totals>().0.all_foods(), 4);
+
+    let night = usize::try_from(night_of(&app)).unwrap();
+    advance(&mut app, Intent::default(), night);
+    let after = app.world().resource::<Totals>().0;
+    assert_eq!((after.all_foods(), after.all_critters()), (5, 2));
+
+    // Una giornata lasciata a metà per cambiare mondo non conta.
+    go_to_bed(&mut app);
+    app.world_mut().write_message(WorldChosen(4));
+    app.update();
+    assert_eq!(app.world().resource::<Totals>().0, after);
 }

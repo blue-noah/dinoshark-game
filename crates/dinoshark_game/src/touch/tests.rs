@@ -498,3 +498,20 @@ fn given_the_controls_held_off_when_fingers_stay_down_then_nothing_moves_until_a
     controls.follow(&thumbs, &PLAIN);
     assert_eq!(controls.intent(), Intent::new(Horizontal::Right, true));
 }
+
+#[test]
+fn given_the_controls_shown_when_the_evening_recap_is_up_then_they_step_aside() {
+    let (mut app, window) = app();
+    touch(&mut app, window, 1, (100.0, 200.0), TouchPhase::Started);
+    assert_eq!(root_visibility(&mut app), Visibility::Inherited);
+    let mut day = Day::new(dinoshark_core::Level::from_ascii("SB\n##").unwrap());
+    while !day.simulation.day_over() {
+        day.simulation.step(Intent::new(Horizontal::Right, false));
+    }
+    day.night_ticks = crate::recap::VEIL_TICK;
+
+    app.insert_resource(day);
+    app.update();
+
+    assert_eq!(root_visibility(&mut app), Visibility::Hidden);
+}

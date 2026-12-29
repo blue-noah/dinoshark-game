@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 100">
+  <!-- Generato da tools/scoreboard.py: non modificarlo a mano. -->
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="88"><stop offset="0" stop-color="#fffdf0"/><stop offset="0.45" stop-color="#ffe78f"/><stop offset="1" stop-color="#ffab2e"/></linearGradient>
+  </defs>
+  <path d="M17 20 H52 C42 37 34 58 31 81" fill="none" stroke="#2b2c4a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 3)"/>
+  <path d="M17 20 H52 C42 37 34 58 31 81" fill="none" stroke="#c8701c" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 2)"/>
+  <path d="M17 20 H52 C42 37 34 58 31 81" fill="none" stroke="url(#gold)" stroke-width="16.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M17 20 H52 C42 37 34 58 31 81" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.8" stroke-dasharray="26 500" transform="translate(-3 -3)"/>
+</svg>

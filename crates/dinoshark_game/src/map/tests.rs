@@ -504,3 +504,36 @@ fn given_a_gamepad_when_start_is_pressed_then_the_map_opens() {
 
     assert!(map(&app).open);
 }
+
+#[test]
+fn given_any_screen_when_placing_the_totals_then_they_sit_at_the_bottom_clear_of_the_islands() {
+    let tall = Screen {
+        size: Vec2::new(390.0, 844.0),
+        ..PLAIN
+    };
+    let totals = Tally::from_text("foods kiwi:99999\ncritters crab:99999");
+
+    for screen in [PLAIN, PHONE, tall] {
+        let line = totals_line(&screen, &totals);
+        let lowest = island(&screen, 1).y + island_size(&screen) / 2.0;
+
+        assert!(line.basket.y - line.icon / 2.0 > lowest, "{screen:?}");
+        assert!(line.basket.y + line.icon / 2.0 <= screen.size.y - screen.safe.bottom);
+        assert!(line.width <= safe_width(&screen));
+    }
+}
+
+#[test]
+fn given_some_totals_when_the_map_opens_then_they_are_written_under_the_islands() {
+    let (mut app, window) = app();
+    app.insert_resource(Totals(Tally::from_text("foods kiwi:12\ncritters crab:3")));
+
+    press_m(&mut app, window);
+
+    let mut numbers = app.world_mut().query::<(&MapTotal, &Number)>();
+    let read = |total: MapTotal| {
+        let mut numbers = numbers.iter(app.world());
+        numbers.find(|(one, _)| **one == total).unwrap().1.value
+    };
+    assert_eq!([MapTotal::Foods, MapTotal::Critters].map(read), [12, 3]);
+}

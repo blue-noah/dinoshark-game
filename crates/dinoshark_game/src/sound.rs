@@ -199,6 +199,10 @@ impl Cue {
     }
 }
 
+/// Un suono chiesto da qualcosa che non è un fatto della giornata, come il riepilogo della sera.
+#[derive(Message, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chime(pub Cue);
+
 /// Un suono già calcolato, pronto da suonare.
 #[derive(Asset, TypePath, Debug, Clone, PartialEq)]
 pub struct Tone(pub Arc<[f32]>);
@@ -276,6 +280,7 @@ impl Plugin for SoundPlugin {
             app.init_asset::<Tone>();
         }
         app.init_resource::<Sounds>()
+            .add_message::<Chime>()
             .add_systems(Startup, prepare_sounds)
             .add_systems(Update, play_sounds);
     }
@@ -293,11 +298,13 @@ fn play_sounds(
     sounds: Res<Sounds>,
     mut events: MessageReader<DayEvent>,
     mut plates: MessageReader<PlateLit>,
+    mut chimes: MessageReader<Chime>,
 ) {
     let cues = events
         .read()
         .filter_map(|DayEvent(event)| Cue::of(*event))
-        .chain(plates.read().map(|_| Cue::Plate));
+        .chain(plates.read().map(|_| Cue::Plate))
+        .chain(chimes.read().map(|Chime(cue)| *cue));
     for tone in cues.filter_map(|cue| sounds.of(cue)) {
         commands.spawn((AudioPlayer(tone), PlaybackSettings::DESPAWN));
     }

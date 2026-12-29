@@ -21,6 +21,7 @@ pub mod ground;
 pub mod input;
 pub mod level_asset;
 pub mod map;
+pub mod numbers;
 pub mod palette;
 pub mod parallax;
 pub mod place;
@@ -60,7 +61,7 @@ impl Plugin for GamePlugin {
             daylight::DaylightPlugin,
             sky::SkyPlugin,
             parallax::ParallaxPlugin,
-            recap::RecapPlugin,
+            (numbers::NumbersPlugin, recap::RecapPlugin),
         ))
         .add_plugins((
             anim::AnimPlugin,

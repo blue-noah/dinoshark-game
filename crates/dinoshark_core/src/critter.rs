@@ -37,6 +37,12 @@ impl Species {
         Self::Penguin,
     ];
 
+    /// La posizione in [`Species::ALL`].
+    #[must_use]
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
     /// Il simbolo nei livelli disegnati a caratteri: maiuscolo, perché le minuscole sono i cibi.
     #[must_use]
     pub fn symbol(self) -> char {

@@ -11,7 +11,9 @@ use bevy::window::PrimaryWindow;
 use dinoshark_core::{Horizontal, Intent};
 
 use crate::art::Art;
+use crate::day::Day;
 use crate::input::read_player_intent;
+use crate::recap::on_stage;
 use crate::view::{VIEW_HEIGHT, spawn_camera};
 
 /// Quanto si allontana al massimo il pomello dal centro della levetta. Oltre, la levetta segue il
@@ -374,12 +376,15 @@ fn read_fingers(
 
 fn draw_controls(
     controls: Res<TouchControls>,
+    day: Option<Res<Day>>,
     window: Single<&Window, With<PrimaryWindow>>,
     safe: Res<SafeArea>,
     mut root: Single<&mut Visibility, With<TouchRoot>>,
     mut parts: Query<(&Part, &mut Sprite, &mut Transform)>,
 ) {
-    **root = if controls.shown && !controls.held_off {
+    // Durante il riepilogo della sera basta toccare dovunque.
+    let recap = day.is_some_and(|day| on_stage(&day));
+    **root = if controls.shown && !controls.held_off && !recap {
         Visibility::Inherited
     } else {
         Visibility::Hidden

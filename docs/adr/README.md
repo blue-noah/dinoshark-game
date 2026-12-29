@@ -55,3 +55,4 @@
 | [0052](0052-spiaggia-vettoriale-dal-quadro.md) | Lo sfondo della spiaggia ridisegnato dal quadro, in vettoriale |
 | [0053](0053-terra-vettoriale-e-tramonto.md) | La terra ridisegnata da Sunny Land, e il mare al tramonto |
 | [0054](0054-parallasse-verticale-amiga.md) | Un po' di parallasse verticale sull'Amiga |
+| [0055](0055-riepilogo-della-sera.md) | Il riepilogo della sera e i conti che restano |

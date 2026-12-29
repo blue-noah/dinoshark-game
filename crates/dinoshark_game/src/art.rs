@@ -42,6 +42,14 @@ pub struct Art {
     pub map_island: Handle<Image>,
     pub map_rainbow: Handle<Image>,
     pub map_dot: Handle<Image>,
+    /// Le dieci cifre dei numeri, il cesto dei cibi, il cuore degli animaletti e i due cartelli del
+    /// riepilogo della sera.
+    pub digits: Vec<Handle<Image>>,
+    pub basket: Handle<Image>,
+    pub heart: Handle<Image>,
+    pub score_sun: Handle<Image>,
+    pub board_today: Handle<Image>,
+    pub board_total: Handle<Image>,
     /// I fotogrammi del letto: un respiro della coperta.
     pub beds: Vec<Handle<Image>>,
     pub sun: Handle<Image>,
@@ -334,6 +342,14 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         map_island: rounded("art/map/island.svg"),
         map_rainbow: rounded("art/map/rainbow.svg"),
         map_dot: plain("art/map/dot.svg"),
+        digits: (0..10)
+            .map(|digit| plain(&format!("art/score/digit_{digit}.svg")))
+            .collect(),
+        basket: plain("art/score/basket.svg"),
+        heart: plain("art/score/heart.svg"),
+        score_sun: plain("art/score/sun.svg"),
+        board_today: plain("art/score/today.svg"),
+        board_total: plain("art/score/total.svg"),
         // Anche il letto ha già le sue luci (ADR 0048).
         beds: (0..BED_FRAMES)
             .map(|frame| plain(&format!("art/bed/bed_{frame}.svg")))

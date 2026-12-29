@@ -206,3 +206,10 @@ fn given_a_purified_imp_when_time_goes_by_then_it_rises_to_the_sky_without_movin
     );
     assert_close(risen.position.x, imp.position.x);
 }
+
+#[test]
+fn given_every_species_when_asking_its_place_then_it_is_the_one_in_the_list() {
+    for (index, species) in Species::ALL.into_iter().enumerate() {
+        assert_eq!(species.index(), index, "{species:?}");
+    }
+}

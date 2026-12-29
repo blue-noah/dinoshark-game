@@ -101,12 +101,14 @@ fn given_a_saved_progress_when_the_game_starts_then_it_resumes_from_there_in_the
     let dir = empty_dir("resume");
     let saved = Progress::from_days_completed(DAYS_PER_WORLD + 1);
     let slot = SaveSlot::File(dir.join("progress.txt"));
-    slot.write(&saved.to_text()).unwrap();
+    let totals = Tally::from_text("foods fig:3\ncritters imp:2");
+    slot.write(&(saved.to_text() + &totals.to_text())).unwrap();
     let mut app = app_saving_to(slot);
 
     app.update();
 
     assert_eq!(app.world().resource::<Journey>().0, saved);
+    assert_eq!(app.world().resource::<Totals>().0, totals);
     assert_eq!(
         *app.world().resource::<Place>(),
         Place::of_day(saved.days_completed())
@@ -134,11 +136,14 @@ fn given_the_progress_changing_when_the_frame_ends_then_it_is_saved() {
     let mut app = app_saving_to(SaveSlot::File(path.clone()));
     app.update();
 
+    let totals = Tally::from_text("foods kiwi:8");
+    app.world_mut().resource_mut::<Totals>().0 = totals;
     app.world_mut().resource_mut::<Journey>().0.go_to_world(3);
     app.update();
 
-    let saved = Progress::from_text(&fs::read_to_string(path).unwrap()).unwrap();
-    assert_eq!(saved.world(), 3);
+    let text = fs::read_to_string(path).unwrap();
+    assert_eq!(Progress::from_text(&text).unwrap().world(), 3);
+    assert_eq!(Tally::from_text(&text), totals);
 }
 
 #[test]

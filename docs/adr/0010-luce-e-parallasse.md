@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata. L'esempio `postcard` è sostituito da `screenshot` ([0011](0011-animazioni.md)).
+Accettata. L'esempio `postcard` è sostituito da `screenshot` ([0011](0011-animazioni.md)). La fila dei cibi nel cielo è sostituita dal riepilogo della sera ([0055](0055-riepilogo-della-sera.md)).
 
 ## Contesto
 
