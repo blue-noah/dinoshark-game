@@ -1,0 +1,23 @@
+# 25. Anche su Cloudflare
+
+## Stato
+
+Accettata. Dal 29 dicembre 2026 il gioco è un Worker invece di un progetto Pages, come gli altri siti di keepcalm.fun.
+
+## Contesto
+
+Il gioco web è su GitHub Pages, che comprime solo in gzip e non lascia scegliere le intestazioni HTTP: il wasm si scarica con `max-age=600` e va ricontrollato ogni dieci minuti. Il dominio keepcalm.fun è già su Cloudflare, e gli altri siti sono passati da Pages a Workers, dove Cloudflare mette le novità.
+
+## Decisione
+
+- **La stessa build va anche su Cloudflare Workers**, all'indirizzo `dinoshark.keepcalm.fun`. Il workflow `pages` costruisce una volta e pubblica su entrambi: GitHub Pages resta com'è.
+- **Il Worker, `web/cloudflare/`, serve solo file.** Il suo codice gira per i percorsi che non esistono: risponde 404 con `no-store`, così un file chiesto mentre una versione nuova si diffonde non resta "inesistente" nel browser. Nessun registro.
+- **Il dominio è un custom domain del Worker:** la prima pubblicazione crea il record DNS e il certificato.
+- Il job di Cloudflare parte solo se il repo ha la variabile `CLOUDFLARE_ACCOUNT_ID` e il segreto `CLOUDFLARE_API_TOKEN`, un token con Account › Workers Scripts › Edit e, sulla zona keepcalm.fun, Zone › Workers Routes › Edit.
+- **`web/_headers`** rende immutabili i file con l'impronta nel nome, fa ricontrollare pagina e service worker a ogni avvio e aggiunge le due intestazioni di sicurezza che Pages metteva da sé. Cloudflare comprime in brotli da sé.
+- I percorsi sono relativi (ADR 0014): la stessa build funziona sotto `/dinoshark-game/` e alla radice di un sottodominio.
+
+## Conseguenze
+
+- Cloudflare accetta file fino a 25 MiB: il wasm, con i suoni, ne pesa circa 18 (ADR 0024). Se si avvicina al limite va ridotto prima.
+- Il salvataggio vive nel browser per indirizzo: chi passa da GitHub Pages a keepcalm.fun riparte da capo. Vale anche per un eventuale trasloco su un altro dominio.

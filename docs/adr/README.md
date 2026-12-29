@@ -26,7 +26,7 @@
 | [0022](0022-suoni-sintetizzati.md) | Suoni sintetizzati |
 | [0023](0023-cinque-livelli-per-posto.md) | Cinque livelli per posto |
 | [0024](0024-gioco-web-piu-leggero.md) | Un gioco web più leggero |
-| [0025](0025-cloudflare-pages.md) | Anche su Cloudflare Pages |
+| [0025](0025-cloudflare.md) | Anche su Cloudflare |
 | [0026](0026-amiga.md) | Amiga 1200: il core in Rust così com'è, misurato da una sonda |
 | [0027](0027-virgola-fissa.md) | La fisica del core a virgola fissa |
 | [0028](0028-prima-immagine-amiga.md) | La prima immagine sull'Amiga: copper, bitplane e sprite |
