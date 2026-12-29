@@ -15,8 +15,6 @@ use dinoshark_core::Food;
 
 /// Il lato di una casella, in punti: 32, con 8 caselle in altezza (ADR 0039).
 const TILE: usize = ground::TILE;
-/// Lo sfondo resta disegnato con la casella da 24 di prima, finché non arriva quello di Sunny Land.
-const BACKGROUND_TILE: usize = 24;
 /// I disegni di Sunny Land (ADR 0039).
 const SUNNY_LAND: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art/sunny-land");
 /// Il dinoshark e gli animaletti generati con `PixelLab` (ADR 0042 e 0044).
@@ -84,7 +82,7 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
 
     creatures_source(&mut out)?;
     scenery(art, &mut out)?;
-    background(art, bitplanes, &mut out)?;
+    background(bitplanes, &mut out)?;
     Ok(out)
 }
 
@@ -342,26 +340,21 @@ fn rasterize(
     parse_pam(&output.stdout)
 }
 
-/// Lo sfondo è largo quanto i piani della spiaggia del gioco, 32 caselle, e si ripete.
-const BACKGROUND_WIDTH: usize = 32 * BACKGROUND_TILE;
+/// Lo sfondo è largo 512 punti, 16 caselle, e si ripete.
+const BACKGROUND_WIDTH: usize = 512;
 /// Lo schermo, in righe.
 const SCREEN_LINES: usize = 256;
 /// I colori dello sfondo: i 15 del secondo playfield.
 const BACKGROUND_COLOURS: usize = 15;
-/// I piani dello sfondo, come in `BACKGROUND` di `parallax.rs` del gioco: il disegno, il bordo
-/// inferiore e l'altezza nel mondo in caselle, quanto scorre rispetto al terreno, la foschia e il
-/// vento in caselle al secondo. Il piano davanti al terreno non c'è. Le nuvole vicine stanno nelle
-/// stesse righe delle isole: sull'Amiga scorrono con loro, senza vento, perché una riga ha una
-/// velocità sola.
-const BEACH_PLANES: [(&str, f32, f32, f32, f32, f32); 8] = [
-    ("clouds_far", 6.0, 4.5, 0.04, 0.3, 0.12),
-    ("islands", 3.9, 2.625, 0.1, 0.45, 0.0),
-    ("clouds_near", 4.6, 3.5, 0.1, 0.2, 0.0),
-    ("sea", -1.8, 6.0, 0.22, 0.15, 0.0),
-    ("sea_glints", 0.95, 3.25, 0.22, 0.15, -0.35),
-    ("sea_waves", 0.95, 3.25, 0.22, 0.15, 0.22),
-    ("dunes_back", -1.5, 9.0, 0.5, 0.05, 0.0),
-    ("dunes", -1.5, 9.0, 0.5, 0.05, 0.0),
+/// I piani dello sfondo, dal più lontano (ADR 0050): il disegno, grande quanto lo schermo, quanto
+/// scorre rispetto al terreno, la foschia e il vento in caselle al secondo. Il nuvolone e il faro
+/// stanno nelle stesse righe delle colline e scorrono con loro, perché una riga ha una velocità
+/// sola.
+const BEACH_PLANES: [(&str, f32, f32, f32); 4] = [
+    ("clouds", 0.04, 0.3, 0.12),
+    ("islands", 0.1, 0.35, 0.0),
+    ("sea", 0.22, 0.15, 0.0),
+    ("dunes", 0.5, 0.05, 0.0),
 ];
 /// La riga dell'orizzonte, dove il mare incontra il cielo: `HORIZON_Y` del gioco, 4,2 caselle sopra
 /// il fondo dello schermo. La metà del cielo è a 6/10 della strada fino all'orizzonte, come nel gioco.
@@ -403,9 +396,9 @@ fn tally(colours: impl Iterator<Item = Colour>) -> Vec<(Colour, u64)> {
 
 /// Lo sfondo a fasce: i bitplane in `bitplanes`, le fasce, i loro colori e la luce della giornata
 /// in `out`.
-fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), String> {
-    let tile = f32::from(u16::try_from(BACKGROUND_TILE).unwrap_or(24));
-    let planes = beach_planes(art, tile)?;
+fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
+    let tile = f32::from(u16::try_from(TILE).unwrap_or(32));
+    let planes = beach_planes(&Path::new(PIXELLAB).join("beach"))?;
     let noon = light::daylight(0.3, 0.0);
     let composite = background::compose(&planes, BACKGROUND_WIDTH, SCREEN_LINES, 0, |line| {
         sky(noon, line)
@@ -414,7 +407,7 @@ fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), Stri
     // Le fasce vicine che scorrono allo stesso modo diventano una.
     let mut moving: Vec<(usize, i32, i32, &str)> = Vec::new();
     for &(line, plane) in &bands {
-        let (name, _, _, factor, _, wind) = BEACH_PLANES[plane];
+        let (name, factor, _, wind) = BEACH_PLANES[plane];
         #[allow(clippy::cast_possible_truncation)]
         let speed = (factor * 256.0).round() as i32;
         // Il vento, in punti ogni 256 quadri da 1/50 s.
@@ -445,7 +438,7 @@ fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), Stri
         let owned: Vec<f32> = points
             .iter()
             .flatten()
-            .map(|(_, plane)| BEACH_PLANES[*plane].4)
+            .map(|(_, plane)| BEACH_PLANES[*plane].2)
             .collect();
         #[allow(clippy::cast_precision_loss)]
         let haze = owned.iter().sum::<f32>() / owned.len().max(1) as f32;
@@ -496,42 +489,30 @@ fn background(art: &Path, bitplanes: &Path, out: &mut String) -> Result<(), Stri
     Ok(())
 }
 
-/// I toni piatti di un piano, se va ridotto: le nuvole e le isole sono forme con la luce e
-/// l'ombra, e le loro sfumature diventerebbero gradini. Il mare, i riflessi, le onde e le dune
-/// restano come sono: le loro strisce seguono l'orizzonte.
-fn plane_tones(name: &str) -> Option<usize> {
-    match name {
-        "clouds_far" | "islands" => Some(3),
-        "clouds_near" => Some(4),
-        _ => None,
-    }
-}
-
-/// I piani della spiaggia rasterizzati, con la cima di ognuno sullo schermo.
-fn beach_planes(art: &Path, tile: f32) -> Result<Vec<background::Plane>, String> {
-    let mut planes = Vec::new();
-    for (name, bottom, height, _, _, _) in BEACH_PLANES {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let pixels = (height * tile).round() as usize;
-        #[allow(clippy::cast_possible_truncation)]
-        let top = (256.0 - (bottom + height) * tile).round() as i32;
-        let mut image = rasterize_exact(
-            &art.join(format!("beach/{name}.svg")),
-            BACKGROUND_WIDTH,
-            pixels,
-        )?;
-        if let Some(tones) = plane_tones(name) {
-            background::posterize(&mut image, tones);
-        }
-        // La foschia la mette l'Amiga, con la luce del momento: qui i colori restano quelli del
-        // disegno.
-        planes.push(background::Plane {
-            top,
-            image,
-            haze: 0.0,
-        });
-    }
-    Ok(planes)
+/// I piani della spiaggia, disegnati con `PixelLab` (ADR 0050).
+fn beach_planes(folder: &Path) -> Result<Vec<background::Plane>, String> {
+    BEACH_PLANES
+        .iter()
+        .map(|(name, ..)| {
+            let path = folder.join(format!("{name}.png"));
+            let image = read_png(&path)?;
+            if (image.width, image.height) != (BACKGROUND_WIDTH, SCREEN_LINES) {
+                return Err(format!(
+                    "{}: {BACKGROUND_WIDTH} × {SCREEN_LINES} punti, non {} × {}",
+                    path.display(),
+                    image.width,
+                    image.height
+                ));
+            }
+            // La foschia la mette l'Amiga, con la luce del momento: qui i colori restano quelli
+            // del disegno.
+            Ok(background::Plane {
+                top: 0,
+                image,
+                haze: 0.0,
+            })
+        })
+        .collect()
 }
 
 /// Il colore come lo scrive Rust: `0xRR_GGBB`.
@@ -553,23 +534,4 @@ fn moments_source() -> Vec<String> {
             )
         })
         .collect()
-}
-
-/// L'SVG rasterizzato da `ImageMagick` proprio a `width` × `height`, con le sfumature.
-fn rasterize_exact(
-    path: &Path,
-    width: usize,
-    height: usize,
-) -> Result<dinoshark_amiga_artgen::Image, String> {
-    let size = format!("{width}x{height}!");
-    let output = Command::new("magick")
-        .args(["-background", "none", "-density", "96"])
-        .arg(path)
-        .args(["-resize", &size, "-depth", "8", "PAM:-"])
-        .output()
-        .map_err(|error| format!("magick: {error}"))?;
-    if !output.status.success() {
-        return Err(format!("magick non ha rasterizzato {}", path.display()));
-    }
-    parse_pam(&output.stdout)
 }

@@ -50,3 +50,4 @@
 | [0047](0047-cibi-animati-con-pixellab.md) | I cibi dell'Amiga da PixelLab, animati sul 68030 |
 | [0048](0048-letto-animato.md) | Il letto animato, da PixelLab e poi in vettoriale |
 | [0049](0049-disegni-web-gia-convertiti.md) | Sul web i disegni arrivano già convertiti |
+| [0050](0050-spiaggia-con-pixellab.md) | Lo sfondo della spiaggia dell'Amiga da PixelLab |

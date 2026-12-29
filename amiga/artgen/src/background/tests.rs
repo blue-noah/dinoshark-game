@@ -109,28 +109,3 @@ fn given_indices_when_making_bitplanes_then_each_plane_holds_one_bit_of_the_colo
     points[7] = Some(2);
     assert_eq!(planar_bytes(&points, 8, 1, 2), [0x81, 0x01]);
 }
-
-#[test]
-fn given_a_soft_gradient_when_posterizing_then_it_has_few_flat_tones_and_hard_edges() {
-    // Una sfumatura di 64 grigi, con un bordo sfumato a sinistra.
-    let pixels: Vec<[u8; 4]> = (0..64u8)
-        .map(|x| [x * 4, x * 4, x * 4, if x < 4 { x * 60 } else { 255 }])
-        .collect();
-    let mut image = crate::Image {
-        width: 64,
-        height: 1,
-        pixels,
-    };
-
-    posterize(&mut image, 3);
-
-    let opaque: Vec<[u8; 4]> = image.pixels.iter().copied().filter(|p| p[3] != 0).collect();
-    assert!(image.pixels.iter().all(|p| p[3] == 0 || p[3] == 255));
-    // I punti coperti per meno di metà spariscono.
-    assert_eq!(image.pixels[..3].iter().filter(|p| p[3] == 0).count(), 3);
-    let mut tones = opaque.clone();
-    tones.dedup();
-    assert_eq!(tones.len(), 3, "{tones:?}");
-    // I toni vanno dal più scuro al più chiaro, a fasce di seguito: niente punti sparsi.
-    assert!(tones.windows(2).all(|pair| pair[0][0] < pair[1][0]));
-}

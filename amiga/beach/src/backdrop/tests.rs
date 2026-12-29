@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn given_the_background_when_measuring_it_then_its_rows_hold_margin_picture_and_copy() {
-    // 64 punti di margine, 768 di sfondo, 320 di copia e un blocco in più: 1216 punti, 152 byte.
-    assert_eq!(ROW_BYTES, 152);
+    // 64 punti di margine, 512 di sfondo, 320 di copia e un blocco in più: 960 punti, 120 byte.
+    assert_eq!(ROW_BYTES, 120);
     assert_eq!(ROW_BYTES % 8, 0);
     assert_eq!(BACKGROUND.len(), BACKGROUND_WIDTH / 8 * 256 * PLANES);
     assert_eq!(BANDS[0].line, 0);
@@ -48,14 +48,14 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
         haze: 0,
     };
     assert_eq!(scroll(windy, 0, 10), 20);
-    // Si ripete ogni 768 punti, anche all'indietro.
-    assert_eq!(scroll(windy, 0, 400), 800 - 768);
+    // Si ripete ogni 512 punti, anche all'indietro.
+    assert_eq!(scroll(windy, 0, 400), 800 - 512);
     let back = Band {
         line: 0,
         speed: 0,
         drift: -256,
         haze: 0,
     };
-    assert_eq!(scroll(back, 0, 1), 767);
+    assert_eq!(scroll(back, 0, 1), 511);
     assert_eq!(fetches(0, 0).len(), BANDS.len());
 }

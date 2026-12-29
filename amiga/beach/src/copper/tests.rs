@@ -96,7 +96,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     assert_eq!(moved(&words, register::FMODE), Some(FMODE));
     assert_eq!(moved(&words, register::BPLCON4), Some(BPLCON4));
     assert_eq!(moved(&words, register::BPL1MOD), Some(304 - 48));
-    assert_eq!(moved(&words, register::BPL2MOD), Some(152 - 48));
+    assert_eq!(moved(&words, register::BPL2MOD), Some(120 - 48));
     assert_eq!(moved(&words, register::SPR0PTH), Some(0x0001));
     assert_eq!(moved(&words, register::SPR0PTH + 2), Some(0x2340));
     assert_eq!(moved(&words, register::SPR0PTH + 28), Some(0x0005));
@@ -193,7 +193,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
         let expected = 0x0002_0000 + u32::from(index) * 304 * 288 + offset;
         assert_eq!(pointer(&words, 2 * index), expected, "piano {index}");
         let offset = u32::try_from(back[0].offset).unwrap();
-        let expected = 0x0010_0000 + u32::from(index) * 152 * 256 + offset;
+        let expected = 0x0010_0000 + u32::from(index) * 120 * 256 + offset;
         assert_eq!(pointer(&words, 2 * index + 1), expected, "sfondo {index}");
     }
 }
@@ -224,7 +224,7 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
     // riga sposta il puntatore dello sfondo per la riga dopo.
     let mut line = 0;
     let mut wrapped = false;
-    let mut modulo: u16 = 152 - 48;
+    let mut modulo: u16 = 120 - 48;
     let mut scroll = front.front() | back[0].back();
     let mut offset = i32::try_from(back[0].offset).unwrap();
     let mut colours = [0u32; 256];
@@ -249,7 +249,7 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
         let beam = i32::from(first >> 8) + if wrapped { 256 } else { 0 };
         while line < beam - TOP {
             seen.push((scroll, offset, control, colours));
-            offset += 48 + i32::from(modulo.cast_signed()) - 152;
+            offset += 48 + i32::from(modulo.cast_signed()) - 120;
             line += 1;
         }
     }
