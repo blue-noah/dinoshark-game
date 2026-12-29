@@ -31,21 +31,17 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
 }
 
 #[test]
-fn given_every_pose_when_reading_it_then_it_is_thirty_two_points_wide_in_the_sprite_colours() {
+fn given_every_pose_when_reading_it_then_it_is_forty_eight_points_wide_in_the_sprite_colours() {
     let most = u8::try_from(SPRITE_COLORS.len()).unwrap();
     for pose in Pose::ALL {
         for row in pose.drawing() {
-            assert_eq!(row.len(), 32, "{pose:?}");
+            assert_eq!(row.len(), 48, "{pose:?}");
             assert!(row.bytes().all(|c| symbol(c) <= most), "{pose:?}: {row}");
         }
     }
-    // A terra le zampe toccano l'ultima riga: il disegno poggia dove poggia il dinoshark. Nel
-    // salto le zampe sono raccolte.
-    for pose in [Pose::Stand, Pose::Breathe, Pose::Fall]
-        .into_iter()
-        .chain(Pose::WALK)
-    {
-        assert!(pose.drawing()[23].bytes().any(|c| c != b'.'), "{pose:?}");
+    // Le zampe toccano l'ultima riga: il disegno poggia dove poggia il dinoshark.
+    for pose in Pose::ALL {
+        assert!(pose.drawing()[31].bytes().any(|c| c != b'.'), "{pose:?}");
     }
     // Le pose sono tutte diverse.
     for (index, pose) in Pose::ALL.into_iter().enumerate() {

@@ -10,7 +10,7 @@ use crate::cast::Kind;
 use crate::sprite;
 
 /// Le righe del dinoshark.
-pub const ROWS: usize = 24;
+pub const ROWS: usize = 32;
 /// Le righe più alte di uno sprite: l'aquila, alta 41 punti, sta sotto.
 pub const MOST_ROWS: usize = 48;
 /// I pezzi di una coppia agganciata: il pari e il dispari.

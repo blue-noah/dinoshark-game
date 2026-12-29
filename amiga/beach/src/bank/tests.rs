@@ -42,8 +42,8 @@ fn given_the_bank_when_laying_it_out_then_every_frame_has_its_own_aligned_place(
         end = at + entry(*rows);
     }
     assert_eq!(end, BLANK);
-    // Meno di 200 KB di Chip.
-    const { assert!(2 * WORDS < 200 * 1024) };
+    // Meno di 220 KB di Chip.
+    const { assert!(2 * WORDS < 220 * 1024) };
 }
 
 #[test]
