@@ -32,7 +32,11 @@ pub const PLATE_SPARKLES: usize = 32;
 pub const SPARKLE_TICKS: u32 = 30;
 const SPARKLE_SPEED: f32 = 4.0;
 const SPARKLE_GRAVITY: f32 = 6.0;
-const SPARKLE_SIZE: Vec2 = Vec2::new(0.12, 0.12);
+/// Una scintilla è una stellina a quattro punte, non un quadrato: in un disegno vettoriale un
+/// quadrato pieno sembra un errore (guida alla pixel art, sezione 15).
+const SPARKLE_SIZE: Vec2 = Vec2::new(0.32, 0.32);
+/// Quanto gira una scintilla a ogni passo, in radianti.
+const SPARKLE_SPIN: f32 = 0.18;
 
 const BUBBLE_SIZE: Vec2 = Vec2::new(1.5, 1.5);
 
@@ -41,8 +45,8 @@ pub const DUST_PUFFS: usize = 3;
 /// Quanto dura uno sbuffo, in passi.
 pub const DUST_TICKS: u32 = 20;
 const DUST_COLOR: Color = Color::oklch(0.93, 0.04, 85.0);
-/// Lato iniziale di uno sbuffo: quattro pixel.
-const DUST_SIZE: f32 = 0.16;
+/// Lato iniziale di uno sbuffo, tondo.
+const DUST_SIZE: f32 = 0.22;
 
 /// Una deformazione che torna pian piano alla forma normale.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -88,7 +92,8 @@ impl Plugin for FeedbackPlugin {
             )
                 .chain(),
         )
-        .add_systems(Update, flicker.run_if(resource_exists::<Day>));
+        .add_systems(Update, flicker.run_if(resource_exists::<Day>))
+        .add_systems(PostUpdate, dress_particles.run_if(resource_exists::<Art>));
     }
 }
 
@@ -191,6 +196,21 @@ fn spawn_sparkle(commands: &mut Commands, at: Vec2, color: Color, direction: Vec
     ));
 }
 
+/// Le scintille e gli sbuffi appena nati prendono il loro disegno: la stellina e lo sbuffo
+/// tondo. Nascono con il solo colore, così chi li crea non deve conoscere i disegni.
+fn dress_particles(
+    art: Res<Art>,
+    mut sparkles: Query<&mut Sprite, (Added<Sparkle>, Without<Dust>)>,
+    mut puffs: Query<&mut Sprite, (Added<Dust>, Without<Sparkle>)>,
+) {
+    for mut sprite in &mut sparkles {
+        sprite.image = art.star.clone();
+    }
+    for mut sprite in &mut puffs {
+        sprite.image = art.puff.clone();
+    }
+}
+
 /// Sbuffi di sabbia ai due lati dei piedi, più veloci quelli vicini.
 fn spawn_dust(commands: &mut Commands, feet: Vec2) {
     for velocity in dust_velocities() {
@@ -257,6 +277,11 @@ fn fly_sparkles(
         #[allow(clippy::cast_precision_loss)]
         let alpha = sparkle.ticks_left as f32 / SPARKLE_TICKS as f32;
         sprite.color.set_alpha(alpha);
+        // Gira, metà in un senso e metà nell'altro, e si rimpicciolisce mentre si spegne.
+        let turn = if sparkle.velocity.x < 0.0 { 1.0 } else { -1.0 };
+        transform.rotate_z(turn * SPARKLE_SPIN);
+        let size = 0.6 + 0.4 * alpha;
+        transform.scale = Vec3::new(size, size, 1.0);
         if sparkle.ticks_left == 0 {
             commands.entity(entity).despawn();
         }
