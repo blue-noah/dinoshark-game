@@ -8,7 +8,8 @@
 
 use dinoshark_core::Level;
 
-use crate::art::{Stamp, food_stamp, symbol, tile_stamp};
+use crate::art::{Stamp, symbol, tile_stamp};
+use crate::pantry;
 use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 
@@ -115,7 +116,7 @@ pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
         }
     }
     for (tile, food) in level.foods() {
-        paint_stamp(planes, geometry, tile.x, tile.y, food_stamp(*food));
+        pantry::serve(planes, geometry, (tile.x, tile.y), *food, 0);
     }
 }
 
@@ -129,18 +130,6 @@ pub fn paint_stamp(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, stamp:
             let old = u16::from_be_bytes([planes[start], planes[start + 1]]);
             let new = old & !word[0] | word[1 + plane];
             planes[start..start + 2].copy_from_slice(&new.to_be_bytes());
-        }
-    });
-}
-
-/// Toglie `stamp` dalla casella `(x, y)` del livello: dove era disegnato torna il cielo, il resto
-/// resta com'è.
-pub fn erase_stamp(planes: &mut [u8], geometry: Geometry, x: i32, y: i32, stamp: Stamp) {
-    each_word(geometry, x, y, stamp, |at, word| {
-        for plane in 0..PLANES {
-            let start = plane * geometry.plane_bytes() + at;
-            let old = u16::from_be_bytes([planes[start], planes[start + 1]]);
-            planes[start..start + 2].copy_from_slice(&(old & !word[0]).to_be_bytes());
         }
     });
 }

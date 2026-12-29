@@ -12,8 +12,7 @@ use core::ptr::{read_volatile, write_volatile};
 use dinoshark_amiga_rt::{arena_used, frames, print};
 use dinoshark_core::{Intent, Level, Simulation, Tuning};
 
-use crate::LEVEL;
-use crate::art::{CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, critter_frame, food_stamp, tile_stamp};
+use crate::art::{CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, critter_frame};
 use crate::backdrop;
 use crate::bank::{self, Bank};
 use crate::cast::{Kind, SPRITES, Shown, cast};
@@ -23,10 +22,12 @@ use crate::gallery::{DINOSHARK_WIDTH, ROWS};
 use crate::joystick::{Keyboard, Stick, wants_play};
 use crate::light;
 use crate::machine;
+use crate::pantry;
 use crate::pilot::Pilot;
-use crate::planes::{Geometry, erase_stamp, paint_level, paint_stamp};
+use crate::planes::{Geometry, paint_level};
 use crate::sprite;
 use crate::view::{self, Fetch, Pacer, camera, screen_point};
+use crate::{LEVEL, TILE};
 
 unsafe extern "C" {
     /// Chiama la funzione allo scostamento `offset` della libreria `base`, con quei registri.
@@ -273,11 +274,6 @@ pub extern "C" fn _start() -> i32 {
         print(b"spiaggia: manca graphics.library\n\0", 0, 0);
         return 20;
     }
-    print(
-        b"spiaggia: macchina di riferimento %ld\n\0",
-        u32::from(on_reference_machine(exec)),
-        0,
-    );
     let play = wants_play(&arguments(exec));
     let code = show(exec, graphics, level, play);
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
@@ -334,6 +330,7 @@ fn show(exec: u32, graphics: u32, level: Level, play: bool) -> i32 {
         u32::try_from(arena_used()).unwrap_or(0),
         outcome.chip_left,
     );
+    print(b"spiaggia: cibi animati %ld\n\0", u32::from(day.lively), 0);
     if day.simulation.day_over() { 0 } else { 5 }
 }
 
@@ -371,7 +368,7 @@ fn play_day(exec: u32, graphics: u32, level: Level, play: bool) -> Option<Outcom
     // SAFETY: AvailMem(d1 = requisiti) di exec.library.
     let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
 
-    let mut day = Day::new(level, play);
+    let mut day = Day::new(level, play, on_reference_machine(exec));
     day.background = background.address;
     day.draw(&mut copper_chip, &layout, geometry, &planes, &mut sprites);
 
@@ -423,6 +420,8 @@ struct Day {
     playing: bool,
     /// Si gioca e basta: il pilota automatico non parte mai.
     play: bool,
+    /// I cibi si muovono: solo sulla macchina di riferimento (ADR 0045).
+    lively: bool,
     pacer: Pacer,
     /// I cibi già cancellati dai bitplane.
     erased: alloc::vec::Vec<bool>,
@@ -441,13 +440,14 @@ struct Day {
 }
 
 impl Day {
-    fn new(level: Level, play: bool) -> Self {
+    fn new(level: Level, play: bool, lively: bool) -> Self {
         let erased = vec![false; level.foods().len()];
         Self {
             simulation: Simulation::new(level, Tuning::default()),
             pilot: Pilot::default(),
             playing: false,
             play,
+            lively,
             pacer: Pacer::default(),
             erased,
             facing_right: true,
@@ -499,6 +499,9 @@ impl Day {
                 self.ticks += 1;
             }
             self.erase_eaten(geometry, planes);
+            if self.lively {
+                self.animate_foods(geometry, planes);
+            }
             let lines = (beam_line() + FIELD_LINES - BELOW_SCREEN) % FIELD_LINES;
             busiest = busiest.max(lines);
             self.frames += 1;
@@ -614,15 +617,26 @@ impl Day {
 
     /// Cancella dai bitplane i cibi mangiati da poco.
     fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Chip) {
-        for (index, (tile, food)) in self.simulation.level().foods().iter().enumerate() {
+        for (index, (tile, _)) in self.simulation.level().foods().iter().enumerate() {
             if self.simulation.is_eaten(index) && !self.erased[index] {
-                erase_stamp(planes.bytes(), geometry, tile.x, tile.y, food_stamp(*food));
-                // Il cibo copriva i ciuffi d'erba della casella sotto: tornano.
-                let level = self.simulation.level();
-                if let Some(below) = tile_stamp(level, tile.x, tile.y - 1) {
-                    paint_stamp(planes.bytes(), geometry, tile.x, tile.y - 1, below);
-                }
+                pantry::clear(planes.bytes(), geometry, (tile.x, tile.y));
                 self.erased[index] = true;
+            }
+        }
+    }
+
+    /// Fa avanzare l'animazione dei cibi che si vedono, a turno.
+    fn animate_foods(&self, geometry: Geometry, planes: &mut Chip) {
+        let level = self.simulation.level();
+        let (x, _) = screen_point(self.simulation.dinoshark().position);
+        let scroll = camera(x, level.width());
+        for (index, (tile, food)) in level.foods().iter().enumerate() {
+            let Some(frame) = pantry::turn(index, self.frames) else {
+                continue;
+            };
+            let left = TILE * tile.x - scroll;
+            if !self.erased[index] && (-TILE..crate::SCREEN_WIDTH).contains(&left) {
+                pantry::serve(planes.bytes(), geometry, (tile.x, tile.y), *food, frame);
             }
         }
     }

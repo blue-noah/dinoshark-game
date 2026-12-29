@@ -18,9 +18,6 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
     assert_drawing(&drawings::BRIDGE, 32, 32);
     assert_drawing(&drawings::BRIDGE_END, 32, 32);
     assert_drawing(&drawings::BED, 51, 32);
-    for food in drawings::FOODS {
-        assert_drawing(food, 24, 24);
-    }
     // Ogni combinazione di lati liberi ha la sua casella; la seconda variante cambia almeno la
     // terra piena, con i sassi.
     let first = &drawings::GROUNDS[..16];
@@ -160,8 +157,7 @@ fn given_every_stamp_when_reading_its_words_then_they_are_its_drawing_made_ready
     let level = Level::from_ascii("S....\n===B.\n#####").unwrap();
     let stamps = (0..5)
         .flat_map(|x| (0..2).map(move |y| (x, y)))
-        .filter_map(|(x, y)| tile_stamp(&level, x, y))
-        .chain(Food::ALL.map(food_stamp));
+        .filter_map(|(x, y)| tile_stamp(&level, x, y));
     for stamp in stamps {
         for (parity, words) in stamp.words.into_iter().enumerate() {
             // Nei bitplane le caselle cominciano all'inizio di una parola, pari o dispari.
@@ -187,16 +183,6 @@ fn given_every_stamp_when_reading_its_words_then_they_are_its_drawing_made_ready
                 }
             }
         }
-    }
-}
-
-#[test]
-fn given_each_food_when_stamping_it_then_its_drawing_sits_in_the_middle_of_the_tile() {
-    for (index, food) in Food::ALL.into_iter().enumerate() {
-        let stamp = food_stamp(food);
-        assert_eq!(stamp.rows, &drawings::FOODS[index][..]);
-        // 24 punti, contorno compreso, in mezzo ai 32 della casella.
-        assert_eq!((stamp.left, stamp.top, stamp.mirrored), (4, 4, false));
     }
 }
 

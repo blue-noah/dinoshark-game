@@ -31,6 +31,7 @@ pub mod gallery;
 pub mod joystick;
 pub mod light;
 pub mod machine;
+pub mod pantry;
 pub mod pilot;
 pub mod planes;
 pub mod sprite;

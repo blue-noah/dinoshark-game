@@ -72,6 +72,19 @@ pub const SHEETS: [Sheet; 10] = [
 ///
 /// Se il foglio è più piccolo dei suoi quadri o usa un colore fuori dalla tavolozza.
 pub fn frames(image: &Image, sheet: &Sheet) -> Result<Vec<Vec<Vec<u8>>>, String> {
+    frames_in(image, sheet, &PALETTE)
+}
+
+/// Come [`frames`], con i colori di `palette`.
+///
+/// # Errors
+///
+/// Se il foglio è più piccolo dei suoi quadri o ha un colore fuori da `palette`.
+pub fn frames_in(
+    image: &Image,
+    sheet: &Sheet,
+    palette: &[Colour],
+) -> Result<Vec<Vec<Vec<u8>>>, String> {
     if image.width < sheet.width * sheet.frames || image.height < sheet.height {
         return Err(format!("{} è più piccolo dei suoi quadri", sheet.file));
     }
@@ -80,7 +93,7 @@ pub fn frames(image: &Image, sheet: &Sheet) -> Result<Vec<Vec<Vec<u8>>>, String>
             (0..sheet.height)
                 .map(|y| {
                     (0..sheet.width)
-                        .map(|x| colour_index(image, frame * sheet.width + x, y))
+                        .map(|x| colour_index(image, frame * sheet.width + x, y, palette))
                         .collect()
                 })
                 .collect()
@@ -88,14 +101,14 @@ pub fn frames(image: &Image, sheet: &Sheet) -> Result<Vec<Vec<Vec<u8>>>, String>
         .collect()
 }
 
-/// Il colore del punto `(x, y)` come indice da 1 in [`PALETTE`]; 0 se è trasparente.
-fn colour_index(image: &Image, x: usize, y: usize) -> Result<u8, String> {
+/// Il colore del punto `(x, y)` come indice da 1 in `palette`; 0 se è trasparente.
+fn colour_index(image: &Image, x: usize, y: usize, palette: &[Colour]) -> Result<u8, String> {
     let [red, green, blue, alpha] = image.pixels[y * image.width + x];
     if alpha < 128 {
         return Ok(0);
     }
     let colour = Colour::from(red) << 16 | Colour::from(green) << 8 | Colour::from(blue);
-    PALETTE
+    palette
         .iter()
         .position(|other| *other == colour)
         .and_then(|index| u8::try_from(index + 1).ok())

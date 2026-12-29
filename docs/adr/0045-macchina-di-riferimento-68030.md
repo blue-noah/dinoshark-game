@@ -48,4 +48,4 @@ Il resto è del sistema. Con l'acceleratore programma e heap vanno in Fast, e il
 - `make play` apre la macchina di riferimento, `make play-stock` quella di serie.
 - Sull'A1200 di serie, con lo schermo pronto, restano 579 KB di Chip: prima dell'heap ridotto 201.
 - Il programma scrive, alla fine, l'heap usato e la Chip rimasta.
-- La frutta animata non c'è ancora: arriva con il riconoscimento della macchina.
+- La frutta animata è nell'[ADR 0047](0047-cibi-animati-con-pixellab.md).

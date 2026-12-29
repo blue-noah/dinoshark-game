@@ -1,4 +1,4 @@
-# Il dinoshark e gli animaletti da PixelLab
+# Il dinoshark, gli animaletti e i cibi da PixelLab
 
 Generato il 29 dicembre 2026 con [PixelLab](https://www.pixellab.ai) (ADR 0042 e 0044).
 
@@ -18,3 +18,9 @@ In `critters/`, i fogli usati da `make art`: `crab`, `hedgehog`, `imp`, `penguin
 con `_demon`. Ognuno ha 8 quadri da 48 × 40. Il folletto normale è l'angioletto. I file `original-*`
 sono i quadri come sono usciti, 48 × 48; `original-candidates.png` ha le 16 proposte, di cui sono
 state scelte le prime dieci.
+
+## I cibi
+
+In `foods/`, un foglio per cibo con il nome di `Food::name` (ADR 0047): 8 quadri da 32 × 32, nei colori
+dello scenario, `ground::PALETTE` di `artgen`. I file `original-*` sono i quadri come sono usciti; del
+limone un quadro è stato ripulito di un trattino.
