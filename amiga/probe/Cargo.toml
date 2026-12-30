@@ -8,7 +8,7 @@ description = "La partita di riferimento del core di Dinoshark, su un Amiga emul
 version = "0.1.0"
 edition = "2024"
 publish = false
-license = "MIT"
+license-file = "../../LICENSE"
 
 [lib]
 crate-type = ["staticlib"]

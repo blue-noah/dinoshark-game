@@ -16,4 +16,4 @@ Le scelte di architettura sono in [docs/adr](docs/adr/README.md). Le regole per 
 
 ## Licenza
 
-MIT.
+Tutti i diritti riservati: vedi [`LICENSE`](LICENSE). Ciò che viene da altri tiene la sua licenza, in [`CREDITS.md`](CREDITS.md).

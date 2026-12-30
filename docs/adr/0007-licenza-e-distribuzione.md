@@ -2,7 +2,7 @@
 
 ## Stato
 
-Accettata
+Accettata. La licenza è sostituita dall'[ADR 0058](0058-tutti-i-diritti-riservati.md).
 
 ## Contesto
 

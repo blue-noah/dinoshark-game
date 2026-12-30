@@ -1,4 +1,4 @@
-# Licenze compatibili con MIT e avvisi di sicurezza (ADR 0006, ADR 0007).
+# Solo licenze permissive, e avvisi di sicurezza (ADR 0006, ADR 0058).
 
 [advisories]
 ignore = []
@@ -19,6 +19,10 @@ allow = [
     "Unlicense",
 ]
 confidence-threshold = 0.9
+
+[licenses.private]
+# I crate del gioco non si pubblicano: la loro licenza è il file LICENSE.
+ignore = true
 
 [bans]
 # Bevy porta più versioni di alcune librerie: non è un problema di licenza né di sicurezza.
