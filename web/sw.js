@@ -1,5 +1,5 @@
-// Il service worker dell'app. I file con l'impronta nel nome (dinoshark-<impronta>_bg.wasm e
-// simili) non cambiano mai: si prendono dalla copia salvata, e salvandone uno nuovo si buttano le
+// Il service worker dell'app. I file con l'impronta nel nome (dinoshark-<impronta>_bg.wasm,
+// disegni e livelli) non cambiano mai: si prendono dalla copia salvata, e salvandone uno nuovo si buttano le
 // versioni vecchie, che altrimenti si accumulerebbero a ogni pubblicazione. Tutto il resto, la
 // pagina per prima, viene prima dalla rete, così ogni avvio trova la versione nuova; senza rete
 // si usa l'ultima copia salvata, così il gioco parte anche offline.

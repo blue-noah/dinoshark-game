@@ -60,3 +60,4 @@
 | [0056](0056-bosco-e-neve-vettoriali.md) | Bosco e neve ridisegnati dai quadri, caricati con il loro posto |
 | [0057](0057-riepilogo-della-sera-amiga.md) | Il riepilogo della sera sull'Amiga, e i conti su disco |
 | [0058](0058-tutti-i-diritti-riservati.md) | Tutti i diritti riservati |
+| [0059](0059-impronte-e-regole-di-sicurezza.md) | Impronte nei nomi di disegni e livelli, e regole di sicurezza della pagina |

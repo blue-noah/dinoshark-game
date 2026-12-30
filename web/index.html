@@ -15,7 +15,9 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-180.png">
 
-    <link data-trunk rel="rust" href="../crates/dinoshark/Cargo.toml" data-bin="dinoshark" data-cargo-profile="web" data-wasm-opt="s" data-type="main">
+    <!-- Senza integrity: in WebKit, il motore di Safari, con il service worker attivo il preload con integrity consegna al
+         gioco un wasm troncato, e il gioco non parte (ADR 0059). -->
+    <link data-trunk rel="rust" href="../crates/dinoshark/Cargo.toml" data-bin="dinoshark" data-cargo-profile="web" data-wasm-opt="s" data-type="main" data-integrity="none">
     <link data-trunk rel="copy-dir" href="../target/web-assets" data-target-path="assets">
     <link data-trunk rel="copy-dir" href="../target/web-icons" data-target-path="icons">
     <link data-trunk rel="copy-file" href="manifest.webmanifest">
@@ -87,7 +89,11 @@
       // avvio. Quando la rete cade o il server ha un guasto (5xx) si riprova, aspettando ogni volta
       // un po' di più; un file che non esiste (4xx) non si richiede.
       const RETRY_AFTER_MS = [300, 1000, 3000];
-      const fetchOnce = window.fetch.bind(window);
+      // La build mette nel nome di disegni e livelli un'impronta del contenuto, così il browser li
+      // tiene per un anno (ADR 0059). Il gioco chiede il nome di sempre: qui diventa quello vero.
+      const NAMES = /* NOMI */ {};
+      const browserFetch = window.fetch.bind(window);
+      const fetchOnce = (file, ...options) => browserFetch(NAMES[file] ?? file, ...options);
       window.fetch = async (...request) => {
         for (const wait of RETRY_AFTER_MS) {
           try {
