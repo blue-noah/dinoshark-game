@@ -3,9 +3,13 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+# La pagina carica solo i file del gioco. web/finish.py mette le impronte dei suoi script e stili.
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' IMPRONTE_SCRIPT; style-src IMPRONTE_STILI; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
-# Il wasm e il JavaScript con l'impronta nel nome non cambiano mai.
+# I file con l'impronta nel nome non cambiano mai: wasm e JavaScript, disegni e livelli.
 /dinoshark-*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
 # La pagina e il service worker vanno ricontrollati a ogni avvio, per trovare la versione nuova.
