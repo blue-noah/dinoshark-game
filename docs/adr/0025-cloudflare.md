@@ -16,8 +16,9 @@ Il gioco web è su GitHub Pages, che comprime solo in gzip e non lascia sceglier
 - Il job di Cloudflare parte solo se il repo ha la variabile `CLOUDFLARE_ACCOUNT_ID` e il segreto `CLOUDFLARE_API_TOKEN`, un token con Account › Workers Scripts › Edit e, sulla zona keepcalm.fun, Zone › Workers Routes › Edit.
 - **`web/_headers`** rende immutabili i file con l'impronta nel nome, fa ricontrollare pagina e service worker a ogni avvio e aggiunge le due intestazioni di sicurezza che Pages metteva da sé. Cloudflare comprime in brotli da sé.
 - I percorsi sono relativi (ADR 0014): la stessa build funziona sotto `/dinoshark-game/` e alla radice di un sottodominio.
+- **Per i motori di ricerca vale `dinoshark.keepcalm.fun`:** la pagina lo dichiara come indirizzo canonico, anche nella copia su GitHub Pages, e `web/robots.txt` e `web/sitemap.xml` puntano lì.
 
 ## Conseguenze
 
 - Cloudflare accetta file fino a 25 MiB: il wasm, con i suoni, ne pesa circa 18 (ADR 0024). Se si avvicina al limite va ridotto prima.
-- Il salvataggio vive nel browser per indirizzo: chi passa da GitHub Pages a keepcalm.fun riparte da capo. Vale anche per un eventuale trasloco su un altro dominio.
+- Il salvataggio vive nel browser per indirizzo: chi passa da GitHub Pages a keepcalm.fun riparte da capo. Vale anche per un eventuale trasloco su un altro dominio, che richiede anche di cambiare l'indirizzo in `web/index.html`, `web/robots.txt` e `web/sitemap.xml`.
