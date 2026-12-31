@@ -57,6 +57,11 @@ const EDGE_ROWS: [usize; 3] = [1, 3, 5];
 /// I sassi nella terra piena, per la seconda variante: la casella del foglio a colonna 7, riga 7.
 const STONES: (usize, usize) = (7, 7);
 
+/// L'erba e l'erba alla luce in [`PALETTE`]: la prima riga di una casella con il lato in alto libero
+/// è di un tono più scura, un contorno colorato che la stacca dallo sfondo (ADR 0069).
+const GRASS: u8 = 7;
+const LIT_GRASS: u8 = 8;
+
 /// La casella di terra con i lati liberi `open` e la variante `variant`, dal foglio `sheet`: 32 ×
 /// 32 punti, `0` trasparente e da `1` i colori di [`PALETTE`].
 ///
@@ -71,6 +76,13 @@ pub fn ground(sheet: &Image, open: usize, variant: usize) -> Result<Vec<Vec<u8>>
             for x in 0..PIECE {
                 out[quarter_y * PIECE + y][quarter_x * PIECE + x] =
                     colour_index(sheet, column * PIECE + x, row * PIECE + y)?;
+            }
+        }
+    }
+    if open & OPEN_TOP != 0 {
+        for colour in &mut out[0] {
+            if *colour == LIT_GRASS {
+                *colour = GRASS;
             }
         }
     }
