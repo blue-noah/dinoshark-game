@@ -1,4 +1,7 @@
+use dinoshark_core::{Horizontal, Intent, Level, Simulation, Tile, Tuning};
+
 use super::*;
+use crate::planes::Geometry;
 
 #[test]
 fn given_points_of_the_level_when_placing_them_on_the_screen_then_the_level_sits_at_the_bottom() {
@@ -80,4 +83,46 @@ fn given_fifty_frames_when_pacing_the_game_then_it_makes_sixty_steps_one_or_two_
     assert_eq!(ticks.iter().sum::<u32>(), 60);
     assert_eq!(ticks[..5], [1, 1, 1, 1, 2]);
     assert!(ticks.iter().all(|tick| (1..=2).contains(tick)));
+}
+
+/// Quanto sale sopra il terreno, in punti, il salto più alto del dinoshark.
+fn highest_jump() -> i32 {
+    let level = Level::from_ascii("...\n...\n...\n...\n...\nS..\n###").unwrap();
+    let mut simulation = Simulation::new(level, Tuning::default());
+    let feet = |simulation: &Simulation| screen_point(simulation.dinoshark().position).1;
+    let mut top = SCREEN_HEIGHT;
+    let mut ground = 0;
+    for tick in 0..240 {
+        // Prima si posa a terra, poi salta con il tasto sempre premuto.
+        if tick == 60 {
+            ground = feet(&simulation);
+        }
+        simulation.step(Intent::new(Horizontal::Still, tick >= 60));
+        top = top.min(feet(&simulation));
+    }
+    ground - top
+}
+
+#[test]
+fn given_the_highest_platform_of_every_level_when_jumping_from_it_then_the_head_stays_below_the_top()
+ {
+    let jump = highest_jump();
+    assert!(jump > 2 * TILE, "{jump}");
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/levels");
+    let mut levels = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let level = Level::from_ascii(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let highest = (0..level.height())
+            .rev()
+            .find(|y| {
+                (0..level.width()).any(|x| matches!(level.tile(x, *y), Tile::Solid | Tile::Bridge))
+            })
+            .unwrap();
+        let head = SCREEN_HEIGHT - (highest + 1) * TILE - jump - 32;
+        let on_screen = head + lift(head, Geometry::of(&level).room());
+        assert!(on_screen >= HEADROOM, "{}: {on_screen}", path.display());
+        levels += 1;
+    }
+    assert_eq!(levels, 15);
 }

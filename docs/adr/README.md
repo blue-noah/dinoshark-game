@@ -61,3 +61,4 @@
 | [0057](0057-riepilogo-della-sera-amiga.md) | Il riepilogo della sera sull'Amiga, e i conti su disco |
 | [0058](0058-tutti-i-diritti-riservati.md) | Tutti i diritti riservati |
 | [0059](0059-impronte-e-regole-di-sicurezza.md) | Impronte nei nomi di disegni e livelli, e regole di sicurezza della pagina |
+| [0060](0060-cielo-sopra-le-piattaforme-amiga.md) | Il cielo sopra le piattaforme più alte dell'Amiga |
