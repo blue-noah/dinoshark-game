@@ -23,7 +23,7 @@ Non sappiamo se qualcuno gioca a Dinoshark, né per quanto. Le richieste contate
 - **Mai raccolti:** indirizzo IP, browser, lingua, paese, cookie, identificativi, e ciò che succede nel gioco. Il Worker rifiuta una nota con un campo in più.
 - **La visita comincia quando il gioco è partito** e la nota parte quando la pagina si nasconde o si chiude: su un telefono è l'ultimo momento sicuro. Chi torna aggiunge i minuti nuovi con `more`.
 - **Non manda nulla** chi ha attivo *Do Not Track* o *Global Privacy Control*, chi gioca dalla copia su GitHub Pages o dal desktop, e un browser guidato da un programma.
-- **`web/stats.js` le manda, `web/cloudflare/stats.js` le riceve** su `api/stats` e le scrive in Workers Analytics Engine, nella raccolta `dinoshark_visits`, che le tiene tre mesi.
+- **`web/stats.js` le manda, `web/cloudflare/stats.js` le riceve** su `/play/api/stats` e le scrive in Workers Analytics Engine, nella raccolta `dinoshark_visits`, che le tiene tre mesi.
 
 ## Conseguenze
 
