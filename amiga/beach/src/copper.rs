@@ -13,13 +13,13 @@
 
 use alloc::vec::Vec;
 
-use crate::SCREEN_HEIGHT;
 use crate::art::{
     BACKGROUND_COLORS, BANDS, MOST_LIFT, Moment, SCENERY_COLORS, SPRITE_COLORS, halves,
 };
 use crate::backdrop;
 use crate::light::{hazy, sky_lines, tint};
 use crate::planes::{Geometry, PLANES};
+use crate::pool;
 use crate::view::{FETCH_BYTES, Fetch};
 
 /// I registri del chipset, come scostamento da `$DFF000`.
@@ -86,15 +86,33 @@ pub struct Layout {
     drops: [usize; BANDS.len()],
     /// Le metà alte dei colori che cambiano con la luce: il cielo di ogni riga, lo scenario, ogni
     /// fascia dello sfondo e gli sprite. La metà bassa è sempre quattro parole dopo.
-    sky: [u16; SCREEN_LINES],
+    sky: [u16; SKY_LINES],
     scenery: [u16; SCENERY_COLORS.len()],
     background: [[u16; BAND_COLOURS]; BANDS.len()],
     sprites: [u16; SPRITE_COLORS.len()],
+    /// Dove comincia la parte dell'acqua delle buche: la sua prima attesa.
+    pool: usize,
 }
 
-/// Le righe dello schermo.
+impl Layout {
+    /// Il posto del primo colore dell'acqua nella riga `row` di [`pool::LINES`].
+    #[must_use]
+    pub fn pool_line(&self, row: usize) -> usize {
+        let wrap = if row < POOL_WRAP { 0 } else { WRAP.len() };
+        self.pool + POOL_STEP * row + wrap + 3
+    }
+}
+
+/// Le parole di una riga dell'acqua: l'attesa e otto `MOVE`; e la riga dell'acqua prima della quale il
+/// contatore delle righe ricomincia da 0.
+const POOL_STEP: usize = 2 + 8 * 2;
 #[allow(clippy::cast_sign_loss)]
-const SCREEN_LINES: usize = SCREEN_HEIGHT as usize;
+const POOL_WRAP: usize = (256 - TOP) as usize - pool::FIRST;
+/// Le righe in cui si può vedere il cielo: più giù lo coprono le dune.
+const SKY_LINES: usize = pool::FIRST;
+/// L'attesa della prima riga dell'acqua.
+#[allow(clippy::cast_possible_truncation)]
+const POOL_WAIT: u16 = ((TOP as u16 + pool::FIRST as u16) & 0xFF) << 8 | 0x07;
 
 /// I colori delle coppie di sprite agganciati, sopra i 64 dei bitplane: con `BPLCON4` = `$0054`
 /// sono quelli da 64 a 79, il primo trasparente.
@@ -119,10 +137,11 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
         modulo: 0,
         windows: [0; BANDS.len()],
         drops: [0; BANDS.len()],
-        sky: [0; SCREEN_LINES],
+        sky: [0; SKY_LINES],
         scenery: [0; SCENERY_COLORS.len()],
         background: [[0; BAND_COLOURS]; BANDS.len()],
         sprites: [0; SPRITE_COLORS.len()],
+        pool: 0,
     };
     list.mov(register::DIWSTRT, 0x2C81);
     list.mov(register::DIWSTOP, 0x2CC1);
@@ -154,6 +173,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
         *at = place(list.colour(SPRITE_COLOURS + 1 + index, 0));
     }
     list.lines(&mut layout);
+    list.pool(&mut layout);
     list.0.extend(END);
     (list.0, layout)
 }
@@ -194,7 +214,7 @@ pub fn light(words: &mut [u16], layout: &Layout, moment: Moment) {
 /// sfondo con la sua foschia. Tutto insieme è troppo per un quadro dell'A1200 di serie.
 pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usize) {
     if part < SKY_PARTS {
-        let quarter = SCREEN_LINES / SKY_PARTS;
+        let quarter = SKY_LINES / SKY_PARTS;
         let first = part * quarter;
         let lines = i32::try_from(first).unwrap_or(0)..i32::try_from(first + quarter).unwrap_or(0);
         for (colour, at) in sky_lines(moment, lines).zip(&layout.sky[first..first + quarter]) {
@@ -282,6 +302,8 @@ pub struct Aim {
     /// I bitplane dello sfondo, in Chip, e come leggere ogni sua fascia.
     pub background: u32,
     pub back: [Fetch; BANDS.len()],
+    /// Se davanti c'è il livello, con l'acqua delle buche: se no i suoi colori non si toccano.
+    pub water: bool,
 }
 
 /// Punta la lista `words` sui bitplane davanti, che hanno le misure `geometry` e di solito sono il
@@ -290,6 +312,8 @@ pub struct Aim {
 pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim) {
     words[layout.scroll] = aim.front.front() | aim.back[0].back();
     words[layout.modulo] = front_modulo(geometry);
+    // Senza acqua la lista finisce prima.
+    words[layout.pool] = if aim.water { POOL_WAIT } else { END[0] };
     let mut point = |plane: usize, address: u32| {
         let at = layout.planes + 4 * plane;
         words[at] = high(address);
@@ -389,16 +413,8 @@ impl List {
     /// ogni fascia dello sfondo i posti per il suo cambio, con la fascia più in alto che può. Scrive in `layout` dove stanno.
     fn lines(&mut self, layout: &mut Layout) {
         layout.sky[0] = place(self.colour(0, 0));
-        let mut wrapped = false;
-        for line in 1..SCREEN_HEIGHT {
-            let at = usize::try_from(line).unwrap_or(0);
-            let beam = TOP + line;
-            if beam > 255 && !wrapped {
-                self.0.extend(WRAP);
-                wrapped = true;
-            }
-            let row = u16::try_from(beam & 0xFF).unwrap_or(0);
-            self.0.extend([row << 8 | 0x07, 0xFFFE]);
+        for at in 1..SKY_LINES {
+            self.wait(at);
             // Prima i due posti, che devono arrivare prima dei punti della riga; la tavolozza cambia
             // con il `BPLCON3` del cielo.
             let window = window(at);
@@ -422,6 +438,33 @@ impl List {
             // colori della fascia dopo.
             if let Some((band, true)) = window.filter(|(band, _)| band + 1 < BANDS.len()) {
                 layout.background[band + 1] = self.palette(band + 1);
+            }
+        }
+    }
+
+    /// Aspetta l'inizio della riga `line` dello schermo.
+    fn wait(&mut self, line: usize) {
+        let beam = TOP + i32::try_from(line).unwrap_or(0);
+        let row = u16::try_from(beam & 0xFF).unwrap_or(0);
+        self.0.extend([row << 8 | 0x07, 0xFFFE]);
+    }
+
+    /// Le righe dell'acqua delle buche: in ognuna il blu, i raggi e uno dei tre riflessi, a turno,
+    /// prima le metà alte e poi le basse. I colori li scrive [`pool::Pool`].
+    fn pool(&mut self, layout: &mut Layout) {
+        layout.pool = self.0.len();
+        for row in 0..pool::LINES {
+            if row == POOL_WRAP {
+                self.0.extend(WRAP);
+            }
+            self.wait(pool::FIRST + row);
+            let pens = [pool::WATER, pool::RAY, pool::GLINTS[row % 3]];
+            for control in [self.1 | LOCT, self.1] {
+                for pen in pens {
+                    let offset = u16::try_from(2 * pen).unwrap_or(0);
+                    self.mov(register::COLOR00 + offset, 0);
+                }
+                self.mov(register::BPLCON3, control);
             }
         }
     }

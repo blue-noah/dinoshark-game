@@ -70,3 +70,5 @@
 | [0066](0066-dati-dal-disco-amiga.md) | Sull'Amiga si legge dal disco quello che serve, quando serve |
 | [0067](0067-statistiche-anonime.md) | Statistiche anonime: quante visite, e quanto durano |
 | [0068](0068-movimento-regolare-amiga.md) | Sull'Amiga il movimento è regolare, a quarti di punto |
+| [0069](0069-contrasto-locale-amiga.md) | Sull'Amiga un filo di contrasto stacca i piani |
+| [0070](0070-acqua-con-il-copper-amiga.md) | L'acqua delle buche dell'Amiga la colora il copper |
