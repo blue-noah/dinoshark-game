@@ -87,7 +87,7 @@ test("chi chiede di non essere seguito non manda nulla", () => {
 async function post(body, { headers = {}, method = "POST" } = {}) {
   const points = [];
   const text = typeof body === "string" ? body : JSON.stringify(body);
-  const request = new Request("https://dinoshark.keepcalm.fun/api/stats", {
+  const request = new Request("https://dinoshark.keepcalm.fun/play/api/stats", {
     method,
     headers: { Origin: "https://dinoshark.keepcalm.fun", "Content-Length": String(text.length), ...headers },
     body: method === "POST" ? text : undefined,

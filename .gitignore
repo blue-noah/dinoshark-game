@@ -1,6 +1,7 @@
 /target
 /mutants.out*/
 /dist
+/site
 /amiga/build
 /amiga/*/target
 

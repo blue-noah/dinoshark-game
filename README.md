@@ -8,7 +8,7 @@ Su iPhone e iPad: aprilo in Safari, poi *Condividi → Aggiungi alla schermata H
 
 ## Statistiche
 
-Su `dinoshark.keepcalm.fun` il gioco conta le visite e i minuti di gioco, senza cookie e senza nulla che distingua una persona dall'altra. Con *Do Not Track* o *Global Privacy Control* attivi non manda niente. I dettagli sono nell'[ADR 0067](docs/adr/0067-statistiche-anonime.md).
+Su `dinoshark.keepcalm.fun/play/` il gioco conta le visite e i minuti di gioco, senza cookie e senza nulla che distingua una persona dall'altra. Con *Do Not Track* o *Global Privacy Control* attivi non manda niente. I dettagli sono nell'[ADR 0067](docs/adr/0067-statistiche-anonime.md).
 
 ## Sviluppo
 
