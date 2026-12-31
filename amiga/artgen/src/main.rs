@@ -402,6 +402,24 @@ fn tally(colours: impl Iterator<Item = Colour>) -> Vec<(Colour, u64)> {
     counts
 }
 
+/// I posti della tavolozza della fascia `band`, da 0, che lo sfondo può usare: tutti tranne quelli del
+/// cielo.
+fn free_pens(band: usize) -> Vec<usize> {
+    let reserved = HEAVEN_COLOURS.get(band).copied().unwrap_or_default();
+    (0..BACKGROUND_COLOURS)
+        .filter(|pen| !reserved.contains(&(pen + 1)))
+        .collect()
+}
+
+/// La tavolozza intera di una fascia, con i colori `palette` nei posti `pens` e nero negli altri.
+fn padded(pens: &[usize], palette: Vec<Colour>) -> Vec<Colour> {
+    let mut out = vec![0; BACKGROUND_COLOURS];
+    for (pen, colour) in pens.iter().zip(palette) {
+        out[*pen] = colour;
+    }
+    out
+}
+
 /// Lo sfondo a fasce: i bitplane in `bitplanes`, le fasce, i loro colori e la luce della giornata
 /// in `out`.
 fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
@@ -452,18 +470,13 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
         );
         let points = [composite.rows(line..end), behind.rows(end..end + more)].concat();
         let row = indices.len() / BACKGROUND_WIDTH;
-        let reserved = HEAVEN_COLOURS.get(index).copied().unwrap_or_default();
-        let palette = background::quantize(
-            &tally(points.iter().flatten().map(|(c, _)| *c)),
-            BACKGROUND_COLOURS - reserved.len(),
-        );
-        let places: Vec<usize> = (0..BACKGROUND_COLOURS)
-            .filter(|place| !reserved.contains(&(place + 1)))
-            .collect();
+        let pens = free_pens(index);
+        let palette =
+            background::quantize(&tally(points.iter().flatten().map(|(c, _)| *c)), pens.len());
         indices.extend(
             points
                 .iter()
-                .map(|point| point.map(|(colour, _)| places[nearest(&palette, colour)])),
+                .map(|point| point.map(|(colour, _)| pens[nearest(&palette, colour)])),
         );
         let haze = haze(&points);
         rows.push(format!(
@@ -471,11 +484,7 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
              haze: {haze} }}, // {}\n",
             BEACH_PLANES[plane].4, BEACH_PLANES[plane].0
         ));
-        let mut padded = vec![0; BACKGROUND_COLOURS];
-        for (place, colour) in places.into_iter().zip(palette) {
-            padded[place] = colour;
-        }
-        palettes.push(padded);
+        palettes.push(padded(&pens, palette));
     }
     let height = indices.len() / BACKGROUND_WIDTH;
     let bytes = background::planar_bytes(&indices, BACKGROUND_WIDTH, height, 4);
