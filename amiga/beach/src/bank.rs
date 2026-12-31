@@ -21,6 +21,7 @@ use crate::cast::Kind;
 use crate::effects::Effect;
 use crate::gallery::{self, DINOSHARK_WIDTH, Gallery, PIECES, ROWS, mirrored};
 use crate::sprite;
+use crate::view::FINE;
 
 /// Le parole di un quadro: i due pezzi, uno dopo l'altro, ognuno alto `rows` righe.
 const fn entry(rows: usize) -> usize {
@@ -201,7 +202,7 @@ pub const FIXED_PARTS: usize = 1 + Pose::ALL.len();
 /// In quanti pezzi si mette a posto una specie: un quadro per volta.
 pub const SPECIES_PARTS: usize = 2 * CRITTER_FRAMES;
 /// Un punto fuori dallo schermo: lì uno sprite è spento.
-const OFF: (i32, i32) = (crate::SCREEN_WIDTH, 0);
+const OFF: (i32, i32) = (FINE * crate::SCREEN_WIDTH, 0);
 
 /// Copia il quadro che comincia alla parola `at`, alto `rows` righe e largo `width` punti, in quello
 /// dopo, girato a sinistra.
@@ -219,7 +220,7 @@ fn turn(words: &mut [u16], at: usize, rows: usize, width: usize) {
 }
 
 /// Sposta lo sprite che comincia alla parola `at` di `words`, alto `rows` righe, nel punto `(x, y)`
-/// dello schermo, agganciato o no: riscrive solo le sue parole di controllo.
+/// dello schermo, `x` in quarti di punto, agganciato o no: riscrive solo le sue parole di controllo.
 pub fn move_to(words: &mut [u16], at: usize, rows: usize, (x, y): (i32, i32), attach: bool) {
     sprite::move_to(&mut words[at..at + sprite::words(rows)], rows, x, y, attach);
 }

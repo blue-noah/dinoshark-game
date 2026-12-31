@@ -5,10 +5,12 @@ fn given_a_position_when_encoding_it_then_the_control_words_follow_the_hardware(
     // In alto a sinistra: riga $2C, punto 128.
     assert_eq!(control(0, 0, 16), [0x2C40, 0x3C00]);
     // Un punto dispari va nel bit basso della seconda parola.
-    assert_eq!(control(1, 0, 16), [0x2C40, 0x3C01]);
+    assert_eq!(control(4, 0, 16), [0x2C40, 0x3C01]);
+    // I quarti di punto vanno nei bit 3 e 4.
+    assert_eq!(control(7, 0, 16), [0x2C40, 0x3C19]);
     // Sotto la riga 255 dello schermo servono i noni bit di inizio e fine.
-    assert_eq!(control(100, 230, 16), [0x1272, 0x2206]);
-    assert_eq!(control(100, 200, 16), [0xF472, 0x0402]);
+    assert_eq!(control(400, 230, 16), [0x1272, 0x2206]);
+    assert_eq!(control(400, 200, 16), [0xF472, 0x0402]);
 }
 
 #[test]
@@ -94,7 +96,7 @@ fn given_a_placed_sprite_when_moving_it_then_only_the_control_words_change() {
     let row = [0x1234, 0x5678, 0x9ABC, 0xDEF0, 1, 2, 3, 4];
     place(&mut buffer, &row, 0, 0, false);
 
-    move_to(&mut buffer, 1, 1, 0, true);
+    move_to(&mut buffer, 1, FINE, 0, true);
 
     assert_eq!(
         buffer,

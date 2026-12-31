@@ -9,6 +9,8 @@
 //! Due sprite della stessa coppia, il pari e il dispari, si possono agganciare: nello stesso posto,
 //! il pari dà i due bit bassi del colore e il dispari i due alti, e i colori diventano 15.
 
+use crate::view::FINE;
+
 /// Il punto dello schermo che per gli sprite è il bordo sinistro, e la riga che è la prima: quelli
 /// della finestra PAL standard, `DIWSTRT` = `$2C81`.
 const LEFT: i32 = 128;
@@ -32,14 +34,17 @@ pub const fn words(height: usize) -> usize {
 }
 
 /// Le due parole di controllo di uno sprite con l'angolo in alto a sinistra nel punto `(x, y)` dello
-/// schermo e alto `height` righe.
+/// schermo, `x` in quarti di punto, e alto `height` righe.
 #[must_use]
 pub fn control(x: i32, y: i32, height: i32) -> [u16; 2] {
     let start = (TOP + y).unsigned_abs();
     let stop = start + height.unsigned_abs();
-    let left = (LEFT + x).unsigned_abs();
+    let fine = (FINE * LEFT + x).unsigned_abs();
+    let left = fine >> 2;
     let first = (start & 0xFF) << 8 | (left >> 1 & 0xFF);
     let second = (stop & 0xFF) << 8 | (start >> 8 & 1) << 2 | (stop >> 8 & 1) << 1 | (left & 1);
+    // I quarti di punto dell'AGA: `SH1` e `SH0`, i bit 4 e 3.
+    let second = second | (fine & 3) << 3;
     [low_word(first), low_word(second)]
 }
 
@@ -91,15 +96,15 @@ pub const fn data<const ROWS: usize>(
 pub fn place(buffer: &mut [u16], data: &[u16], x: i32, y: i32, attach: bool) {
     buffer[CONTROL_WORDS..CONTROL_WORDS + data.len()].copy_from_slice(data);
     buffer[CONTROL_WORDS + data.len()..2 * CONTROL_WORDS + data.len()].fill(0);
-    move_to(buffer, data.len() / ROW_WORDS, x, y, attach);
+    move_to(buffer, data.len() / ROW_WORDS, FINE * x, y, attach);
 }
 
-/// Sposta lo sprite in `buffer`, alto `height` righe e con i dati già scritti, nel punto `(x, y)`:
-/// riscrive solo le parole di controllo.
+/// Sposta lo sprite in `buffer`, alto `height` righe e con i dati già scritti, nel punto `(x, y)`,
+/// `x` in quarti di punto: riscrive solo le parole di controllo.
 pub fn move_to(buffer: &mut [u16], height: usize, x: i32, y: i32, attach: bool) {
     let rows = i32::try_from(height).unwrap_or(0);
     let wide = i32::try_from(WIDTH).unwrap_or(0);
-    let visible = (1 - wide..crate::SCREEN_WIDTH).contains(&x)
+    let visible = (FINE * (1 - wide)..FINE * crate::SCREEN_WIDTH).contains(&x)
         && y >= -ABOVE
         && y + rows <= crate::SCREEN_HEIGHT;
     let [first, second] = if visible { control(x, y, rows) } else { [0, 0] };
