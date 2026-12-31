@@ -1,4 +1,4 @@
-# 67. Sull'Amiga il movimento è regolare, a quarti di punto
+# 68. Sull'Amiga il movimento è regolare, a quarti di punto
 
 ## Stato
 

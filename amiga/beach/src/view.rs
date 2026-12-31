@@ -11,7 +11,7 @@ pub const FETCH_BYTES: usize = 48;
 pub const BLOCK: i32 = 64;
 
 /// L'AGA sposta bitplane e sprite di un quarto di punto: da sinistra a destra le posizioni sullo
-/// schermo si contano in quarti (ADR 0067).
+/// schermo si contano in quarti (ADR 0068).
 pub const FINE: i32 = 4;
 
 /// Come [`screen_point`], ma con `x` in quarti di punto.

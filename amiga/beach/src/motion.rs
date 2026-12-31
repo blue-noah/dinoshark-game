@@ -1,4 +1,4 @@
-//! Il movimento tra un passo del gioco e l'altro (ADR 0067).
+//! Il movimento tra un passo del gioco e l'altro (ADR 0068).
 //!
 //! Il gioco fa 60 passi al secondo e lo schermo 50 quadri: un quadro su cinque ne vede due insieme, e
 //! mostrando le posizioni come sono tutto avanzerebbe a strappi. Qui ci si ricorda dov'erano tutti prima

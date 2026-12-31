@@ -6,6 +6,10 @@ Un platform 2D per bambini di cinque anni: il dinoshark attraversa spiaggia, bos
 
 Su iPhone e iPad: aprilo in Safari, poi *Condividi → Aggiungi alla schermata Home* per giocare a schermo intero.
 
+## Statistiche
+
+Su `dinoshark.keepcalm.fun` il gioco conta le visite e i minuti di gioco, senza cookie e senza nulla che distingua una persona dall'altra. Con *Do Not Track* o *Global Privacy Control* attivi non manda niente. I dettagli sono nell'[ADR 0067](docs/adr/0067-statistiche-anonime.md).
+
 ## Sviluppo
 
 - Desktop: `cargo run -p dinoshark`
