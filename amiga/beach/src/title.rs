@@ -538,6 +538,12 @@ impl Title {
         Step::Stay
     }
 
+    /// START è stato premuto.
+    #[must_use]
+    pub fn begun(&self) -> bool {
+        self.begun.is_some()
+    }
+
     /// Dov'è il dinoshark, in che posa e se guarda a destra: passeggia sul prato, si ferma a
     /// respirare e torna indietro.
     #[must_use]
@@ -546,7 +552,7 @@ impl Title {
         let frame = self.begun.unwrap_or(self.frame);
         let (at, right, resting) = stroll(frame, 200, 70);
         let x = 44 + i32::try_from(at * 4 / 5).unwrap_or(0);
-        if let Some(begun) = self.begun {
+        if let Some(begun) = self.begun.filter(|begun| self.frame - begun < LEAP) {
             let time = i32::try_from(self.frame - begun).unwrap_or(0);
             let whole = i32::try_from(LEAP).unwrap_or(1);
             let height = 4 * 40 * time * (whole - time) / (whole * whole);
@@ -555,12 +561,14 @@ impl Title {
             } else {
                 Pose::Fall
             };
-            return (pose, right, (x, GROUND - height.max(0)));
+            return (pose, right, (x, GROUND - height));
         }
-        let pose = if !resting {
+        // Dopo il salto, se il livello non è ancora pronto, aspetta respirando.
+        let waiting = self.begun.is_some();
+        let pose = if !resting && !waiting {
             // Otto passi ogni 45 punti di strada, come nel gioco.
             Pose::WALK[usize::try_from(frame * 4 / 5 * 8 / 45 % 8).unwrap_or(0)]
-        } else if frame / 40 % 2 == 0 {
+        } else if self.frame / 40 % 2 == 0 {
             Pose::Stand
         } else {
             Pose::Breathe

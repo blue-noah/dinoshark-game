@@ -82,28 +82,38 @@ impl Bank {
         BLANK_WORDS + DINOSHARK_WORDS + species * SPECIES_WORDS + index * entry(CRITTER_ROWS)
     }
 
-    /// Scrive in `words`, lunga [`Bank::words`], tutti i quadri, con le parole di controllo a zero.
+    /// Scrive in `words`, lunga [`Bank::words`], tutti i quadri, spenti.
     pub fn fill(&self, words: &mut [u16]) {
         words[BLANK..BLANK_WORDS].fill(0);
-        for pose in Pose::ALL {
-            for facing_right in [true, false] {
-                let at = dinoshark(pose, facing_right);
-                put(words, at, Gallery.dinoshark(pose, facing_right));
-            }
+        for part in 0..self.parts() {
+            self.fill_part(words, part);
         }
-        for species in &self.species {
-            for demonic in [false, true] {
-                let kind = Kind {
-                    species: *species,
-                    demonic,
-                };
-                for frame in 0..CRITTER_FRAMES {
-                    for facing_right in [true, false] {
-                        let at = self.critter(kind, frame, facing_right);
-                        put(words, at, Gallery.critter(kind, frame, facing_right));
-                    }
-                }
-            }
+    }
+
+    /// In quanti pezzi si scrive la serie: uno per disegno e per verso.
+    #[must_use]
+    pub fn parts(&self) -> usize {
+        Pose::ALL.len() * 2 + self.species.len() * CRITTER_FRAMES * 2 * 2
+    }
+
+    /// Scrive il pezzo `part` della serie; lo sprite vuoto si dà per già a zero.
+    pub fn fill_part(&self, words: &mut [u16], part: usize) {
+        let facing_right = part % 2 == 0;
+        let drawing = part / 2;
+        if let Some(pose) = Pose::ALL.get(drawing) {
+            let at = dinoshark(*pose, facing_right);
+            put(words, at, Gallery.dinoshark(*pose, facing_right));
+            return;
+        }
+        let drawing = drawing - Pose::ALL.len();
+        let (frame, demonic) = (drawing % CRITTER_FRAMES, drawing / CRITTER_FRAMES % 2 == 1);
+        if let Some(species) = self.species.get(drawing / (2 * CRITTER_FRAMES)) {
+            let kind = Kind {
+                species: *species,
+                demonic,
+            };
+            let at = self.critter(kind, frame, facing_right);
+            put(words, at, Gallery.critter(kind, frame, facing_right));
         }
     }
 }

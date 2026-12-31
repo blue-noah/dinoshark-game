@@ -3,8 +3,9 @@
     python3 title.py             scrive beach/src/art/title.bin e title.rs, e picture.png
     python3 title.py --frame 60  picture.png com'è, più o meno, al quadro 60
 
-Le lettere sono quelle del titolo di PixelLab, rese lisce: qui si calcolano contorno, smusso e
-antialias a otto volte la risoluzione. Il loro interno è un colore solo per lettera, che il copper
+Le lettere sono quelle del titolo di PixelLab, rese lisce: qui si calcolano contorno e smusso a otto
+volte la risoluzione, poi ogni punto sceglie una cosa sola. Di sfumato c'è un passo solo, tra
+l'interno delle lettere e il contorno. Il loro interno è un colore solo per lettera, che il copper
 cambia a ogni riga.
 """
 
@@ -20,6 +21,7 @@ W, H, S = 320, 256, 8
 LOGO_AT = (2, -8)
 START_AT = (66, 200)
 OUTLINE = np.array([38, 8, 70.0])
+BEVEL_STEPS = 2
 
 # I posti della tavolozza: 0–31 vivi, cambiati dal copper riga per riga.
 SKY = 0
@@ -123,18 +125,6 @@ def distance(mask, reach):
             moved[:d] = flat[-d:]
         best = np.minimum(best, moved**2 + d * d)
     return np.sqrt(best) / S
-
-
-def scale2x(a):
-    """Raddoppia i disegni a punti senza inventare colori, smussando i gradini."""
-    p = np.pad(a, ((1, 1), (1, 1), (0, 0)), mode="edge")
-    up, down, left, right, mid = p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:], a
-    same = lambda one, two: (one == two).all(-1)
-    ok = ~same(up, down) & ~same(left, right)
-    out = np.repeat(np.repeat(a, 2, 0), 2, 1)
-    for (y, x), one, two in (((0, 0), left, up), ((0, 1), up, right), ((1, 0), left, down), ((1, 1), down, right)):
-        out[y::2, x::2] = np.where((ok & same(one, two))[..., None], one, mid)
-    return out
 
 
 def clusters(colours, count, rounds=30):
@@ -251,14 +241,10 @@ bright = sea_zone & is_code("63ebef", "41c8c7")
 foam = sea_zone & is_code("f2fefd") & (yy < 214)
 meadow = is_code("8fd043") & (yy >= 178)
 
-# Il disegno a punti si leviga: ingrandito quattro volte senza colori nuovi e rimpicciolito.
-marked = np.dstack([backdrop, sky.astype(int)])
-quad = scale2x(scale2x(marked))
-sky_part = quad[..., 3].astype(float)
-tone = quad[..., :3].astype(float)
-tone = np.where(sky_part[..., None] > 0, np.repeat(sky_rows, 4, 0)[:, None], tone)
-fine = np.repeat(np.repeat(tone, S // 4, 0), S // 4, 1)
-fine_sky = np.repeat(np.repeat(sky_part, S // 4, 0), S // 4, 1) > 0
+# Il fondale resta com'è, a punti netti: levigato sembrava sfocato.
+whole = lambda a: np.repeat(np.repeat(a, S, 0), S, 1)
+crisp = np.where(sky[..., None], sky_rows[:, None], backdrop.astype(float))
+fine, fine_sky = whole(crisp), whole(sky)
 
 # --- arcobaleno e lettere, a otto volte la risoluzione ----------------------------------------
 
@@ -292,7 +278,7 @@ def write(masks, picture, at, hues, thick, drop, rim):
     fine[edge] = OUTLINE
     fill[edge] = 0
     lum = picture[..., :3].sum(2)
-    spans = []
+    spans, glares = [], np.zeros((H * S, W * S), bool)
     for index, (shape, mask, hue) in enumerate(zip(shapes, masks, hues)):
         ys, xs = np.where(shape)
         box = np.s_[max(ys.min() - S * 6, 0) : ys.max() + S * 6, max(xs.min() - S * 6, 0) : xs.max() + S * 6]
@@ -304,9 +290,10 @@ def write(masks, picture, at, hues, thick, drop, rim):
         size = np.maximum(np.hypot(gx, gy), 1e-6)
         light = (gx * 0.45 + gy * 0.9) / size
         body = letter_ramp(hue, top, bottom, Y[box])
-        lit = np.clip(light, 0, 1)[..., None]
-        shaded = np.clip(-light, 0, 1)[..., None]
-        depth = np.clip(1.15 - inside / rim, 0, 1)[..., None]
+        lit = np.round(np.clip(light, 0, 1) * 2)[..., None] / 2
+        shaded = np.round(np.clip(-light, 0, 1) * 2)[..., None] / 2
+        # Lo smusso a gradini netti, come lo disegnerebbe una mano.
+        depth = (np.ceil(np.clip(1.15 - inside / rim, 0, 1) * BEVEL_STEPS) / BEVEL_STEPS)[..., None]
         colour = body + (np.array([255, 255, 240.0]) - body) * lit * 0.62 * depth
         colour = colour + (rgb(RAMPS[hue][2]) * 0.72 - colour) * shaded * 0.85 * depth
         here = shape[box]
@@ -319,8 +306,9 @@ def write(masks, picture, at, hues, thick, drop, rim):
             glare = big(shine, at, 0.6)[box] > 0.42
             glare &= here & (inside > 0.8)
             fine[box][glare] = 255
+            glares[box] |= glare
             fill[box][glare] = 0
-    return spans, edge | every
+    return spans, (edge | every, every, glares)
 
 
 spans, written = write(letters, logo, LOGO_AT, LETTER_HUES, 2.9, 2.6, 2.4)
@@ -332,20 +320,39 @@ start_spans, start_written = write(start_letters, start, START_AT, ["gold"] * 5,
 # --- dai punti fini ai posti della tavolozza ----------------------------------------------------
 
 block = lambda a: a.reshape(H, S, W, S)
-true = fine.reshape(H, S, W, S, 3).mean((1, 3))
+true = crisp.copy()
+
+
+def settle(at, inside, glares):
+    """Dà a ogni punto delle scritte un colore solo: riflesso, interno o contorno."""
+    share = lambda mask: block(mask).mean((1, 3))
+    out, body, light = share(at) >= 0.5, share(inside), share(glares)
+    plain = (inside & ~glares).astype(float)
+    many = np.maximum(block(plain).sum((1, 3)), 1)
+    mean = (fine * plain[..., None]).reshape(H, S, W, S, 3).sum((1, 3)) / many[..., None]
+    true[out] = OUTLINE
+    # L'unico passo sfumato: dove la curva taglia il punto quasi a metà.
+    half = out & (body >= 0.3) & (body < 0.5)
+    true[half] = mean[half] * 0.45 + OUTLINE * 0.55
+    true[out & (body >= 0.5)] = mean[out & (body >= 0.5)]
+    true[out & (light >= 0.5)] = 255
+
+
+settle(*written)
+settle(*start_written)
 index = np.full((H, W), -1)
-index[(block(fine_sky & ~bow & ~halo & (np.abs(fine - np.repeat(sky_rows, S, 0)[:, None]).sum(2) < 1)).mean((1, 3)) > 0.97)] = SKY
 lettered = np.zeros((H * S, W * S), bool)
-for part in (written, start_written):
+for part, _, _ in (written, start_written):
     lettered |= part
-bare = block(~lettered).mean((1, 3)) > 0.97
+bare = block(lettered).mean((1, 3)) < 0.5
 bow_part, halo_part = block(bow).mean((1, 3)), block(halo).mean((1, 3))
-sky_near = block(fine_sky).mean((1, 3)) > 0.97
+sky_near = sky
+index[bare & sky] = SKY
 index[bare & sky_near & (halo_part > 0.3)] = HALO
 pure_bow = bare & sky_near & (bow_part >= 0.5)
 centre_step = np.clip(((OUTER - np.hypot(xx + 0.5 - CENTRE[0], yy + 0.5 - CENTRE[1])) / THICK * RAINBOW_STEPS).astype(int), 0, RAINBOW_STEPS - 1)
 index[pure_bow] = RAINBOW + centre_step[pure_bow]
-free = block((np.abs(fine - np.repeat(np.repeat(backdrop.astype(float), S, 0), S, 1)).sum(2) < 1)).mean((1, 3)) > 0.35
+free = bare & ~sky
 index[free & deep], index[free & mid] = SEA, SEA + 1
 index[free & bright] = SEA + 2
 noise = np.random.default_rng(7)
@@ -366,7 +373,7 @@ for y in range(H):
 wind = ((xx + (yy - 178) * 1.6 + noise.random((H, W)) * 5) / 9).astype(int) % MEADOW_STEPS
 index[free & meadow] = (MEADOW + wind)[free & meadow]
 for letter in range(1, 10):
-    index[block(fill == letter).mean((1, 3)) > 0.93] = LETTERS + letter - 1
+    index[block(fill == letter).mean((1, 3)) >= 0.5] = LETTERS + letter - 1
 
 still = index < 0
 palette = np.zeros((256, 3))

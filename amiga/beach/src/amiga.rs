@@ -23,7 +23,7 @@ use crate::joystick::{Keyboard, Launch, Stick};
 use crate::light;
 use crate::machine;
 use crate::pilot::Pilot;
-use crate::planes::{Geometry, paint_level};
+use crate::planes::Geometry;
 use crate::scoreboard::{self, Board, Evening, Item, Task};
 use crate::sprite;
 use crate::view::{self, Fetch, Pacer, camera, screen_point};
@@ -31,9 +31,11 @@ use crate::{LEVEL, TILE};
 use crate::{bed, pantry};
 
 mod disk;
+mod stage;
 mod title;
 
 use disk::Disk;
+use stage::Stage;
 use title::Exit;
 
 unsafe extern "C" {
@@ -297,12 +299,44 @@ pub extern "C" fn _start() -> i32 {
     let disk = Disk::open(exec);
     // I conti si leggono prima di prendere lo schermo, quando il sistema è ancora tutto acceso.
     let total = disk.as_ref().and_then(Disk::load).unwrap_or_default();
-    let code = show(exec, graphics, launch, |play, difficulty| {
-        Day::new(level, play, difficulty, exec, total, disk)
+    let code = show(exec, graphics, launch, level, |play, stage| {
+        Day::new(stage, play, exec, total, disk)
     });
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
     unsafe { call(exec, CLOSE_LIBRARY, 0, 0, 0, graphics) };
     code
+}
+
+/// Lo schermo preso al sistema: gli altri processi fermi e i canali che servono accesi. Lasciandolo
+/// torna la lista del copper del sistema.
+struct Takeover {
+    exec: u32,
+    graphics: u32,
+    dma: u16,
+}
+
+impl Takeover {
+    fn new(exec: u32, graphics: u32) -> Self {
+        // SAFETY: Forbid di exec.library, in coppia con il Permit di `drop`.
+        unsafe { call(exec, FORBID, 0, 0, 0, 0) };
+        Self {
+            exec,
+            graphics,
+            dma: read_custom(DMACONR),
+        }
+    }
+}
+
+impl Drop for Takeover {
+    fn drop(&mut self) {
+        // SAFETY: la lista del sistema, se graphics.library la dà, e Permit di exec.library.
+        let copinit = unsafe { read_volatile((self.graphics + COPINIT) as *const u32) };
+        if copinit != 0 {
+            start_copper(copinit);
+        }
+        write_custom(DMACON, DMA_NEEDED & !self.dma);
+        unsafe { call(self.exec, PERMIT, 0, 0, 0, 0) };
+    }
 }
 
 /// Spegne lo schermo del sistema, mostra la schermata iniziale, gioca la giornata sul nostro e poi
@@ -314,7 +348,8 @@ fn show(
     exec: u32,
     graphics: u32,
     launch: Launch,
-    day: impl FnOnce(bool, Difficulty) -> Day,
+    level: Level,
+    day: impl FnOnce(bool, &Stage) -> Day,
 ) -> i32 {
     // SAFETY: le funzioni di graphics.library, con i loro argomenti.
     let old_view = unsafe { read_volatile((graphics + ACTI_VIEW) as *const u32) };
@@ -323,26 +358,13 @@ fn show(
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    let day = match launch {
-        Launch::Title => match title::show(exec, graphics, None) {
-            Exit::Play(difficulty) => Some(day(true, difficulty)),
-            Exit::Quit => None,
-        },
-        Launch::Watch => {
-            title::show(exec, graphics, Some(WATCH_FRAMES));
-            None
-        }
-        Launch::Play(difficulty) => Some(day(true, difficulty)),
-        Launch::Pilot(difficulty) => Some(day(false, difficulty)),
-    };
-    let outcome = day.map(|day| play_days(exec, graphics, day));
+    let outcome = perform(exec, graphics, launch, level, day);
     // SAFETY: come sopra.
     unsafe {
         call(graphics, LOAD_VIEW, 0, 0, 0, old_view);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    // Dalla schermata iniziale si può uscire senza giocare.
     let Some(outcome) = outcome else {
         return 0;
     };
@@ -362,7 +384,7 @@ fn show(
         outcome.busiest,
     );
     print(
-        b"spiaggia: pronta in %ld quadri, ha giocato il giocatore %ld\n\0",
+        b"spiaggia: attesa %ld quadri, ha giocato il giocatore %ld\n\0",
         outcome.prepared,
         u32::from(day.playing),
     );
@@ -398,7 +420,8 @@ fn show(
 /// Com'è andata la partita, e quanto è costata.
 struct Outcome {
     day: Day,
-    /// I quadri per preparare lo schermo, per giocare e la riga più tarda del lavoro.
+    /// I quadri aspettati, da quando si è premuto START o dall'avvio, quelli giocati e la riga più
+    /// tarda del lavoro.
     prepared: u32,
     elapsed: u32,
     busiest: u32,
@@ -406,74 +429,102 @@ struct Outcome {
     chip_left: u32,
 }
 
-/// Prepara lo schermo in Chip e gioca le giornate, con il copper nostro; `None` se manca memoria.
-fn play_days(exec: u32, graphics: u32, mut day: Day) -> Option<Outcome> {
+/// La schermata iniziale, se serve, e le giornate. Fuori `None` se si esce senza giocare, dentro se
+/// manca memoria.
+fn perform(
+    exec: u32,
+    graphics: u32,
+    launch: Launch,
+    level: Level,
+    day: impl FnOnce(bool, &Stage) -> Day,
+) -> Option<Option<Outcome>> {
     let preparing = frames();
-    let level = &day.level;
-    let geometry = Geometry::of(level);
-    let mut planes = Chip::new(exec, geometry.bytes())?;
-    let bank = Bank::new(level.critters().iter().map(|(_, species)| *species));
-    let mut chip = Chip::new(exec, 2 * bank.words())?;
-    bank.fill(chip.words());
-    let mut sprites = Sprites {
-        bank,
-        chip,
-        shown: [bank::BLANK; 8],
+    let (difficulty, play) = match launch {
+        Launch::Title | Launch::Watch => (Difficulty::default(), true),
+        Launch::Play(difficulty) => (difficulty, true),
+        Launch::Pilot(difficulty) => (difficulty, false),
     };
-    paint_level(planes.bytes(), geometry, level);
-    let mut background = Chip::new(exec, backdrop::BYTES)?;
-    backdrop::paint(background.bytes());
-    let (list, mut layout) = copper::build(geometry, sprites.pointers());
-    let mut copper_chip = Chip::new(exec, 2 * list.len())?;
-    copper_chip.words().copy_from_slice(&list);
-    // Senza memoria per il riepilogo si gioca lo stesso, e la notte passa senza.
-    let board_planes = Chip::new(exec, scoreboard::geometry().bytes());
-
+    let Some(mut stage) = Stage::new(exec, level, difficulty) else {
+        return Some(None);
+    };
+    let takeover = Takeover::new(exec, graphics);
+    // Se per la schermata manca memoria si gioca lo stesso, facile.
+    let mut screen = match launch {
+        Launch::Title | Launch::Watch => title::Screen::new(exec, preparing),
+        Launch::Play(_) | Launch::Pilot(_) => None,
+    };
+    let mut pressed = None;
+    if let Some(screen) = &mut screen {
+        let watch = matches!(launch, Launch::Watch).then_some(WATCH_FRAMES);
+        match screen.show(&mut stage, watch) {
+            Exit::Play { since } => pressed = Some(since),
+            Exit::Quit => {
+                // Prima il copper smette di leggere la memoria che stiamo per restituire.
+                drop(takeover);
+                return None;
+            }
+        }
+    }
+    while stage.work() {}
     // SAFETY: AvailMem(d1 = requisiti) di exec.library.
     let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
+    let day = day(play, &stage);
+    let since = pressed.unwrap_or(preparing);
+    // La schermata iniziale restituisce la sua memoria quando si vede il livello.
+    let outcome = play_days(day, stage, takeover, screen, since);
+    Some(Some(Outcome {
+        chip_left,
+        ..outcome
+    }))
+}
 
-    day.background = background.address;
-    day.list = copper_chip.address;
-    day.board_planes = board_planes;
-    day.draw(
-        &mut copper_chip,
-        &mut layout,
+/// Gioca le giornate sullo schermo già pronto, che prende il posto di `before`, e alla fine lo
+/// restituisce. `since` è il quadro da cui si aspetta.
+fn play_days(
+    mut day: Day,
+    stage: Stage,
+    takeover: Takeover,
+    before: Option<title::Screen>,
+    since: u32,
+) -> Outcome {
+    let Stage {
         geometry,
-        &planes,
-        &mut sprites,
-    );
+        mut planes,
+        mut sprites,
+        background,
+        mut copper,
+        mut layout,
+        board_planes,
+        ..
+    } = stage;
+    day.background = background.address;
+    day.list = copper.address;
+    day.board_planes = board_planes;
+    day.draw(&mut copper, &mut layout, geometry, &planes, &mut sprites);
 
-    // SAFETY: Forbid di exec.library.
-    unsafe { call(exec, FORBID, 0, 0, 0, 0) };
-    let old_dma = read_custom(DMACONR);
-    start_copper(copper_chip.address);
+    // Si cambia lista sotto lo schermo, così l'ultimo quadro di quella di prima resta intero.
+    while beam_line() < BELOW_SCREEN {}
+    start_copper(copper.address);
     write_custom(DMACON, DMA_SET | DMA_NEEDED);
-
+    drop(before);
     let started = frames();
-    let prepared = started.wrapping_sub(preparing) & 0x00FF_FFFF;
     let busiest = day.play(
-        &mut copper_chip,
+        &mut copper,
         &mut layout,
         geometry,
         &mut planes,
         &mut sprites,
     );
     let elapsed = frames().wrapping_sub(started) & 0x00FF_FFFF;
-
-    // SAFETY: la lista del sistema, se graphics.library la dà, e Permit di exec.library.
-    let copinit = unsafe { read_volatile((graphics + COPINIT) as *const u32) };
-    if copinit != 0 {
-        start_copper(copinit);
-    }
-    write_custom(DMACON, DMA_NEEDED & !old_dma);
-    unsafe { call(exec, PERMIT, 0, 0, 0, 0) };
-    Some(Outcome {
+    // Prima il copper smette di leggere la memoria, poi la si restituisce.
+    drop(takeover);
+    Outcome {
         day,
-        prepared,
+        prepared: started.wrapping_sub(since) & 0x00FF_FFFF,
         elapsed,
         busiest,
-        chip_left,
-    })
+        chip_left: 0,
+    }
 }
 
 /// Fa eseguire al copper la lista all'indirizzo `list`, da subito.
@@ -537,15 +588,8 @@ struct Day {
 }
 
 impl Day {
-    fn new(
-        level: Level,
-        play: bool,
-        difficulty: Difficulty,
-        exec: u32,
-        total: Tally,
-        disk: Option<Disk>,
-    ) -> Self {
-        let level = difficulty.level(level);
+    fn new(stage: &Stage, play: bool, exec: u32, total: Tally, disk: Option<Disk>) -> Self {
+        let (level, difficulty) = (stage.level.clone(), stage.difficulty);
         let erased = vec![false; level.foods().len()];
         Self {
             simulation: Some(Simulation::new(level.clone(), difficulty.tuning())),

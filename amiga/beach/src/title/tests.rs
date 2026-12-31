@@ -309,5 +309,6 @@ fn given_start_pressed_when_leaping_then_the_dinoshark_goes_up_and_lands_where_i
         highest = highest.min(y);
     }
     assert!((125..140).contains(&highest), "{highest}");
-    assert_eq!(title.dinoshark().2.1, 171);
+    assert_eq!(title.dinoshark(), (Pose::Stand, true, (start, 171)));
+    assert!(title.begun());
 }
