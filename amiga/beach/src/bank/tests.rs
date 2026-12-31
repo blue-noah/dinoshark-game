@@ -165,3 +165,25 @@ fn given_a_bank_without_effects_when_looking_for_one_then_the_sprite_is_blank() 
             .any(|word| *word != 0)
     );
 }
+
+#[test]
+fn given_a_critter_leaving_from_the_top_when_cropping_it_then_the_rest_stays_and_the_drawing_comes_back()
+ {
+    let mut words: Vec<u16> = (0..).take(sprite::words(CRITTER_ROWS)).collect();
+    let before = words.clone();
+    // Fin dove il chipset ci arriva non cambia niente.
+    let (start, covered) = crop(&mut words, 0, CRITTER_ROWS, (40, -sprite::ABOVE), false);
+    assert_eq!((start, covered), (0, None));
+    words.clone_from(&before);
+
+    let (start, covered) = crop(&mut words, 0, CRITTER_ROWS, (40, -sprite::ABOVE - 5), false);
+    assert_eq!(start, 5 * sprite::ROW_WORDS);
+    let rows = i32::try_from(CRITTER_ROWS).unwrap();
+    let [first, second] = sprite::control(40, -sprite::ABOVE, rows - 5);
+    assert_eq!((words[start], words[start + 4]), (first, second));
+    // Dopo il controllo viene la riga numero 5 del disegno.
+    let data = start + sprite::CONTROL_WORDS;
+    assert_eq!(words[data..], before[data..]);
+    uncover(&mut words, covered.unwrap());
+    assert_eq!(words, before);
+}

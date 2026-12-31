@@ -21,22 +21,32 @@ fn shown(kind: Kind, x: i32) -> Shown {
 
 #[test]
 fn given_no_critters_when_casting_then_every_sprite_is_free() {
-    assert_eq!(cast([]), [None; SLOTS]);
+    assert_eq!(cast([], 0), [None; SLOTS]);
 }
 
 #[test]
 fn given_a_few_critters_when_casting_then_each_gets_the_next_sprite() {
-    let slots = cast([shown(CRAB, 1), shown(IMP, 2)]);
+    let slots = cast([shown(CRAB, 1), shown(IMP, 2)], 0);
     assert_eq!(slots, [Some(shown(CRAB, 1)), Some(shown(IMP, 2)), None]);
 }
 
 #[test]
 fn given_more_critters_than_sprites_when_casting_then_the_extra_ones_are_not_shown() {
-    let slots = cast((0..8).map(|x| shown(IMP, x)));
+    let slots = cast((0..8).map(|x| shown(IMP, x)), 0);
     assert_eq!(
         slots.map(|slot| slot.map(|shown| shown.x)),
         [0, 1, 2].map(Some)
     );
+}
+
+#[test]
+fn given_too_many_critters_when_casting_then_the_nearest_ones_are_shown_in_order() {
+    let places = |near| {
+        let all = [900, 100, 500, 420].map(|x| shown(IMP, x));
+        cast(all, near).map(|slot| slot.map(|shown| shown.x))
+    };
+    assert_eq!(places(500), [900, 500, 420].map(Some));
+    assert_eq!(places(200), [100, 500, 420].map(Some));
 }
 
 #[test]
@@ -45,7 +55,7 @@ fn given_twins_on_the_same_frame_when_casting_then_each_takes_its_own_frame() {
         frame: CRITTER_FRAMES - 1,
         ..shown(CRAB, x)
     };
-    let slots = cast([last(1), last(2), last(3)]);
+    let slots = cast([last(1), last(2), last(3)], 0);
     assert_eq!(
         slots.map(|slot| slot.map(|shown| (shown.frame, shown.x))),
         [Some((CRITTER_FRAMES - 1, 1)), Some((0, 2)), Some((1, 3))]
@@ -63,7 +73,7 @@ fn given_different_drawings_on_the_same_frame_when_casting_then_nothing_changes(
         ..shown(CRAB, 3)
     };
     let all = [shown(CRAB, 1), shown(demon, 2), left];
-    assert_eq!(cast(all), all.map(Some));
+    assert_eq!(cast(all, 0), all.map(Some));
 }
 
 #[test]

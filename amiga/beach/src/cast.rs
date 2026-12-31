@@ -38,15 +38,31 @@ impl Shown {
 pub const SPRITES: [usize; SLOTS] = [2, 4, 6];
 pub const SLOTS: usize = 3;
 
-/// Mette gli animaletti `critters` negli sprite liberi, nell'ordine in cui arrivano; quelli in più
-/// non si vedono.
+/// Mette gli animaletti `critters` negli sprite liberi, nell'ordine in cui arrivano. Se sono troppi si
+/// vedono i più vicini al punto `near`, dov'è il dinoshark: chi sta uscendo di lato non toglie il posto a
+/// chi gli sta accanto.
 ///
 /// Di ogni quadro c'è una copia sola in Chip, con la sua posizione dentro (vedi [`crate::bank`]): se
 /// due animaletti uguali ne vogliono lo stesso, il secondo prende il primo libero dopo.
 #[must_use]
-pub fn cast(critters: impl IntoIterator<Item = Shown>) -> [Option<Shown>; SLOTS] {
-    let mut slots = [None; SLOTS];
-    for (index, mut critter) in critters.into_iter().take(SLOTS).enumerate() {
+pub fn cast(critters: impl IntoIterator<Item = Shown>, near: i32) -> [Option<Shown>; SLOTS] {
+    let far = |critter: &Shown| (critter.x - near).abs();
+    let mut chosen = [None; SLOTS];
+    for critter in critters {
+        if let Some(free) = chosen.iter_mut().find(|slot| slot.is_none()) {
+            *free = Some(critter);
+            continue;
+        }
+        let farthest = (0..SLOTS).max_by_key(|slot| chosen[*slot].as_ref().map(far));
+        if let Some(out) =
+            farthest.filter(|slot| chosen[*slot].as_ref().map(far) > Some(far(&critter)))
+        {
+            chosen[out..].rotate_left(1);
+            chosen[SLOTS - 1] = Some(critter);
+        }
+    }
+    let mut slots: [Option<Shown>; SLOTS] = [None; SLOTS];
+    for (index, mut critter) in chosen.into_iter().flatten().enumerate() {
         while slots[..index]
             .iter()
             .flatten()

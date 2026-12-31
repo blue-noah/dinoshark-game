@@ -16,7 +16,7 @@ use crate::view::FINE;
 const LEFT: i32 = 128;
 const TOP: i32 = 0x2C;
 /// Quante righe sopra lo schermo può cominciare uno sprite: la parte di sopra non si vede.
-const ABOVE: i32 = 16;
+pub const ABOVE: i32 = 16;
 
 /// I punti di larghezza di uno sprite.
 pub const WIDTH: usize = 64;
@@ -105,8 +105,9 @@ pub fn move_to(buffer: &mut [u16], height: usize, x: i32, y: i32, attach: bool) 
     let rows = i32::try_from(height).unwrap_or(0);
     let wide = i32::try_from(WIDTH).unwrap_or(0);
     let visible = (FINE * (1 - wide)..FINE * crate::SCREEN_WIDTH).contains(&x)
-        && y >= -ABOVE
-        && y + rows <= crate::SCREEN_HEIGHT;
+        && (-ABOVE..crate::SCREEN_HEIGHT).contains(&y);
+    // Sotto lo schermo non si legge più niente: lo sprite finisce lì.
+    let rows = rows.min(crate::SCREEN_HEIGHT - y);
     let [first, second] = if visible { control(x, y, rows) } else { [0, 0] };
     buffer[..CONTROL_WORDS].fill(0);
     buffer[0] = first;

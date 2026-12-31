@@ -74,3 +74,4 @@
 | [0070](0070-acqua-con-il-copper-amiga.md) | L'acqua delle buche dell'Amiga la colora il copper |
 | [0071](0071-sole-luna-stelle-amiga.md) | Sole, luna e stelle nello sfondo dell'Amiga |
 | [0072](0072-quadro-intero-amiga.md) | Su Amiga ogni quadro si mostra tutto insieme |
+| [0073](0073-stack-e-animaletti-amiga.md) | Su Amiga lo stack è nostro e si vedono gli animaletti più vicini |

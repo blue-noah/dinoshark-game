@@ -53,6 +53,7 @@ use title::Exit;
 unsafe extern "C" {
     /// Chiama la funzione allo scostamento `offset` della libreria `base`, con quei registri.
     fn dinoshark_call(base: u32, offset: i32, d0: u32, d1: u32, a0: u32, a1: u32) -> u32;
+    fn dinoshark_on_stack(exec: u32, stack: *mut u32, function: extern "C" fn() -> i32) -> i32;
 }
 
 /// L'indirizzo 4 contiene la base di exec.library.
@@ -246,6 +247,8 @@ struct Sprites {
     bank: Bank,
     chip: Memory,
     shown: [usize; 8],
+    /// Quello che hanno coperto gli sprite tagliati in alto.
+    covered: [Option<bank::Covered>; 8],
 }
 
 impl Sprites {
@@ -260,9 +263,10 @@ impl Sprites {
     fn show(&mut self, first: usize, at: usize, rows: usize, place: (i32, i32)) {
         let length = sprite::words(rows);
         for piece in 0..2 {
-            let start = at + piece * length;
-            bank::move_to(self.chip.words(), start, rows, place, piece == 1);
+            let at = at + piece * length;
+            let (start, covered) = bank::crop(self.chip.words(), at, rows, place, piece == 1);
             self.shown[first + piece] = start;
+            self.covered[first + piece] = covered;
         }
     }
 
@@ -273,6 +277,15 @@ impl Sprites {
             at: self.bank.effect(scene.effect, scene.frame),
             rows: scene.effect.rows(),
             place: (scene.place.0 - scroll, scene.place.1 + lift),
+        }
+    }
+
+    /// Rimette i disegni interi, prima di mostrare un altro quadro.
+    fn restore(&mut self) {
+        for covered in &mut self.covered {
+            if let Some(covered) = covered.take() {
+                bank::uncover(self.chip.words(), covered);
+            }
         }
     }
 
@@ -335,9 +348,36 @@ fn arguments(exec: u32) -> alloc::vec::Vec<u8> {
     line
 }
 
-/// L'ingresso, chiamato da `AmigaDOS` come una funzione C.
+/// Lo stack del programma, in byte. Quello che dà `AmigaDOS` dipende da come si lancia, spesso 4 KB, e
+/// se non basta il programma scrive in silenzio sopra la memoria di altri (ADR 0073).
+const STACK_BYTES: usize = 48 * 1024;
+
+/// L'ingresso, chiamato da `AmigaDOS` come una funzione C: prende uno stack suo e ci lavora sopra.
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> i32 {
+    // SAFETY: l'indirizzo 4 contiene sempre la base di exec.library.
+    let exec = unsafe { read_volatile(EXEC_BASE) };
+    let Some(stack) = Memory::any(exec, STACK_BYTES) else {
+        print(b"Dinoshark: not enough memory\n\0", 0, 0);
+        return 20;
+    };
+    let end = stack.address + u32::try_from(STACK_BYTES).unwrap_or(0);
+    // La `StackSwapStruct`: l'inizio e la fine dello stack, e la cima.
+    let mut swap = [stack.address, end, end];
+    // SAFETY: lo stack è nostro finché `stack` vive, e `run` torna prima.
+    let code = unsafe { dinoshark_on_stack(exec, swap.as_mut_ptr(), run) };
+    // La memoria arriva a zero: la prima parola diversa è il punto più basso toccato.
+    let untouched = stack.longs().iter().take_while(|long| **long == 0).count();
+    print(
+        b"spiaggia: stack usato %ld byte su %ld\n\0",
+        u32::try_from(STACK_BYTES - 4 * untouched).unwrap_or(0),
+        u32::try_from(STACK_BYTES).unwrap_or(0),
+    );
+    code
+}
+
+/// Tutto il programma.
+extern "C" fn run() -> i32 {
     let Ok(level) = Level::from_ascii(LEVEL) else {
         print(b"Dinoshark: unreadable level\n\0", 0, 0);
         return 20;
@@ -1138,6 +1178,7 @@ impl Day {
         if self.dawn.is_some() {
             self.pool.light(&MOMENTS, 0);
         }
+        sprites.restore();
         for first in (0..8).step_by(2) {
             sprites.hide(first);
         }
@@ -1183,6 +1224,7 @@ impl Day {
         let Some(Picture { aim, sky, pairs }) = self.next.take() else {
             return;
         };
+        sprites.restore();
         for (first, pair) in (0..8).step_by(2).zip(pairs) {
             match pair {
                 Some(Pair { at, rows, place }) => sprites.show(first, at, rows, place),
@@ -1253,30 +1295,30 @@ impl Day {
         // Ogni animaletto, centrato su `x`, poggia l'ultima riga del suo disegno sulla riga sopra
         // `feet`.
         let time = self.frames;
+        let (width, height) = (
+            FINE * i32::try_from(CRITTER_WIDTH).unwrap_or(0),
+            i32::try_from(CRITTER_ROWS).unwrap_or(0),
+        );
         let critters = simulation.critters().iter().enumerate();
         let shown = critters.filter_map(|(index, critter)| {
             let (x, feet) = fine_point(self.motion.critter(index, critter.position, part));
-            let (width, height) = (
-                FINE * i32::try_from(CRITTER_WIDTH).unwrap_or(0),
-                i32::try_from(CRITTER_ROWS).unwrap_or(0),
-            );
             let facing_right = critter.direction >= 0;
             let frame = critter_frame(critter.species, x / FINE, facing_right, time);
             let (x, feet) = (x - scroll, feet + lift);
-            (-width / 2..FINE * crate::SCREEN_WIDTH + width / 2)
-                .contains(&x)
-                .then_some(Shown {
-                    kind: Kind {
-                        species: critter.species,
-                        demonic: critter.demonic,
-                    },
-                    frame,
-                    x: x - width / 2,
-                    y: feet - height,
-                    facing_right,
-                })
+            let seen = (-width / 2..FINE * crate::SCREEN_WIDTH + width / 2).contains(&x)
+                && (0..crate::SCREEN_HEIGHT + height).contains(&feet);
+            seen.then_some(Shown {
+                kind: Kind {
+                    species: critter.species,
+                    demonic: critter.demonic,
+                },
+                frame,
+                x: x - width / 2,
+                y: feet - height,
+                facing_right,
+            })
         });
-        let slots = cast(shown);
+        let slots = cast(shown, x - scroll - width / 2);
         let visible = self.effects.visible(simulation);
         let day: [Option<Scene>; 3] = self.effects.day((x, feet));
         let view = (scroll, lift);
