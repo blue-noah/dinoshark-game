@@ -60,8 +60,8 @@ Sullo schermo ci sono circa 450 colori insieme, contati su una schermata dell'em
 Riscrivere tutti i colori a ogni quadro costava 28 ms sull'A1200 di serie: adesso delle lettere si
 toccano solo le righe con il riflesso, e lì mare e START si aggiornano un quadro ciascuno.
 
-Il disegno pesa 86 KB nel programma. Sull'A1200 di serie, che ha solo Chip, durante il gioco ne restano
-303 KB invece di 416. I quadri persi nella giornata del pilota restano zero; la riga più tarda è 290,
+Il disegno pesa 86 KB nel programma, i passi delle lettere 56. Sull'A1200 di serie, che ha solo Chip, durante il gioco ne restano
+227 KB invece di 416, suono compreso. I quadri persi nella giornata del pilota restano zero; la riga più tarda è 290,
 con il suono (ADR 0064). Con la schermata e il livello insieme ne restano 60 KB.
 
 ## Conseguenze
