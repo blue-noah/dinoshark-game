@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 use dinoshark_core::Difficulty;
 
 use crate::art::title::{
-    LETTER_LINES, LETTER_RAMPS, RAINBOW_CYCLE, SKY, START_LINES, START_RAMP, STILL, SWELL,
+    LETTER_LINES, LETTER_RAMPS, RAINBOW, SKY, START_LINES, START_RAMP, STILL, SWELL,
 };
 use crate::art::{Pose, SPRITE_COLORS, halves};
 use crate::copper::{END, register};
@@ -30,7 +30,7 @@ const PLANE_BYTES: usize = ROW_BYTES * LINES;
 pub const BYTES: usize = PLANE_BYTES * PLANES;
 
 /// Dove sta la scritta della difficoltà: il primo byte di ogni riga, la prima riga, i byte e le righe.
-const LABEL_LEFT: usize = 10;
+const LABEL_LEFT: usize = 13;
 const LABEL_TOP: usize = 242;
 const LABEL_BYTES: usize = 14;
 const LABEL_ROWS: usize = 13;
@@ -38,8 +38,7 @@ const LABEL_ROWS: usize = 13;
 /// I posti della tavolozza, come in `title.py`.
 const LETTERS: usize = 1;
 const SEA: usize = 10;
-const HALO: usize = 13;
-const RAINBOW: usize = 32;
+const RAINBOW_AT: usize = 32;
 const SPRITES: usize = 64;
 const MEADOW: usize = 80;
 const GLINTS: usize = 96;
@@ -50,10 +49,10 @@ const STILL_AT: usize = 112;
 const LEFT_LETTERS: usize = 4;
 /// Il mare: la prima riga e i tre toni, con la luce che prendono sull'onda.
 const SEA_TOP: usize = 139;
-const SEA_TONES: [u32; 3] = [0x07_79B4, 0x08_BCD6, 0x66_ECF0];
+const SEA_TONES: [u32; 3] = [0x02_8CBC, 0x05_C0D6, 0x63_EBEF];
 const SEA_LIGHT: u32 = 0xB8_FBFF;
-const GLINT_TONES: [u32; 2] = [0x4F_DCEA, 0xFF_FFFF];
-const MEADOW_TONES: [u32; 2] = [0x86_C83E, 0xC2_EC66];
+const GLINT_TONES: [u32; 2] = [0xA8_F6F8, 0xFF_FFFF];
+const MEADOW_TONES: [u32; 2] = [0x8F_D043, 0xC8_F272];
 const WHITE: u32 = 0xFF_FFFF;
 
 /// La prima riga della finestra PAL.
@@ -86,8 +85,10 @@ type Halves = (u16, u16);
 const GLOW: usize = 9;
 const START_GLOW: usize = 16;
 const SEA_LEVELS: usize = 32;
+/// I passi di luce di una riga dell'arcobaleno, e ogni quanti quadri doppi la luce lo attraversa.
+const RAINBOW_GLOW: usize = 8;
+const RAINBOW_WAVE: usize = 110;
 /// I colori di un giro: più dei posti, così scorre dolcemente.
-const RAINBOW_TURN: usize = 32 * 4;
 const TURN: usize = 64;
 
 /// Tutti i colori che servono, calcolati una volta sola: a ogni quadro si copiano e basta.
@@ -95,7 +96,7 @@ pub struct Shades {
     letters: [Vec<[Halves; GLOW]>; LETTER_LINES.len()],
     start: Vec<[Halves; START_GLOW]>,
     sea: [[Halves; SEA_LEVELS]; SEA_TONES.len()],
-    rainbow: [Halves; RAINBOW_TURN],
+    rainbow: [[Halves; RAINBOW_GLOW]; RAINBOW.len()],
     glints: [Halves; TURN],
     meadow: [Halves; TURN],
 }
@@ -140,14 +141,13 @@ impl Default for Shades {
             start: glowing(START_RAMP, START_LINES, 220),
             sea: SEA_TONES.map(|tone| {
                 core::array::from_fn(|step| {
-                    halves(mix(tone, SEA_LIGHT, part(step * 84, SEA_LEVELS - 1)))
+                    halves(mix(tone, SEA_LIGHT, part(step * 36, SEA_LEVELS - 1)))
                 })
             }),
-            rainbow: core::array::from_fn(|step| {
-                let at = part(256 * step * RAINBOW_CYCLE.len(), RAINBOW_TURN);
-                let (from, along) = ((at >> 8) as usize, at & 0xFF);
-                let next = RAINBOW_CYCLE[(from + 1) % RAINBOW_CYCLE.len()];
-                halves(mix(RAINBOW_CYCLE[from], next, along))
+            rainbow: RAINBOW.map(|colour| {
+                core::array::from_fn(|glow| {
+                    halves(mix(colour, WHITE, part(glow * 154, RAINBOW_GLOW - 1)))
+                })
             }),
             glints: round(GLINT_TONES, 2),
             meadow: round(MEADOW_TONES, 3),
@@ -304,8 +304,6 @@ impl Layout {
         let mut late = Vec::new();
         if let Some(sky) = SKY.get(line) {
             early.push((0, *sky, Live::Fixed));
-            // Il bordo morbido dell'arcobaleno è metà cielo e metà bianco.
-            early.push((HALO, mix(*sky, WHITE, 128), Live::Fixed));
         }
         for (letter, (top, bottom)) in LETTER_LINES.into_iter().enumerate() {
             if (top..bottom).contains(&line) {
@@ -410,9 +408,12 @@ impl Layout {
     /// I colori in giro: arcobaleno, riflessi e prato.
     fn turn(&self, words: &mut [u16], shades: &Shades, frame: u32) {
         let step = usize::try_from(frame).unwrap_or(0);
-        for index in 0..32 {
-            let at = (4 * index + RAINBOW_TURN - step * 4 / 3 % RAINBOW_TURN) % RAINBOW_TURN;
-            self.palette[RAINBOW + index].put(words, shades.rainbow[at]);
+        // Le fasce restano al loro posto: una luce le attraversa da dentro a fuori, e poi riposa.
+        let gone = step / 2 % RAINBOW_WAVE;
+        for (index, shades) in shades.rainbow.iter().enumerate() {
+            let far = (index + gone).abs_diff(RAINBOW.len() + RAINBOW_GLOW - 2);
+            let glow = (RAINBOW_GLOW - 1).saturating_sub(far);
+            self.palette[RAINBOW_AT + index].put(words, shades[glow]);
         }
         for index in 0..16 {
             let turn = |speed: usize| (4 * index + TURN - step / speed % TURN) % TURN;
@@ -474,12 +475,12 @@ const LABEL: Patch = Patch {
     bytes: LABEL_BYTES,
     rows: LABEL_ROWS,
 };
-/// L'icona del suono, in alto a destra come nel gioco per computer.
+/// Il tasto M e l'icona del suono, in alto a destra come nel gioco per computer.
 const ICON: Patch = Patch {
-    left: 37,
-    top: 6,
-    bytes: 2,
-    rows: 14,
+    left: 35,
+    top: 5,
+    bytes: 4,
+    rows: 15,
 };
 
 impl Patch {
@@ -637,16 +638,16 @@ impl Title {
     pub fn twinkle(&self) -> Option<(usize, (i32, i32))> {
         // Sui riflessi delle lettere e di START, in ordine sparso.
         const SPOTS: [(i32, i32); 10] = [
-            (22, 51),
-            (221, 46),
-            (120, 45),
-            (275, 51),
-            (76, 45),
-            (74, 211),
-            (178, 42),
-            (60, 45),
-            (247, 47),
-            (151, 42),
+            (17, 43),
+            (219, 37),
+            (108, 37),
+            (280, 42),
+            (67, 39),
+            (103, 210),
+            (174, 36),
+            (53, 40),
+            (246, 38),
+            (144, 36),
         ];
         const STAGES: [usize; 7] = [0, 1, 2, 2, 2, 1, 0];
         let stage = usize::try_from(self.frame % 32 / 3).unwrap_or(0);

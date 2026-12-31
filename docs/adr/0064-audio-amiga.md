@@ -21,7 +21,7 @@ già poco tempo libero in ogni quadro.
 - **Il DMA dei canali non si ferma mai:** un'onda nuova comincia alla fine del giro di quella di prima.
   Ogni canale parte già con un'onda: senza, leggerebbe per secondi memoria a caso.
 - **M o V spengono e riaccendono il suono,** anche durante il gioco; nella schermata iniziale anche giù con
-  il joystick. L'icona sta in alto a destra nella schermata iniziale. Durante il gioco non c'è: gli sprite
+  il joystick. L'icona sta in alto a destra nella schermata iniziale, con accanto il disegno del tasto M. Durante il gioco non c'è: gli sprite
   servono tutti al dinoshark e agli animaletti.
 - **La scelta si salva** con i conti, nella stessa riga del gioco per computer, a fine giornata o all'uscita.
   I salvataggi di prima valgono ancora, con il suono acceso.

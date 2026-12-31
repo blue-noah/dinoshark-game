@@ -14,14 +14,14 @@ Deve però girare anche su quello di serie, e lasciare spazio all'audio.
 
 - **Otto bitplane, un playfield, e il copper che cambia i colori a ogni riga.** I posti da 0 a 31 sono
   vivi: cielo, interno delle nove lettere, toni del mare e START hanno un colore diverso per riga.
-- **I colori girano.** Arcobaleno, riflessi del mare e prato hanno i punti fermi e la tavolozza che
-  scorre; sulle lettere e su START passa un riflesso.
+- **La luce si muove, i colori no.** Una luce attraversa le fasce dell'arcobaleno, il titolo e START; i
+  riflessi del mare lampeggiano e sul prato si accendono i fili d'erba al vento. Facendo girare i colori
+  l'arcobaleno perdeva il suo ordine, e non sembrava più un arcobaleno.
 - **I cambi cadono dove non si vedono:** nel margine prima della riga; le quattro lettere di sinistra
   a metà della riga prima, quando il pennello le ha già passate.
-- **Contorni netti, e un passo solo di antialias.** `art/pixellab/title/title.py` parte dalle lettere
-  di PixelLab, le rende lisce e calcola contorno e smusso a otto volte la risoluzione; poi ogni punto
-  prende un colore solo. Di misto c'è un passo, tra l'interno delle lettere e il contorno. Con
-  l'antialias ovunque, fondale compreso, la schermata sembrava sfocata accanto al resto del gioco.
+- **Tutto a punti netti, senza antialias.** Il fondale è quello di PixelLab, punto per punto. Le lettere
+  nascono dallo scheletro di quelle per computer, con un tratto più sottile: contorno, spessore, un filo
+  di luce e uno d'ombra. Levigate e gonfie, come nella prima versione, stonavano con il fondale.
 - **Niente HAM8.** Ogni punto dipende da quello alla sua sinistra: con i colori che cambiano la riga
   si sporcherebbe.
 - **Dinoshark, granchio, barca e scintille sono sprite**, quattro coppie agganciate.
@@ -42,9 +42,9 @@ Copperline, venti secondi di schermata. La riga più tarda è su 313.
 | | 68030 con 4 MB di Fast | A1200 di serie |
 | --- | --- | --- |
 | Quadri persi su 1000 | 0 | 7, mentre si prepara il livello |
-| Riga più tarda, senza contare il livello | 48 | 174 |
-| Schermata visibile dopo, in quadri | 13 | 46 |
-| Livello pronto al quadro | 42 | 298 |
+| Riga più tarda, senza contare il livello | 51 | 184 |
+| Schermata visibile dopo, in quadri | 13 | 47 |
+| Livello pronto al quadro | 43 | 302 |
 
 Da START al gioco, sull'A1200 di serie: 36 quadri, quanto il salto, se il livello è pronto; 158 premendo
 appena compare la schermata; 111 cambiando difficoltà subito prima.
