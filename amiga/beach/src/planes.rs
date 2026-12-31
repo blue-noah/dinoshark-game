@@ -8,7 +8,7 @@
 
 use dinoshark_core::{Level, Tile};
 
-use crate::art::{Stamp, symbol, tile_stamp};
+use crate::art::{Stamp, symbol, tile_stamp, water_stamp};
 use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 use crate::{bed, pantry};
@@ -122,6 +122,14 @@ pub const fn planar<const ROWS: usize, const WORDS: usize>(
 
 /// Disegna tutto il livello, letto e cibi compresi, in `planes`, che è vuoto e lungo [`Geometry::bytes`].
 pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
+    // Prima l'acqua: i ponti ci passano sopra.
+    for pit in level.pits() {
+        for x in pit.left..pit.right {
+            for y in 0..=pit.top {
+                paint_stamp(planes, geometry, x, y, water_stamp(x, pit.top - y));
+            }
+        }
+    }
     for y in 0..level.height() {
         for x in 0..level.width() {
             if let Some(stamp) = tile_stamp(level, x, y) {

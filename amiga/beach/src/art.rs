@@ -9,6 +9,7 @@ use dinoshark_core::{Level, Species, Tile};
 
 pub mod board;
 mod drawings;
+mod water;
 
 pub use drawings::{
     BACKGROUND_COLORS, BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, BED, FOODS, HORIZON_LINE,
@@ -166,6 +167,30 @@ static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_V
 static BRIDGE_WORDS: TileWords<2> = variants(&drawings::BRIDGE, 0, false);
 static BRIDGE_START_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, false);
 static BRIDGE_FINISH_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, true);
+
+/// L'acqua delle buche: in cima e sotto, nelle caselle pari e nelle dispari.
+static WATER_WORDS: [[TileWords<2>; 2]; 2] = [
+    [
+        variants(&water::SURFACE[0], 0, false),
+        variants(&water::SURFACE[1], 0, false),
+    ],
+    [
+        variants(&water::DEPTH[0], 0, false),
+        variants(&water::DEPTH[1], 0, false),
+    ],
+];
+
+/// L'acqua di una buca nella colonna `x`, `depth` caselle sotto quella in cima (ADR 0061).
+#[must_use]
+pub fn water_stamp(x: i32, depth: i32) -> Stamp {
+    let half = usize::from(x.rem_euclid(2) == 1);
+    let (rows, below) = if depth == 0 {
+        (&water::SURFACE[half], 0)
+    } else {
+        (&water::DEPTH[half], 1)
+    };
+    Stamp::new(rows, (0, 0), false, &WATER_WORDS[below][half])
+}
 
 /// La variante della casella di terra `(x, y)`: cambia in modo irregolare, perché non si veda un
 /// motivo che si ripete.

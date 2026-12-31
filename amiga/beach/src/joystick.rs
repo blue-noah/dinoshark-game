@@ -139,9 +139,19 @@ impl Keyboard {
 /// La riga di comando chiede di giocare e basta, senza pilota automatico: contiene `gioca`.
 #[must_use]
 pub fn wants_play(arguments: &[u8]) -> bool {
+    has_word(arguments, b"gioca")
+}
+
+/// La riga di comando chiede il gioco più facile, con le buche chiuse dai ponti: contiene `facile`.
+#[must_use]
+pub fn wants_easy(arguments: &[u8]) -> bool {
+    has_word(arguments, b"facile")
+}
+
+fn has_word(arguments: &[u8], wanted: &[u8]) -> bool {
     arguments
         .split(u8::is_ascii_whitespace)
-        .any(|word| word.eq_ignore_ascii_case(b"gioca"))
+        .any(|word| word.eq_ignore_ascii_case(wanted))
 }
 
 #[cfg(test)]
