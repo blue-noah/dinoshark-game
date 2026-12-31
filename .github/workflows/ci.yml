@@ -32,6 +32,12 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Tests of the anonymous statistics
+        run: node --test web/tests/stats.test.mjs
 
   # Copertura al 100%; esclusi solo i main.rs, che collegano soltanto l'avvio (ADR 0006).
   test:
