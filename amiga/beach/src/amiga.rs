@@ -27,6 +27,7 @@ use crate::motion::Motion;
 use crate::pantry::{Change, Table};
 use crate::pilot::Pilot;
 use crate::planes::Geometry;
+use crate::pool::Pool;
 use crate::scoreboard::{self, Board, Evening, Item, Task};
 use crate::sound::Cue;
 use crate::sprite;
@@ -646,6 +647,8 @@ struct Day {
     moment: Option<usize>,
     /// Il momento verso cui stanno andando i colori, e la prossima parte da cambiare.
     lighting: Option<(usize, usize)>,
+    /// I colori dell'acqua delle buche.
+    pool: Pool,
     ticks: u32,
     exec: u32,
     /// La lista del copper, in Chip.
@@ -683,6 +686,7 @@ impl Day {
         let (level, difficulty) = (stage.level.clone(), stage.difficulty);
         let erased = vec![false; level.foods().len()];
         let effects = Effects::new(&level);
+        let pool = Pool::new(&level);
         // Prima della giornata: l'arena è una pila, e la giornata si rifà ogni mattina.
         let mut motion = Motion::new(level.critters().len());
         let simulation = Simulation::new(level.clone(), difficulty.tuning());
@@ -708,6 +712,7 @@ impl Day {
             night: 0,
             moment: None,
             lighting: None,
+            pool,
             ticks: 0,
             exec,
             list: 0,
@@ -1066,8 +1071,13 @@ impl Day {
                 lift: 0,
                 background: self.background,
                 back: backdrop::fetches(scroll, self.frames),
+                water: false,
             },
         );
+        // Dietro al riepilogo l'acqua torna del colore del mattino.
+        if self.dawn.is_some() {
+            self.pool.light(&MOMENTS, 0);
+        }
         for first in (0..8).step_by(2) {
             sprites.hide(first);
         }
@@ -1125,6 +1135,7 @@ impl Day {
         let scroll = camera(x, self.level.width());
         // Lo schermo sale quando il dinoshark arriva in alto: tutto scende di `lift` righe.
         let lift = view::lift(feet - SPRITE_ROWS, geometry.room());
+        let water = self.pool.in_view(scroll);
         copper::aim(
             copper.words(),
             layout,
@@ -1135,6 +1146,7 @@ impl Day {
                 lift,
                 background: self.background,
                 back: backdrop::fetches(scroll, self.frames),
+                water,
             },
         );
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
@@ -1179,8 +1191,14 @@ impl Day {
         // Con due passi di gioco nello stesso quadro la luce aspetta il prossimo: insieme sull'A1200 di
         // serie prendono quasi tutto il tempo.
         if ticks < 2 || self.night > 0 {
+            // L'acqua cambia luce dopo tutto il resto: una cosa per quadro.
+            if self.lighting.is_none() && self.moment == Some(moment) || self.moment.is_none() {
+                self.pool.light(&MOMENTS, moment);
+            }
             self.light(copper, layout, moment);
         }
+        self.pool
+            .show(copper.words(), layout, (lift, water), self.frames);
         let view = (scroll, lift);
         // Le coppie più basse stanno davanti: prima gli effetti, se gli animaletti gliene lasciano,
         // poi il dinoshark, poi gli animaletti.
