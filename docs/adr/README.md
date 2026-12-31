@@ -63,3 +63,4 @@
 | [0059](0059-impronte-e-regole-di-sicurezza.md) | Impronte nei nomi di disegni e livelli, e regole di sicurezza della pagina |
 | [0060](0060-cielo-sopra-le-piattaforme-amiga.md) | Il cielo sopra le piattaforme più alte dell'Amiga |
 | [0061](0061-acqua-nelle-buche-e-gioco-facile.md) | L'acqua nelle buche dell'Amiga, e i ponti per il gioco più facile |
+| [0062](0062-schermata-iniziale-e-difficolta.md) | La schermata iniziale, la difficoltà e l'interruttore del suono |

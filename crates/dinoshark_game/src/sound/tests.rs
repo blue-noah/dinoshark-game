@@ -292,3 +292,61 @@ fn given_a_chime_asked_by_the_recap_when_a_frame_runs_then_it_plays() {
     let expected = app.world().resource::<Sounds>().of(Cue::Purify).unwrap();
     assert_eq!(playing(&mut app), [expected]);
 }
+
+#[test]
+fn given_the_title_music_when_rendering_it_then_it_is_eight_bars_long_soft_and_loops_without_clicks()
+ {
+    let samples = render(&music());
+
+    let seconds = samples.len() as f32 / SAMPLE_RATE.get() as f32;
+    assert!((seconds - 32.0 * BEAT).abs() < 0.01, "{seconds}");
+    assert!(
+        samples.iter().all(|sample| sample.abs() < 1.0),
+        "non satura"
+    );
+    assert!(samples.iter().any(|sample| sample.abs() > 0.2));
+    assert!(samples[0].abs() < 0.05 && samples.last().unwrap().abs() < 0.01);
+}
+
+#[test]
+fn given_the_title_when_frames_run_then_its_music_loops_once_and_stops_when_the_game_starts() {
+    let mut app = app();
+    app.insert_resource(TitleScreen::opening());
+    app.update();
+    app.update();
+
+    let loops: Vec<bool> = app
+        .world_mut()
+        .query_filtered::<&PlaybackSettings, With<Music>>()
+        .iter(app.world())
+        .map(|settings| matches!(settings.mode, PlaybackMode::Loop))
+        .collect();
+    assert_eq!(loops, [true]);
+
+    app.insert_resource(TitleScreen::default());
+    app.update();
+
+    assert_eq!(playing(&mut app), [] as [Handle<Tone>; 0]);
+}
+
+#[test]
+fn given_the_sound_off_when_something_happens_then_nothing_plays_not_even_what_was_playing_nor_later()
+ {
+    let mut app = app();
+    app.world_mut().write_message(Chime(Cue::Purify));
+    app.update();
+    assert_eq!(playing(&mut app).len(), 1);
+
+    app.world_mut().resource_mut::<Preferences>().0.muted = true;
+    app.world_mut().write_message(Chime(Cue::Plate));
+    app.update();
+    assert_eq!(playing(&mut app), [] as [Handle<Tone>; 0]);
+
+    app.world_mut().resource_mut::<Preferences>().0.muted = false;
+    app.update();
+    assert_eq!(
+        playing(&mut app),
+        [] as [Handle<Tone>; 0],
+        "niente arretrati"
+    );
+}

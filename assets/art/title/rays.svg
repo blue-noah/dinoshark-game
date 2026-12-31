@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<radialGradient id="raggi" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="256"><stop offset="0" stop-color="#fff7cf" stop-opacity=".75"/><stop offset=".5" stop-color="#fff3c0" stop-opacity=".3"/><stop offset="1" stop-color="#fff3c0" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M256 256L511.1 234.3 511.1 277.7Z" fill="url(#raggi)"/>
+<path d="M256 256L499.1 336.2 470.3 396Z" fill="url(#raggi)"/>
+<path d="M256 256L448 425.3 378.3 480.9Z" fill="url(#raggi)"/>
+<path d="M256 256L333.9 499.8 291.6 509.5Z" fill="url(#raggi)"/>
+<path d="M256 256L231.9 510.9 167.2 496.1Z" fill="url(#raggi)"/>
+<path d="M256 256L133.7 480.9 64 425.3Z" fill="url(#raggi)"/>
+<path d="M256 256L35.6 386.3 16.8 347.1Z" fill="url(#raggi)"/>
+<path d="M256 256L2.2 289.2 2.2 222.8Z" fill="url(#raggi)"/>
+<path d="M256 256L9.5 186.8 48.2 106.5Z" fill="url(#raggi)"/>
+<path d="M256 256L80 70.1 114 43Z" fill="url(#raggi)"/>
+<path d="M256 256L167.2 15.9 231.9 1.1Z" fill="url(#raggi)"/>
+<path d="M256 256L268.6 0.3 355.5 20.1Z" fill="url(#raggi)"/>
+<path d="M256 256L398 43 432 70.1Z" fill="url(#raggi)"/>
+<path d="M256 256L470.3 116 499.1 175.8Z" fill="url(#raggi)"/>
+</svg>

@@ -515,3 +515,15 @@ fn given_the_controls_shown_when_the_evening_recap_is_up_then_they_step_aside() 
 
     assert_eq!(root_visibility(&mut app), Visibility::Hidden);
 }
+
+#[test]
+fn given_a_finger_on_the_sound_icon_when_following_it_then_the_dinoshark_does_not_jump() {
+    let screen = Screen::new(Vec2::new(800.0, 400.0), SafeArea::default());
+    let icon = screen.sound_button();
+    let mut controls = TouchControls::default();
+
+    controls.follow(&[finger(1, icon.into(), icon.into())], &screen);
+
+    assert!(!controls.intent().jump);
+    assert!(screen.on_sound_button(icon) && !screen.on_map_button(icon));
+}

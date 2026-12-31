@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 474 122">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-8" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#fff3d6"/><stop offset="1" stop-color="#ffd99a"/></linearGradient>
+</defs>
+<g transform="translate(22 27)"><path d="M0 76V0L43 76V0" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(92 27)"><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(173 27)"><path d="M0 76V0H20C54 0 54 41 20 41H0M22 41L46 76" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(246 27)"><path d="M0 76V0L29 46L58 0V76" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(331 27)"><path d="M0 76L28 0L56 76M10 55H46" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(414 27)"><path d="M0 0V76H38" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(22 22)"><path d="M0 76V0L43 76V0" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(92 22)"><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(173 22)"><path d="M0 76V0H20C54 0 54 41 20 41H0M22 41L46 76" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(246 22)"><path d="M0 76V0L29 46L58 0V76" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(331 22)"><path d="M0 76L28 0L56 76M10 55H46" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(414 22)"><path d="M0 0V76H38" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(22 22)"><path d="M0 76V0L43 76V0" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(92 22)"><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(173 22)"><path d="M0 76V0H20C54 0 54 41 20 41H0M22 41L46 76" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(246 22)"><path d="M0 76V0L29 46L58 0V76" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(331 22)"><path d="M0 76L28 0L56 76M10 55H46" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(414 22)"><path d="M0 0V76H38" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

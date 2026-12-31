@@ -34,7 +34,10 @@ impl Simulation {
         let critters = level
             .critters()
             .iter()
-            .map(|(tile, species)| Critter::new(*species, *tile))
+            .map(|(tile, species)| Critter {
+                pace: tuning.critter_pace,
+                ..Critter::new(*species, *tile)
+            })
             .collect();
         Self {
             level,
@@ -316,6 +319,20 @@ mod tests {
 
     fn right() -> Intent {
         Intent::new(Horizontal::Right, false)
+    }
+
+    #[test]
+    fn given_a_faster_pace_when_starting_the_day_then_every_critter_has_it() {
+        let level = Level::from_ascii("S.G.L\n#####").unwrap();
+        let tuning = Tuning {
+            critter_pace: Fixed::ratio(3, 2),
+            ..Tuning::default()
+        };
+
+        let day = Simulation::new(level, tuning);
+
+        let paces: Vec<Fixed> = day.critters().iter().map(|critter| critter.pace).collect();
+        assert_eq!(paces, vec![Fixed::ratio(3, 2); 2]);
     }
 
     #[test]

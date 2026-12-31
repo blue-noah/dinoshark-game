@@ -1,7 +1,9 @@
 //! La giornata in corso: lo shell fa avanzare la simulazione del core a passo fisso (ADR 0003).
 
 use bevy::prelude::*;
-use dinoshark_core::{Event, Intent, Level, Progress, Rainbow, Simulation, Tally, Tuning};
+use dinoshark_core::{
+    Difficulty, Event, Intent, Level, Progress, Rainbow, Simulation, Tally, Tuning,
+};
 
 use crate::level_asset::{LevelSource, Levels};
 use crate::place::Place;
@@ -27,7 +29,13 @@ impl Day {
     /// Una giornata appena iniziata su `level`.
     #[must_use]
     pub fn new(level: Level) -> Self {
-        let simulation = Simulation::new(level, Tuning::default());
+        Self::with_tuning(level, Tuning::default())
+    }
+
+    /// Una giornata appena iniziata su `level`, con i parametri `tuning`.
+    #[must_use]
+    pub fn with_tuning(level: Level, tuning: Tuning) -> Self {
+        let simulation = Simulation::new(level, tuning);
         let previous_position = simulation.dinoshark().position.to_vec2();
         let previous_critters = critter_positions(&simulation);
         Self {
@@ -69,6 +77,10 @@ pub struct Journey(pub Progress);
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Totals(pub Tally);
 
+/// Quanto è difficile il gioco, scelto nella schermata iniziale: vale per tutti i livelli.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Challenge(pub Difficulty);
+
 /// La giornata è ferma: per esempio mentre si guarda la mappa dei mondi.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Paused(pub bool);
@@ -94,6 +106,7 @@ impl Plugin for DayPlugin {
             .init_resource::<Place>()
             .init_resource::<Journey>()
             .init_resource::<Totals>()
+            .init_resource::<Challenge>()
             .init_resource::<Paused>()
             .add_message::<DayEvent>()
             .add_message::<WorldChosen>()
@@ -104,7 +117,10 @@ impl Plugin for DayPlugin {
                 (
                     start_day_from_level.run_if(resource_exists::<Levels>),
                     start_chosen_world.run_if(on_message::<WorldChosen>),
-                ),
+                    start_again
+                        .run_if(resource_changed::<Challenge>.and_then(resource_exists::<Day>)),
+                )
+                    .chain(),
             )
             .add_systems(
                 FixedUpdate,
@@ -116,6 +132,10 @@ impl Plugin for DayPlugin {
 }
 
 /// Inizia una giornata quando il livello è caricato o quando il suo file cambia.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "la giornata nasce dal posto, dai progressi e dalla difficoltà"
+)]
 fn start_day_from_level(
     mut commands: Commands,
     mut asset_events: MessageReader<AssetEvent<LevelSource>>,
@@ -123,6 +143,7 @@ fn start_day_from_level(
     levels: Res<Levels>,
     place: Res<Place>,
     journey: Res<Journey>,
+    challenge: Res<Challenge>,
     mut started: MessageWriter<DayStarted>,
 ) {
     let variant = Place::variant_of_day(journey.0.days_completed());
@@ -136,7 +157,7 @@ fn start_day_from_level(
         };
         match Level::from_ascii(&source.0) {
             Ok(level) => {
-                commands.insert_resource(Day::new(serve(level, *place, &journey.0)));
+                commands.insert_resource(begin(level, *place, &journey.0, challenge.0));
                 started.write(DayStarted);
             }
             Err(error) => error!("livello non valido: {error}"),
@@ -147,6 +168,30 @@ fn start_day_from_level(
 /// Il livello apparecchiato con i cibi del posto nel mondo in corso.
 fn serve(level: Level, place: Place, progress: &Progress) -> Level {
     level.serve(&place.menu(progress.world()))
+}
+
+/// Una giornata nuova sul livello `level`, apparecchiato e alla difficoltà scelta.
+fn begin(level: Level, place: Place, progress: &Progress, difficulty: Difficulty) -> Day {
+    let level = difficulty.level(serve(level, place, progress));
+    Day::with_tuning(level, difficulty.tuning())
+}
+
+/// La difficoltà è cambiata: la giornata in corso ricomincia, senza toccare i progressi.
+fn start_again(
+    mut day: ResMut<Day>,
+    challenge: Res<Challenge>,
+    place: Res<Place>,
+    journey: Res<Journey>,
+    levels: Option<Res<Levels>>,
+    sources: Option<Res<Assets<LevelSource>>>,
+    mut started: MessageWriter<DayStarted>,
+) {
+    let variant = Place::variant_of_day(journey.0.days_completed());
+    // Senza il livello com'è disegnato non si può cambiare difficoltà.
+    if let Some(level) = level_of(*place, variant, levels.as_deref(), sources.as_deref()) {
+        *day = begin(level, *place, &journey.0, challenge.0);
+        started.write(DayStarted);
+    }
 }
 
 /// Il livello numero `variant` di un posto, se è già caricato e valido.
@@ -178,10 +223,15 @@ pub(crate) fn tomorrow(
 }
 
 /// Porta il giocatore all'inizio del mondo scelto e ricomincia la giornata, se ce n'è una.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "il mondo nuovo ha il suo livello, alla difficoltà scelta"
+)]
 fn start_chosen_world(
     mut chosen: MessageReader<WorldChosen>,
     mut journey: ResMut<Journey>,
     day: Option<ResMut<Day>>,
+    challenge: Res<Challenge>,
     place: Res<Place>,
     levels: Option<Res<Levels>>,
     sources: Option<Res<Assets<LevelSource>>>,
@@ -195,7 +245,7 @@ fn start_chosen_world(
         let variant = Place::variant_of_day(journey.0.days_completed());
         let level = level_of(*place, variant, levels.as_deref(), sources.as_deref())
             .unwrap_or_else(|| day.simulation.level().clone());
-        *day = Day::new(serve(level, *place, &journey.0));
+        *day = begin(level, *place, &journey.0, challenge.0);
         started.write(DayStarted);
     }
 }
@@ -211,6 +261,7 @@ fn advance_day(
     levels: Option<Res<Levels>>,
     sources: Option<Res<Assets<LevelSource>>>,
     intent: Res<PlayerIntent>,
+    challenge: Res<Challenge>,
     mut journey: ResMut<Journey>,
     mut totals: ResMut<Totals>,
     mut events: MessageWriter<DayEvent>,
@@ -232,9 +283,10 @@ fn advance_day(
             // Se il livello del posto dopo non c'è, si resta dove si è.
             if let Some(level) = level {
                 place.set_if_neq(next);
-                *day = Day::new(serve(level, next, &journey.0));
+                *day = begin(level, next, &journey.0, challenge.0);
             } else {
-                *day = Day::new(serve(day.simulation.level().clone(), *place, &journey.0));
+                let level = day.simulation.level().clone();
+                *day = begin(level, *place, &journey.0, challenge.0);
             }
             started.write(DayStarted);
         }

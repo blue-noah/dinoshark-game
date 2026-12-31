@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="8" y2="88"><stop offset="0" stop-color="#fff06a"/><stop offset="0.5" stop-color="#ffc21e"/><stop offset="1" stop-color="#ff8a14"/></linearGradient>
+</defs>
+<circle cx="48" cy="51" r="42" fill="#2a0a4e"/><circle cx="48" cy="48" r="42" fill="#2a0a4e"/>
+<circle cx="48" cy="47" r="35" fill="url(#g0)"/>
+<path d="M22 40Q28 20 50 17" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.85"/>
+<path d="M56 30L38 48L56 66" fill="none" stroke="#2a0a4e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

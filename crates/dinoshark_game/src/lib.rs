@@ -32,9 +32,11 @@ pub mod shadow;
 pub mod shake;
 pub mod sky;
 pub mod sound;
+pub mod sound_switch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod svg_asset;
 pub mod swallow;
+pub mod title;
 pub mod touch;
 pub mod trees;
 pub mod view;
@@ -81,7 +83,11 @@ impl Plugin for GamePlugin {
             map::WorldMapPlugin,
             window::WindowModePlugin,
         ))
-        .add_plugins(sound::SoundPlugin);
+        .add_plugins((
+            sound::SoundPlugin,
+            sound_switch::SoundSwitchPlugin,
+            title::TitlePlugin,
+        ));
     }
 }
 

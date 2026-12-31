@@ -10,22 +10,26 @@ extern crate alloc;
 
 pub mod controller;
 pub mod critter;
+pub mod difficulty;
 pub mod fixed;
 pub mod food;
 pub mod intent;
 pub mod level;
 pub mod progress;
+pub mod settings;
 pub mod simulation;
 pub mod tally;
 pub mod tuning;
 
 pub use controller::{Dinoshark, Event};
 pub use critter::{Critter, Species};
+pub use difficulty::Difficulty;
 pub use fixed::{Fixed, FixedVec2, TICKS_PER_SECOND};
 pub use food::{Food, Rainbow};
 pub use intent::{Horizontal, Intent};
 pub use level::{FOOD_SYMBOL, Level, LevelError, Pit, Tile};
 pub use progress::{DAYS_PER_WORLD, Progress, RAINBOW_WORLD, SaveError};
+pub use settings::Settings;
 pub use simulation::Simulation;
 pub use tally::Tally;
 pub use tuning::Tuning;

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 138">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-14" y2="92"><stop offset="0" stop-color="#a5ea62"/><stop offset="0.2" stop-color="#74d14a"/><stop offset="0.5" stop-color="#74d14a"/><stop offset="0.56" stop-color="#46b850"/><stop offset="0.82" stop-color="#46b850"/><stop offset="1" stop-color="#2f9f52"/></linearGradient>
+</defs>
+<g transform="translate(28 28)"><g transform="translate(0 5)"><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="#187048" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="#2f9f52" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="#c9f88c" stroke-width="23.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z" fill="none" stroke="url(#g0)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M1 20Q5 1 20 -5" fill="none" stroke="#ffffff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.95"/></g>
+</svg>

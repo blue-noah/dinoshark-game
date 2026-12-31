@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 120">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="88" y2="108"><stop offset="0" stop-color="#d98a52"/><stop offset="0.4" stop-color="#a8562f"/><stop offset="1" stop-color="#6f2f2a"/></linearGradient>
+<linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="16" x2="56" y1="0" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#fff1dc"/><stop offset="1" stop-color="#f2cfc0"/></linearGradient>
+<linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="60" x2="98" y1="0" y2="0"><stop offset="0" stop-color="#e9f4ff"/><stop offset="1" stop-color="#a9c4e6"/></linearGradient>
+</defs>
+<path d="M57 6V90" fill="none" stroke="#4a2348" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M57 6V90" fill="none" stroke="#c98a5a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M52 12Q22 46 12 82Q34 88 52 82Z" fill="url(#g1)" stroke="#4a2348" stroke-width="3.4" stroke-linejoin="round"/>
+<path d="M62 20Q90 54 98 82Q80 86 62 82Z" fill="url(#g2)" stroke="#4a2348" stroke-width="3.4" stroke-linejoin="round"/>
+<path d="M46 30Q26 56 20 76" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>
+<path d="M36 60Q44 63 52 61" fill="none" stroke="#e8b9b4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.8"/>
+<path d="M57 6L76 11L57 17Z" fill="#ff5c66" stroke="#4a2348" stroke-width="2"/>
+<path d="M6 90H104Q100 108 84 110H28Q12 108 6 90Z" fill="url(#g0)" stroke="#4a2348" stroke-width="3.4"/>
+<path d="M12 94H98" fill="none" stroke="#ffd9a0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>
+<path d="M2 113Q14 108 26 113T52 113T78 113T108 112" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.95"/>
+</svg>

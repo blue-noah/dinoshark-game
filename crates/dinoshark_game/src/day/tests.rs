@@ -398,3 +398,42 @@ fn given_a_day_with_a_meal_when_the_night_is_over_then_it_joins_the_totals_and_a
     app.update();
     assert_eq!(app.world().resource::<Totals>().0, after);
 }
+
+/// Un livello con una fossa.
+const PIT: &str = "S.......B\n###..####";
+
+#[test]
+fn given_a_difficulty_chosen_when_the_day_starts_again_then_its_level_changes_but_not_the_journey()
+{
+    let (mut app, _) = app_with_level_asset(PIT);
+    settle(&mut app);
+    let served = |difficulty: Difficulty| {
+        difficulty.level(serve(level(PIT), Place::Beach, &Progress::default()))
+    };
+    assert_eq!(day(&app).simulation.level(), &served(Difficulty::Easy));
+    assert_ne!(served(Difficulty::Easy), served(Difficulty::Hard));
+    let journey = app.world().resource::<Journey>().0;
+    app.world_mut()
+        .resource_mut::<Messages<DayStarted>>()
+        .clear();
+
+    app.insert_resource(Challenge(Difficulty::Hard));
+    app.update();
+
+    assert_eq!(day(&app).simulation.level(), &served(Difficulty::Hard));
+    assert_eq!(app.world().resource::<Journey>().0, journey);
+    assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
+}
+
+#[test]
+fn given_a_day_without_its_level_file_when_the_difficulty_changes_then_it_goes_on() {
+    let mut app = app_with_day(FLAT);
+    app.update();
+    advance(&mut app, Intent::new(Horizontal::Right, false), 3);
+    let tick = day(&app).simulation.tick();
+
+    app.insert_resource(Challenge(Difficulty::Hard));
+    app.update();
+
+    assert_eq!(day(&app).simulation.tick(), tick);
+}

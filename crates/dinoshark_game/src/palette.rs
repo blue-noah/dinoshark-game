@@ -28,6 +28,9 @@ pub fn rainbow(color: Rainbow) -> Color {
     Color::oklch(0.72, 0.17, hue)
 }
 
+/// Il velo della schermata iniziale: l'azzurro della pagina web che si carica.
+pub const TITLE_VEIL: Color = Color::srgb(0.498, 0.714, 0.902);
+
 #[cfg(test)]
 mod tests {
     use super::*;

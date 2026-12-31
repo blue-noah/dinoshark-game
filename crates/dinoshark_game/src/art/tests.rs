@@ -17,6 +17,7 @@ fn given_no_drawing_loaded_when_asking_for_a_food_then_the_empty_image_is_used()
 }
 
 #[test]
+#[allow(clippy::too_many_lines, reason = "l'elenco di tutti i disegni")]
 fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_valid_image() {
     let mut app = App::new();
     app.add_plugins((
@@ -53,6 +54,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.basket,
         art.heart,
         art.score_sun,
+        art.sound_on,
+        art.sound_off,
         art.board_today,
         art.board_total,
         art.sun,
@@ -109,7 +112,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        41 + Place::ALL.len() * (16 * 2 + 2)
+        43 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len() + place.ornaments().len())
