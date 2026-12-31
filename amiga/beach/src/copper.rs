@@ -126,6 +126,12 @@ const FMODE: u16 = 0x000F;
 const DDFSTRT: u16 = 0x0018;
 const DDFSTOP: u16 = 0x00B8;
 
+/// La riga del pennello da cui il copper legge la lista. Riparte dalla 0, ma aspetta: così il processore
+/// ha qualche riga in più, sotto lo schermo, per mettere scorrimento e sprite insieme. Deve finire con gli
+/// indirizzi degli sprite prima della 25, dove il chipset li usa.
+const START: u16 = 18;
+const _: () = assert!(START < 25);
+
 /// La lista per i bitplane di `geometry`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
 /// scorrimento e i bitplane si puntano poi con [`aim`], i colori con [`light`].
 #[must_use]
@@ -144,6 +150,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
         sprites: [0; SPRITE_COLORS.len()],
         pool: 0,
     };
+    list.0.extend([START << 8 | 0x07, 0xFFFE]);
     list.mov(register::DIWSTRT, 0x2C81);
     list.mov(register::DIWSTOP, 0x2CC1);
     // Sei blocchi da 64 punti, uno prima del bordo sinistro per lo scorrimento fine: vedi `Fetch`.

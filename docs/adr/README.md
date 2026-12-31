@@ -73,3 +73,4 @@
 | [0069](0069-contrasto-locale-amiga.md) | Sull'Amiga un filo di contrasto stacca i piani |
 | [0070](0070-acqua-con-il-copper-amiga.md) | L'acqua delle buche dell'Amiga la colora il copper |
 | [0071](0071-sole-luna-stelle-amiga.md) | Sole, luna e stelle nello sfondo dell'Amiga |
+| [0072](0072-quadro-intero-amiga.md) | Su Amiga ogni quadro si mostra tutto insieme |

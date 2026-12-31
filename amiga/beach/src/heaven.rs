@@ -243,15 +243,15 @@ impl Heaven {
     }
 
     /// Disegna `sky` nei bitplane `planes` dello sfondo, con le fasce lette come dice `back` e lo
-    /// schermo salito di `lift` righe. Se è già lì non fa niente.
-    pub fn show(&mut self, planes: &mut [u32], sky: Sky, back: &[Fetch], lift: i32) {
+    /// schermo salito di `lift` righe. Se è già lì non fa niente; restituisce se ha disegnato.
+    pub fn show(&mut self, planes: &mut [u32], sky: Sky, back: &[Fetch], lift: i32) -> bool {
         let place = Place::new(back, lift);
         let before = self.shown.replace((sky, place));
         if before == self.shown {
-            return;
+            return false;
         }
         let Some((low, high)) = planes[2 * PLANE_LONGS..].split_at_mut_checked(PLANE_LONGS) else {
-            return;
+            return false;
         };
         let mut canvas = Canvas {
             low,
@@ -269,7 +269,7 @@ impl Heaven {
                     // Cambiano solo quella che torna e quella che manca.
                     canvas.stars(&place, &self.dots, |star| star == gone, true);
                     canvas.stars(&place, &self.dots, |star| star == missing, false);
-                    return;
+                    return true;
                 }
                 (Sky::Night(_), _) => {
                     canvas.body(&old_place, &self.moon, MOON_PLACE, false);
@@ -284,6 +284,7 @@ impl Heaven {
                 canvas.stars(&place, &self.dots, |star| star != missing, true);
             }
         }
+        true
     }
 }
 
