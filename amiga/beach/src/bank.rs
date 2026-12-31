@@ -8,15 +8,18 @@
 //! Le parole di controllo dicono dove sta lo sprite, quindi due animaletti non possono mostrare
 //! insieme lo stesso quadro: [`crate::cast::cast`] ne dà uno diverso a ciascuno, e di ogni quadro
 //! basta una copia. In cima c'è uno sprite vuoto, che spegne quelli senza niente da mostrare; poi le
-//! pose del dinoshark; poi solo gli animaletti che vivono nel livello (ADR 0044).
+//! pose del dinoshark; poi solo gli animaletti che vivono nel livello (ADR 0044) e, dove servono, gli
+//! effetti (ADR 0065).
 
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use dinoshark_core::Species;
 
-use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, Pose};
+use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, CRITTER_WIDTH, Pose};
 use crate::cast::Kind;
-use crate::gallery::{Gallery, PIECES, ROWS};
+use crate::effects::Effect;
+use crate::gallery::{self, DINOSHARK_WIDTH, Gallery, PIECES, ROWS, mirrored};
 use crate::sprite;
 
 /// Le parole di un quadro: i due pezzi, uno dopo l'altro, ognuno alto `rows` righe.
@@ -30,6 +33,33 @@ const BLANK_WORDS: usize = 2 * sprite::ROW_WORDS;
 
 /// Le parole delle pose del dinoshark, nei due versi, dopo lo sprite vuoto.
 const DINOSHARK_WORDS: usize = Pose::ALL.len() * 2 * entry(ROWS);
+
+/// Dove comincia ogni effetto, contando dal primo, e dove finisce l'ultimo.
+const EFFECTS_AT: [usize; Effect::ALL.len() + 1] = {
+    let mut places = [0; Effect::ALL.len() + 1];
+    let mut index = 0;
+    while index < Effect::ALL.len() {
+        let effect = Effect::ALL[index];
+        places[index + 1] = places[index] + effect.frames() * entry(effect.rows());
+        index += 1;
+    }
+    places
+};
+/// Dove cominciano gli animaletti.
+const CRITTERS_AT: usize = BLANK_WORDS + DINOSHARK_WORDS;
+
+/// Le parole di un quadro di un effetto.
+#[must_use]
+pub const fn effect_words(effect: Effect) -> usize {
+    entry(effect.rows())
+}
+
+/// I quadri di tutti gli effetti, in ordine.
+fn effects() -> impl Iterator<Item = (Effect, usize)> {
+    Effect::ALL
+        .into_iter()
+        .flat_map(|effect| (0..effect.frames()).map(move |frame| (effect, frame)))
+}
 
 /// Le parole di una specie: i suoi quadri, normali e demoniaci, nei due versi.
 const SPECIES_WORDS: usize = CRITTER_FRAMES * 2 * 2 * entry(CRITTER_ROWS);
@@ -49,6 +79,8 @@ pub fn dinoshark(pose: Pose, facing_right: bool) -> usize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bank {
     species: Vec<Species>,
+    /// Se in fondo ci sono anche gli effetti: la schermata iniziale non ne ha bisogno.
+    effects: bool,
 }
 
 impl Bank {
@@ -61,13 +93,41 @@ impl Bank {
                 species.push(one);
             }
         }
-        Self { species }
+        Self {
+            species,
+            effects: false,
+        }
+    }
+
+    /// La stessa serie, con in fondo gli effetti.
+    #[must_use]
+    pub fn with_effects(self) -> Self {
+        Self {
+            effects: true,
+            ..self
+        }
+    }
+
+    /// Dove cominciano gli effetti.
+    fn effects_at(&self) -> usize {
+        CRITTERS_AT + self.species.len() * SPECIES_WORDS
+    }
+
+    /// Dove comincia, in parole, il quadro `frame` di un effetto; lo sprite vuoto se qui non ci sono.
+    #[must_use]
+    pub fn effect(&self, effect: Effect, frame: usize) -> usize {
+        if !self.effects {
+            return BLANK;
+        }
+        self.effects_at()
+            + EFFECTS_AT[effect as usize]
+            + frame % effect.frames() * entry(effect.rows())
     }
 
     /// Le parole di tutta la serie.
     #[must_use]
     pub fn words(&self) -> usize {
-        BLANK_WORDS + DINOSHARK_WORDS + self.species.len() * SPECIES_WORDS
+        self.effects_at() + usize::from(self.effects) * EFFECTS_AT[Effect::ALL.len()]
     }
 
     /// Dove comincia, in parole, il quadro `frame` di un animaletto nel verso dato; lo
@@ -79,52 +139,82 @@ impl Bank {
         };
         let index = (usize::from(kind.demonic) * CRITTER_FRAMES + frame % CRITTER_FRAMES) * 2
             + usize::from(!facing_right);
-        BLANK_WORDS + DINOSHARK_WORDS + species * SPECIES_WORDS + index * entry(CRITTER_ROWS)
+        CRITTERS_AT + species * SPECIES_WORDS + index * entry(CRITTER_ROWS)
     }
 
-    /// Scrive in `words`, lunga [`Bank::words`], tutti i quadri, spenti.
-    pub fn fill(&self, words: &mut [u16]) {
-        words[BLANK..BLANK_WORDS].fill(0);
-        for part in 0..self.parts() {
-            self.fill_part(words, part);
-        }
-    }
-
-    /// In quanti pezzi si scrive la serie: uno per disegno e per verso.
+    /// Le specie della serie.
     #[must_use]
-    pub fn parts(&self) -> usize {
-        Pose::ALL.len() * 2 + self.species.len() * CRITTER_FRAMES * 2 * 2
+    pub fn species(&self) -> &[Species] {
+        &self.species
     }
 
-    /// Scrive il pezzo `part` della serie; lo sprite vuoto si dà per già a zero.
+    /// Dove leggere i quadri della specie numero `index`, come sono nel file dei dati: in fondo al suo
+    /// posto. Da lì [`Bank::spread`] li allarga senza altra memoria.
+    #[must_use]
+    pub fn raw(index: usize) -> Range<usize> {
+        let end = CRITTERS_AT + (index + 1) * SPECIES_WORDS;
+        end - gallery::SPECIES_WORDS..end
+    }
+
+    /// Scrive il pezzo `part` di [`FIXED_PARTS`]: gli effetti e le pose del dinoshark, che stanno nel
+    /// programma. Lo sprite vuoto e gli effetti si danno per già a zero.
     pub fn fill_part(&self, words: &mut [u16], part: usize) {
-        let facing_right = part % 2 == 0;
-        let drawing = part / 2;
-        if let Some(pose) = Pose::ALL.get(drawing) {
-            let at = dinoshark(*pose, facing_right);
-            put(words, at, Gallery.dinoshark(*pose, facing_right));
+        let Some(part) = part.checked_sub(1) else {
+            let all = effects().filter(|_| self.effects);
+            for (one, frame) in all {
+                let at = self.effect(one, frame);
+                one.write(&mut words[at..at + effect_words(one)], frame);
+            }
             return;
+        };
+        let Some(pose) = Pose::ALL.get(part) else {
+            return;
+        };
+        let mut at = dinoshark(*pose, true);
+        for piece in Gallery.dinoshark(*pose) {
+            let length = sprite::words(ROWS);
+            sprite::place(&mut words[at..at + length], piece, OFF.0, OFF.1, false);
+            at += length;
         }
-        let drawing = drawing - Pose::ALL.len();
-        let (frame, demonic) = (drawing % CRITTER_FRAMES, drawing / CRITTER_FRAMES % 2 == 1);
-        if let Some(species) = self.species.get(drawing / (2 * CRITTER_FRAMES)) {
-            let kind = Kind {
-                species: *species,
-                demonic,
-            };
-            let at = self.critter(kind, frame, facing_right);
-            put(words, at, Gallery.critter(kind, frame, facing_right));
+        turn(words, dinoshark(*pose, true), ROWS, DINOSHARK_WIDTH);
+    }
+
+    /// Mette a posto il pezzo `part` di [`SPECIES_PARTS`] della specie numero `index`, letta in
+    /// [`Bank::raw`]: un quadro, nei due versi. I pezzi vanno in ordine, perché ognuno può coprire
+    /// quelli già usati.
+    pub fn spread(words: &mut [u16], index: usize, part: usize) {
+        let from = Self::raw(index).start + part * gallery::CRITTER_WORDS;
+        let to = CRITTERS_AT + index * SPECIES_WORDS + 2 * part * entry(CRITTER_ROWS);
+        let (data, length) = (gallery::CRITTER_WORDS / PIECES, sprite::words(CRITTER_ROWS));
+        for piece in 0..PIECES {
+            let (from, to) = (from + piece * data, to + piece * length);
+            words.copy_within(from..from + data, to + sprite::CONTROL_WORDS);
+            words[to + sprite::CONTROL_WORDS + data..to + length].fill(0);
+            move_to(words, to, CRITTER_ROWS, OFF, false);
         }
+        turn(words, to, CRITTER_ROWS, CRITTER_WIDTH);
     }
 }
 
-/// Scrive in `words`, dalla parola `at`, i due pezzi di un quadro, spenti.
-fn put(words: &mut [u16], at: usize, pieces: [&[u16]; PIECES]) {
-    let mut at = at;
-    for piece in pieces {
-        let length = sprite::words(piece.len() / sprite::ROW_WORDS);
-        sprite::place(&mut words[at..at + length], piece, 0, -1, false);
-        at += length;
+/// In quanti pezzi si scrive quello che sta nel programma: gli effetti, e una posa per volta.
+pub const FIXED_PARTS: usize = 1 + Pose::ALL.len();
+/// In quanti pezzi si mette a posto una specie: un quadro per volta.
+pub const SPECIES_PARTS: usize = 2 * CRITTER_FRAMES;
+/// Un punto fuori dallo schermo: lì uno sprite è spento.
+const OFF: (i32, i32) = (crate::SCREEN_WIDTH, 0);
+
+/// Copia il quadro che comincia alla parola `at`, alto `rows` righe e largo `width` punti, in quello
+/// dopo, girato a sinistra.
+fn turn(words: &mut [u16], at: usize, rows: usize, width: usize) {
+    let to = at + entry(rows);
+    words.copy_within(at..to, to);
+    let length = sprite::words(rows);
+    for piece in 0..PIECES {
+        let data = to + piece * length + sprite::CONTROL_WORDS;
+        let data = &mut words[data..data + rows * sprite::ROW_WORDS];
+        for plane in data.as_chunks_mut::<4>().0 {
+            *plane = mirrored(*plane, width);
+        }
     }
 }
 

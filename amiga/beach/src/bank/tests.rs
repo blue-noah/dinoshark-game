@@ -1,21 +1,46 @@
 use dinoshark_core::Level;
 
 use super::*;
+use crate::art;
 
 /// La serie della spiaggia, con le specie ripetute come nei livelli.
 fn bank() -> Bank {
-    Bank::new([Species::Imp, Species::Crab, Species::Imp, Species::Snail])
+    Bank::new([Species::Imp, Species::Crab, Species::Imp, Species::Snail]).with_effects()
+}
+
+/// Riempie `words` come fa il gioco: prima il programma, poi ogni specie letta dal disco.
+fn fill(bank: &Bank, words: &mut [u16]) {
+    words[..BLANK_WORDS].fill(0);
+    words[bank.effects_at()..].fill(0);
+    for part in 0..FIXED_PARTS {
+        bank.fill_part(words, part);
+    }
+    for (index, species) in bank.species().iter().enumerate() {
+        words[Bank::raw(index)].copy_from_slice(&gallery::critters(*species));
+        for part in 0..SPECIES_PARTS {
+            Bank::spread(words, index, part);
+        }
+    }
+}
+
+/// I due pezzi del disegno `art`, nel verso dato.
+fn pieces<const ROWS: usize>(art: &[&str; ROWS], facing_right: bool) -> [Vec<u16>; PIECES] {
+    [0, 2].map(|shift| {
+        sprite::data(art, facing_right, shift)
+            .as_flattened()
+            .to_vec()
+    })
 }
 
 /// Ogni quadro della serie: dove comincia, quante righe ha e i suoi due pezzi.
-fn entries(bank: &Bank) -> Vec<(usize, usize, [&'static [u16]; PIECES])> {
+fn entries(bank: &Bank) -> Vec<(usize, usize, [Vec<u16>; PIECES])> {
     let mut all = Vec::new();
     for facing_right in [true, false] {
         for pose in Pose::ALL {
             all.push((
                 dinoshark(pose, facing_right),
                 ROWS,
-                Gallery.dinoshark(pose, facing_right),
+                pieces(pose.drawing(), facing_right),
             ));
         }
         for species in [Species::Imp, Species::Crab, Species::Snail] {
@@ -25,7 +50,7 @@ fn entries(bank: &Bank) -> Vec<(usize, usize, [&'static [u16]; PIECES])> {
                     all.push((
                         bank.critter(kind, frame, facing_right),
                         CRITTER_ROWS,
-                        Gallery.critter(kind, frame, facing_right),
+                        pieces(art::critter(species, demonic)[frame], facing_right),
                     ));
                 }
             }
@@ -37,10 +62,13 @@ fn entries(bank: &Bank) -> Vec<(usize, usize, [&'static [u16]; PIECES])> {
 #[test]
 fn given_the_bank_when_laying_it_out_then_every_frame_has_its_own_aligned_place() {
     let bank = bank();
-    let mut entries = entries(&bank);
-    entries.sort_by_key(|entry| entry.0);
+    let entries = entries(&bank);
+    let mut places: Vec<(usize, usize)> =
+        entries.iter().map(|(at, rows, _)| (*at, *rows)).collect();
+    places.extend(effects().map(|(one, frame)| (bank.effect(one, frame), one.rows())));
+    places.sort_unstable();
     let mut end = BLANK_WORDS;
-    for (at, rows, _) in &entries {
+    for (at, rows) in &places {
         // Gli sprite si leggono a 64 bit: ogni pezzo comincia a un multiplo di 8 byte.
         assert_eq!(at % 4, 0);
         assert_eq!(*at, end);
@@ -50,14 +78,14 @@ fn given_the_bank_when_laying_it_out_then_every_frame_has_its_own_aligned_place(
 }
 
 #[test]
-fn given_every_level_when_sizing_its_bank_then_it_stays_under_160_kilobytes() {
+fn given_every_level_when_sizing_its_bank_then_it_stays_under_190_kilobytes() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/levels");
     let mut levels = 0;
     for file in std::fs::read_dir(folder).unwrap() {
         let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
         let level = Level::from_ascii(&text).unwrap();
-        let bank = Bank::new(level.critters().iter().map(|(_, species)| *species));
-        assert!(2 * bank.words() < 160 * 1024);
+        let bank = Bank::new(level.critters().iter().map(|(_, species)| *species)).with_effects();
+        assert!(2 * bank.words() < 190 * 1024);
         levels += 1;
     }
     assert_eq!(levels, 15);
@@ -67,14 +95,14 @@ fn given_every_level_when_sizing_its_bank_then_it_stays_under_160_kilobytes() {
 fn given_a_filled_bank_when_reading_a_frame_then_it_is_switched_off_with_its_drawing_after() {
     let bank = bank();
     let mut words = vec![0xFFFF; bank.words()];
-    bank.fill(&mut words);
+    fill(&bank, &mut words);
     for (at, rows, pieces) in entries(&bank) {
         let mut start = at;
         for piece in pieces {
             let length = sprite::words(rows);
             let block = &words[start..start + length];
             assert_eq!(block[..8], [0; 8]);
-            assert_eq!(&block[8..8 + piece.len()], piece);
+            assert_eq!(block[8..8 + piece.len()], piece);
             assert_eq!(block[8 + piece.len()..], [0; 8]);
             start += length;
         }
@@ -108,7 +136,7 @@ fn given_a_frame_after_the_last_when_finding_it_then_they_start_again() {
 fn given_a_frame_when_moving_it_then_only_its_control_words_change() {
     let bank = bank();
     let mut words = vec![0; bank.words()];
-    bank.fill(&mut words);
+    fill(&bank, &mut words);
     let before = words.clone();
     let snail = Kind {
         species: Species::Snail,
@@ -120,4 +148,20 @@ fn given_a_frame_when_moving_it_then_only_its_control_words_change() {
         .filter(|&i| words[i] != before[i])
         .collect();
     assert_eq!(changed, [at, at + 4]);
+}
+
+#[test]
+fn given_a_bank_without_effects_when_looking_for_one_then_the_sprite_is_blank() {
+    let plain = Bank::new([Species::Crab]);
+    assert_eq!(plain.effect(Effect::Bubble, 1), BLANK);
+    let full = plain.clone().with_effects();
+    assert_eq!(plain.words(), full.effect(Effect::Burst, 0));
+    let mut words = vec![0xFFFF; full.words()];
+    fill(&full, &mut words);
+    let bubble = full.effect(Effect::Bubble, 1);
+    assert!(
+        words[bubble..bubble + effect_words(Effect::Bubble)]
+            .iter()
+            .any(|word| *word != 0)
+    );
 }

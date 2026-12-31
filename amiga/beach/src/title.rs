@@ -19,8 +19,13 @@ use crate::copper::{END, register};
 use crate::joystick::Stick;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
-/// I bitplane della schermata, poi quelli delle tre scritte della difficoltà.
-pub static PICTURE: &[u8] = include_bytes!("art/title.bin");
+/// L'immagine e i passi delle lettere, per il file dei dati (vedi `title.py`): dopo i bitplane
+/// dell'immagine ci sono i ritagli.
+#[cfg(not(target_arch = "m68k"))]
+pub mod source {
+    pub static PICTURE: &[u8] = include_bytes!("art/title.bin");
+    pub static STEPS: &[u8] = include_bytes!("art/letters.bin");
+}
 pub const PLANES: usize = 8;
 #[allow(clippy::cast_sign_loss)]
 const LINES: usize = SCREEN_HEIGHT as usize;
@@ -472,8 +477,8 @@ fn glare(at: usize, moved: usize, period: usize) -> usize {
     (GLOW - 1).saturating_sub(away * (GLOW - 1) / REACH)
 }
 
-/// I passi delle lettere (vedi `title.py`): che cosa cambia nei bitplane se una si sposta di un punto.
-static STEPS: &[u8] = include_bytes!("art/letters.bin");
+/// I byte dei passi delle lettere: che cosa cambia nei bitplane se una si sposta di un punto.
+pub const STEPS_BYTES: usize = 4 * STEP_AT[STEP_AT.len() - 1];
 /// Di quanti quadri una lettera è in ritardo sulla precedente.
 const FOLLOW: usize = 12;
 
@@ -488,7 +493,7 @@ pub struct Swaying {
 impl Swaying {
     /// Sposta di un punto, nei bitplane `planes`, al massimo una lettera: a ogni quadro basta, e il
     /// lavoro finisce prima che il pennello arrivi al titolo.
-    pub fn step(&mut self, planes: &mut [u16], frame: u32) {
+    pub fn step(&mut self, planes: &mut [u16], steps: &[u8], frame: u32) {
         let count = self.heights.len();
         let late = |letter: &usize| {
             let at = usize::try_from(frame).unwrap_or(0) + SWAY_AT.len() * 2 - FOLLOW * letter;
@@ -504,17 +509,17 @@ impl Swaying {
         // La differenza tra due altezze è una sola: vale per scendere e per salire.
         let higher = self.heights[letter].min(self.heights[letter] + way);
         let step = usize::try_from(higher + SWAY).unwrap_or(0);
-        let steps = usize::try_from(2 * SWAY).unwrap_or(0);
-        flip(planes, letter * steps + step);
+        let count = usize::try_from(2 * SWAY).unwrap_or(0);
+        flip(planes, steps, letter * count + step);
         self.heights[letter] += way;
-        self.turn = (letter + 1) % count;
+        self.turn = (letter + 1) % self.heights.len();
     }
 }
 
-/// Applica il passo numero `step` di [`STEPS`]: coppie di parole, il posto e la differenza.
-fn flip(planes: &mut [u16], step: usize) {
+/// Applica il passo numero `step` di `steps`: coppie di parole, il posto e la differenza.
+fn flip(planes: &mut [u16], steps: &[u8], step: usize) {
     let (from, to) = (STEP_AT[step], STEP_AT[step + 1]);
-    for change in STEPS[4 * from..4 * to].as_chunks::<4>().0 {
+    for change in steps[4 * from..4 * to].as_chunks::<4>().0 {
         let change = u32::from_be_bytes(*change);
         if let Some(word) = planes.get_mut((change >> 16) as usize) {
             *word ^= (change & 0xFFFF) as u16;
@@ -549,9 +554,9 @@ impl Patch {
         self.bytes * self.rows * PLANES
     }
 
-    /// Copia in `planes` il ritaglio che comincia al byte `from` di [`PICTURE`].
-    fn write(&self, planes: &mut [u8], from: usize) {
-        for (row, source) in PICTURE[from..from + self.size()]
+    /// Copia in `planes` il ritaglio che comincia al byte `from` di `patches`.
+    fn write(&self, planes: &mut [u8], patches: &[u8], from: usize) {
+        for (row, source) in patches[from..from + self.size()]
             .chunks(self.bytes)
             .enumerate()
         {
@@ -562,15 +567,18 @@ impl Patch {
     }
 }
 
-/// Scrive in `planes` la scritta della difficoltà.
-pub fn write_label(planes: &mut [u8], difficulty: Difficulty) {
-    LABEL.write(planes, BYTES + difficulty.index() * LABEL.size());
+/// I byte dei ritagli: le scritte delle difficoltà, poi l'icona del suono accesa e spenta.
+pub const PATCH_BYTES: usize = Difficulty::ALL.len() * LABEL.size() + 2 * ICON.size();
+
+/// Scrive in `planes` la scritta della difficoltà, presa da `patches`.
+pub fn write_label(planes: &mut [u8], patches: &[u8], difficulty: Difficulty) {
+    LABEL.write(planes, patches, difficulty.index() * LABEL.size());
 }
 
-/// Disegna in `planes` l'icona del suono, acceso o spento.
-pub fn draw_sound(planes: &mut [u8], muted: bool) {
-    let icons = BYTES + Difficulty::ALL.len() * LABEL.size();
-    ICON.write(planes, icons + usize::from(muted) * ICON.size());
+/// Disegna in `planes` l'icona del suono, acceso o spento, presa da `patches`.
+pub fn draw_sound(planes: &mut [u8], patches: &[u8], muted: bool) {
+    let icons = Difficulty::ALL.len() * LABEL.size();
+    ICON.write(planes, patches, icons + usize::from(muted) * ICON.size());
 }
 
 /// I quadri dal tocco di START all'inizio del gioco: il dinoshark fa un salto di gioia.

@@ -10,9 +10,6 @@ edition = "2024"
 publish = false
 license-file = "../../LICENSE"
 
-[lib]
-crate-type = ["staticlib"]
-
 [dependencies]
 dinoshark_core = { path = "../../crates/dinoshark_core" }
 

@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use super::source::{PICTURE, STEPS};
 use super::*;
 
 const FIRE: Stick = Stick {
@@ -225,10 +226,10 @@ fn given_a_whole_turn_when_waving_then_it_goes_down_and_up_again() {
 fn given_a_difficulty_when_writing_its_label_then_only_the_label_changes() {
     let mut planes = PICTURE[..BYTES].to_vec();
 
-    write_label(&mut planes, Difficulty::Easy);
+    write_label(&mut planes, &PICTURE[BYTES..], Difficulty::Easy);
     assert_eq!(planes, PICTURE[..BYTES], "la schermata nasce già facile");
 
-    write_label(&mut planes, Difficulty::Hard);
+    write_label(&mut planes, &PICTURE[BYTES..], Difficulty::Hard);
     let changed: Vec<usize> = (0..BYTES)
         .filter(|at| planes[*at] != PICTURE[*at])
         .map(|at| at % PLANE_BYTES)
@@ -331,11 +332,11 @@ fn given_down_when_pressed_then_the_sound_changes_once() {
 fn given_the_sound_when_drawing_its_icon_then_on_is_the_one_of_the_picture() {
     let mut planes = PICTURE[..BYTES].to_vec();
 
-    draw_sound(&mut planes, false);
+    draw_sound(&mut planes, &PICTURE[BYTES..], false);
     assert_eq!(planes, PICTURE[..BYTES]);
-    draw_sound(&mut planes, true);
+    draw_sound(&mut planes, &PICTURE[BYTES..], true);
     assert_ne!(planes, PICTURE[..BYTES]);
-    draw_sound(&mut planes, false);
+    draw_sound(&mut planes, &PICTURE[BYTES..], false);
     assert_eq!(planes, PICTURE[..BYTES]);
 }
 
@@ -353,7 +354,7 @@ fn given_the_letters_when_they_sway_then_they_follow_the_wave_and_come_back_as_t
     let mut highest = 0;
 
     for frame in 0..1400 {
-        swaying.step(&mut planes, frame);
+        swaying.step(&mut planes, STEPS, frame);
         for (letter, height) in swaying.heights.into_iter().enumerate() {
             let at = (frame as usize + 2 * SWAY_AT.len() - FOLLOW * letter) % SWAY_AT.len();
             // All'inizio devono raggiungere l'onda; poi restano indietro di un punto al massimo.
@@ -369,7 +370,7 @@ fn given_the_letters_when_they_sway_then_they_follow_the_wave_and_come_back_as_t
     for (letter, height) in swaying.heights.into_iter().enumerate() {
         for higher in height.min(0)..height.max(0) {
             let step = usize::try_from(higher + SWAY).unwrap();
-            flip(&mut planes, letter * steps + step);
+            flip(&mut planes, STEPS, letter * steps + step);
         }
     }
     assert_eq!(planes, start);
@@ -381,7 +382,7 @@ fn given_the_letters_when_they_sway_then_only_the_rows_of_the_title_change() {
     let mut planes = start.clone();
     let mut swaying = Swaying::default();
     for frame in 0..70 {
-        swaying.step(&mut planes, frame);
+        swaying.step(&mut planes, STEPS, frame);
     }
 
     for (index, (before, after)) in start.iter().zip(&planes).enumerate() {

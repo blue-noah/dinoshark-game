@@ -1,5 +1,6 @@
 use super::*;
 use crate::art::{SCENERY_COLORS, tile_stamp};
+use crate::pantry::samples::pantry;
 
 /// Il colore del punto `(x, y)` dei bitplane, con `x` dal bordo sinistro del livello.
 fn colour_at(planes: &[u8], geometry: Geometry, x: i32, y: usize) -> u8 {
@@ -63,7 +64,7 @@ fn given_a_level_when_painting_it_then_its_tiles_sit_at_the_bottom_of_the_screen
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = vec![0; geometry.bytes()];
 
-    paint_level(&mut planes, geometry, &level);
+    paint_level(&mut planes, geometry, &level, pantry());
 
     // Ogni casella del fondo occupa le ultime 32 righe dello schermo, punto per punto.
     for x in 0..4 {
@@ -201,7 +202,7 @@ fn given_a_level_with_pits_when_painting_it_then_they_hold_water_and_the_bridges
     let geometry = Geometry::of(&level);
     let mut planes = vec![0; geometry.bytes()];
 
-    paint_level(&mut planes, geometry, &level);
+    paint_level(&mut planes, geometry, &level, pantry());
 
     for (x, y) in [(2, 1), (3, 1), (2, 0), (3, 0), (6, 0), (7, 0)] {
         assert_tile(&planes, geometry, (x, y), water_stamp(x, 1 - y), 0);
@@ -239,15 +240,15 @@ fn given_a_level_when_painting_more_parts_than_it_has_then_nothing_changes() {
     let level = Level::from_ascii(crate::LEVEL).unwrap();
     let geometry = Geometry::of(&level);
     let mut planes = vec![0; geometry.bytes()];
-    paint_level(&mut planes, geometry, &level);
+    paint_level(&mut planes, geometry, &level, pantry());
     let done = planes.clone();
     let pits = level.pits();
 
     paint_part(
         &mut planes,
         geometry,
-        &level,
-        &pits,
+        (&level, &pits),
+        pantry(),
         level_parts(&level, &pits),
     );
 
