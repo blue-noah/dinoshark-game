@@ -64,3 +64,4 @@
 | [0060](0060-cielo-sopra-le-piattaforme-amiga.md) | Il cielo sopra le piattaforme più alte dell'Amiga |
 | [0061](0061-acqua-nelle-buche-e-gioco-facile.md) | L'acqua nelle buche dell'Amiga, e i ponti per il gioco più facile |
 | [0062](0062-schermata-iniziale-e-difficolta.md) | La schermata iniziale, la difficoltà e l'interruttore del suono |
+| [0063](0063-schermata-iniziale-amiga.md) | La schermata iniziale dell'Amiga: 256 colori, e il copper per averne di più |

@@ -10,7 +10,7 @@ use alloc::vec;
 use core::ptr::{read_volatile, write_volatile};
 
 use dinoshark_amiga_rt::{arena_used, frames, print};
-use dinoshark_core::{Intent, Level, Simulation, Tally, Tuning};
+use dinoshark_core::{Difficulty, Intent, Level, Simulation, Tally};
 
 use crate::art::{CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, Moment, Pose, critter_frame};
 use crate::backdrop;
@@ -19,7 +19,7 @@ use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
 use crate::gallery::{DINOSHARK_WIDTH, ROWS};
-use crate::joystick::{Keyboard, Stick, wants_easy, wants_play};
+use crate::joystick::{Keyboard, Launch, Stick};
 use crate::light;
 use crate::machine;
 use crate::pilot::Pilot;
@@ -31,8 +31,10 @@ use crate::{LEVEL, TILE};
 use crate::{bed, pantry};
 
 mod disk;
+mod title;
 
 use disk::Disk;
+use title::Exit;
 
 unsafe extern "C" {
     /// Chiama la funzione allo scostamento `offset` della libreria `base`, con quei registri.
@@ -96,6 +98,8 @@ const FIELD_LINES: u32 = 313;
 /// tre se per il riepilogo manca la memoria.
 const BOARD_NIGHT: u32 = 100;
 const SLEEP_FRAMES: u32 = 150;
+/// Quanto dura la schermata iniziale quando la si misura: venti secondi.
+const WATCH_FRAMES: u32 = 50 * 20;
 /// Se il letto non arriva, la partita finisce comunque dopo mezz'ora.
 const MOST_FRAMES: u32 = 50 * 60 * 30;
 /// La porta A del CIA-A, con il fuoco del joystick, e il suo registro seriale, con l'ultimo tasto.
@@ -278,7 +282,7 @@ fn arguments(exec: u32) -> alloc::vec::Vec<u8> {
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> i32 {
     let Ok(level) = Level::from_ascii(LEVEL) else {
-        print(b"spiaggia: livello illeggibile\n\0", 0, 0);
+        print(b"Dinoshark: unreadable level\n\0", 0, 0);
         return 20;
     };
     // SAFETY: l'indirizzo 4 contiene sempre la base di exec.library.
@@ -286,30 +290,32 @@ pub extern "C" fn _start() -> i32 {
     // SAFETY: OpenLibrary(a1 = nome, d0 = versione) di exec.library.
     let graphics = unsafe { call(exec, OPEN_LIBRARY, 0, 0, 0, GRAPHICS_NAME.as_ptr() as u32) };
     if graphics == 0 {
-        print(b"spiaggia: manca graphics.library\n\0", 0, 0);
+        print(b"Dinoshark: graphics.library is missing\n\0", 0, 0);
         return 20;
     }
-    let arguments = arguments(exec);
-    let play = wants_play(&arguments);
-    let level = if wants_easy(&arguments) {
-        level.bridge_pits()
-    } else {
-        level
-    };
+    let launch = Launch::read(&arguments(exec));
     let disk = Disk::open(exec);
     // I conti si leggono prima di prendere lo schermo, quando il sistema è ancora tutto acceso.
     let total = disk.as_ref().and_then(Disk::load).unwrap_or_default();
-    let code = show(exec, graphics, Day::new(level, play, exec, total, disk));
+    let code = show(exec, graphics, launch, |play, difficulty| {
+        Day::new(level, play, difficulty, exec, total, disk)
+    });
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
     unsafe { call(exec, CLOSE_LIBRARY, 0, 0, 0, graphics) };
     code
 }
 
-/// Spegne lo schermo del sistema, gioca la giornata sul nostro e poi lo riaccende.
+/// Spegne lo schermo del sistema, mostra la schermata iniziale, gioca la giornata sul nostro e poi
+/// riaccende il suo.
 ///
 /// Lo schermo del sistema si spegne prima di preparare il nostro: sull'A1200 di serie tutta la
 /// memoria è Chip, e i suoi bitplane lascerebbero al processore pochi cicli per disegnare il livello.
-fn show(exec: u32, graphics: u32, day: Day) -> i32 {
+fn show(
+    exec: u32,
+    graphics: u32,
+    launch: Launch,
+    day: impl FnOnce(bool, Difficulty) -> Day,
+) -> i32 {
     // SAFETY: le funzioni di graphics.library, con i loro argomenti.
     let old_view = unsafe { read_volatile((graphics + ACTI_VIEW) as *const u32) };
     unsafe {
@@ -317,15 +323,31 @@ fn show(exec: u32, graphics: u32, day: Day) -> i32 {
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    let outcome = play_days(exec, graphics, day);
+    let day = match launch {
+        Launch::Title => match title::show(exec, graphics, None) {
+            Exit::Play(difficulty) => Some(day(true, difficulty)),
+            Exit::Quit => None,
+        },
+        Launch::Watch => {
+            title::show(exec, graphics, Some(WATCH_FRAMES));
+            None
+        }
+        Launch::Play(difficulty) => Some(day(true, difficulty)),
+        Launch::Pilot(difficulty) => Some(day(false, difficulty)),
+    };
+    let outcome = day.map(|day| play_days(exec, graphics, day));
     // SAFETY: come sopra.
     unsafe {
         call(graphics, LOAD_VIEW, 0, 0, 0, old_view);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
+    // Dalla schermata iniziale si può uscire senza giocare.
     let Some(outcome) = outcome else {
-        print(b"spiaggia: manca memoria Chip\n\0", 0, 0);
+        return 0;
+    };
+    let Some(outcome) = outcome else {
+        print(b"Dinoshark: not enough Chip memory\n\0", 0, 0);
         return 20;
     };
     let day = &outcome.day;
@@ -467,6 +489,7 @@ struct Day {
     simulation: Option<Simulation>,
     /// Il livello com'è al mattino.
     level: Level,
+    difficulty: Difficulty,
     pilot: Pilot,
     /// Qualcuno ha toccato il joystick: da lì in poi gioca lui, non il pilota automatico.
     playing: bool,
@@ -514,11 +537,20 @@ struct Day {
 }
 
 impl Day {
-    fn new(level: Level, play: bool, exec: u32, total: Tally, disk: Option<Disk>) -> Self {
+    fn new(
+        level: Level,
+        play: bool,
+        difficulty: Difficulty,
+        exec: u32,
+        total: Tally,
+        disk: Option<Disk>,
+    ) -> Self {
+        let level = difficulty.level(level);
         let erased = vec![false; level.foods().len()];
         Self {
-            simulation: Some(Simulation::new(level.clone(), Tuning::default())),
+            simulation: Some(Simulation::new(level.clone(), difficulty.tuning())),
             level,
+            difficulty,
             pilot: Pilot::default(),
             playing: false,
             play,
@@ -731,7 +763,7 @@ impl Day {
         start_copper(self.list);
         write_custom(DMACON, DMA_SET | DMA_NEEDED);
         if !saved {
-            print(b"spiaggia: conti non salvati\n\0", 0, 0);
+            print(b"Dinoshark: scores not saved\n\0", 0, 0);
         }
     }
 
@@ -786,7 +818,10 @@ impl Day {
     fn renew(&mut self) {
         self.board = None;
         self.simulation = None;
-        self.simulation = Some(Simulation::new(self.level.clone(), Tuning::default()));
+        self.simulation = Some(Simulation::new(
+            self.level.clone(),
+            self.difficulty.tuning(),
+        ));
     }
 
     /// Comincia la giornata preparata da [`Day::renew`]. Il pilota automatico non torna più: se siamo

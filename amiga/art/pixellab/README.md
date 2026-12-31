@@ -42,3 +42,8 @@ legge `artgen`.
 In `forest/` e `snow/`, i quadri da cui sono ridisegnati gli sfondi del gioco desktop e web (ADR 0056):
 `original-picture.png` è il quadro come è uscito, `original-layer-*` gli strati della neve. Il quadro del
 bosco PixelLab non è riuscito a dividerlo. L'Amiga non li usa ancora.
+
+## La schermata iniziale
+
+In `title/` (ADR 0063): `logo.png`, `backdrop.png` e `start.png` sono come sono usciti, il 31 dicembre
+2026. `title.py` ne fa i bitplane e le tabelle in `beach/src/art/`; `picture.png` è l'anteprima.

@@ -41,6 +41,7 @@ pub mod planes;
 pub mod save;
 pub mod scoreboard;
 pub mod sprite;
+pub mod title;
 pub mod view;
 
 #[cfg(target_arch = "m68k")]
