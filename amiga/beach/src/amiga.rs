@@ -382,7 +382,7 @@ struct Outcome {
 fn play_days(exec: u32, graphics: u32, mut day: Day) -> Option<Outcome> {
     let preparing = frames();
     let level = &day.level;
-    let geometry = Geometry::new(level.width(), level.height());
+    let geometry = Geometry::of(level);
     let mut planes = Chip::new(exec, geometry.bytes())?;
     let bank = Bank::new(level.critters().iter().map(|(_, species)| *species));
     let mut chip = Chip::new(exec, 2 * bank.words())?;

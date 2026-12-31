@@ -39,6 +39,25 @@ fn given_a_level_when_measuring_its_planes_then_they_hold_the_level_and_a_block_
 }
 
 #[test]
+fn given_a_level_when_measuring_its_planes_then_they_have_room_for_the_highest_jump() {
+    let level = Level::from_ascii(crate::LEVEL).unwrap();
+    let geometry = Geometry::of(&level);
+    let bare = Geometry::new(level.width(), level.height());
+
+    assert_eq!(geometry.lines, bare.lines + 32);
+    assert_eq!(geometry.row_bytes, bare.row_bytes);
+    assert_eq!(geometry.room(), 64);
+    // Quattro caselle sopra la piattaforma più alta, anche un ponte, e non meno del livello.
+    let bridge = Level::from_ascii("...\n.=.\n...\n...\n...\n...\nS..\n###").unwrap();
+    assert_eq!(Geometry::of(&bridge).lines, 11 * 32);
+    let empty = Level::from_ascii(&("...\n".repeat(10) + "S..\n###")).unwrap();
+    assert_eq!(Geometry::of(&empty).lines, 12 * 32);
+    // Un livello basso sta tutto nello schermo, con il cielo che c'è già.
+    let low = Level::from_ascii("S\n#").unwrap();
+    assert_eq!(Geometry::of(&low).room(), 0);
+}
+
+#[test]
 fn given_a_level_when_painting_it_then_its_tiles_sit_at_the_bottom_of_the_screen() {
     let level = Level::from_ascii("S.*.\n#==#").unwrap();
     let geometry = Geometry::new(level.width(), level.height());

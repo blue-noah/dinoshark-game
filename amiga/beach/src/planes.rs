@@ -3,10 +3,10 @@
 //!
 //! Ogni piano è largo quanto tutto il livello più un blocco vuoto a sinistra, che serve allo
 //! scorrimento fine quando lo schermo è all'inizio del livello (vedi [`crate::view::Fetch`]), e alto
-//! quanto il livello, o lo schermo se è più alto. Il livello sta in fondo: sopra c'è il cielo, cioè
-//! il colore 0. Lo schermo ne mostra le ultime righe, e sale quando il dinoshark salta in alto.
+//! quanto il livello con il cielo per i salti più alti, o lo schermo se è più alto. Il livello sta in
+//! fondo: il cielo è il colore 0. Lo schermo ne mostra le ultime righe, e sale quando il dinoshark salta in alto.
 
-use dinoshark_core::Level;
+use dinoshark_core::{Level, Tile};
 
 use crate::art::{Stamp, symbol, tile_stamp};
 use crate::view::BLOCK;
@@ -16,18 +16,32 @@ use crate::{bed, pantry};
 /// I bitplane del livello: il primo playfield, 15 colori più il trasparente (vedi [`crate::copper`]).
 pub const PLANES: usize = 4;
 
+/// Le caselle libere che servono sopra la piattaforma più alta: il salto pieno del dinoshark, il suo
+/// corpo e [`crate::view::HEADROOM`] punti di margine (ADR 0060).
+const JUMP_TILES: i32 = 4;
+
 /// Le misure dei bitplane di un livello.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Geometry {
     /// I byte di una riga di un piano.
     pub row_bytes: usize,
-    /// Le righe di un piano: tutto il livello, e almeno lo schermo.
+    /// Le righe di un piano: tutto il livello con il suo cielo, e almeno lo schermo.
     pub lines: usize,
 }
 
 impl Geometry {
-    /// I bitplane per un livello largo `width` caselle e alto `height`, e almeno quanto lo
-    /// schermo.
+    /// I bitplane di `level`, con il cielo che serve sopra perché saltando dalla piattaforma più
+    /// alta il dinoshark resti sullo schermo.
+    #[must_use]
+    pub fn of(level: &Level) -> Self {
+        let stands = |y: &i32| {
+            (0..level.width()).any(|x| matches!(level.tile(x, *y), Tile::Solid | Tile::Bridge))
+        };
+        let ground = (0..level.height()).rev().find(stands).map_or(0, |y| y + 1);
+        Self::new(level.width(), level.height().max(ground + JUMP_TILES))
+    }
+
+    /// I bitplane larghi `width` caselle e alti `height`, e almeno quanto lo schermo.
     #[must_use]
     pub fn new(width: i32, height: i32) -> Self {
         let tiles = width.max((SCREEN_WIDTH + TILE - 1) / TILE).unsigned_abs() as usize;
