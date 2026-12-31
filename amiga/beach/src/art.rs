@@ -10,6 +10,7 @@ use dinoshark_core::{Level, Species, Tile};
 pub mod board;
 pub(crate) mod drawings;
 pub mod effects;
+pub mod heaven;
 pub mod title;
 mod water;
 
@@ -40,6 +41,10 @@ pub struct Moment {
     pub middle: u32,
     pub horizon: u32,
     pub light: u32,
+    /// Il sole o la luna, il loro alone o la loro ombra, e le stelle.
+    pub disc: u32,
+    pub rim: u32,
+    pub star: u32,
 }
 
 use crate::TILE;

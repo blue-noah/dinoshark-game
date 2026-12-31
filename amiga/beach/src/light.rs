@@ -11,6 +11,9 @@ use crate::art::{HORIZON_LINE, MIDDLE_LINE, MOMENTS, Moment};
 
 /// I passi della strada verso il letto: i primi `DAY_STEPS + 1` momenti, poi la notte.
 pub const DAY_STEPS: usize = 32;
+/// Il primo momento, come indice in [`MOMENTS`], con i colori della luna e non più del sole: `MOONRISE`
+/// di `artgen`.
+pub const MOONRISE: usize = DAY_STEPS + 4;
 /// I quadri dopo la fine della giornata in cui la notte scende tutta: metà del sonno, come nel gioco.
 pub const NIGHT_FALL: u32 = 75;
 
@@ -122,17 +125,33 @@ pub fn moment(progress: Fixed, night: u32) -> usize {
 
 /// I passi dell'alba, dalla notte al mattino.
 pub const DAWN_STEPS: u32 = 8;
+/// Il passo dell'alba in cui la luna lascia il posto al sole.
+pub const SUNRISE: u32 = 4;
 
 /// Il passo `step` dell'alba: 0 è la notte fonda, [`DAWN_STEPS`] il mattino.
 #[must_use]
 pub fn dawn(step: u32) -> Moment {
     let (night, morning) = (MOMENTS[MOMENTS.len() - 1], MOMENTS[0]);
     let amount = 256 * step / DAWN_STEPS;
-    Moment {
+    let moment = Moment {
         zenith: mix(night.zenith, morning.zenith, amount),
         middle: mix(night.middle, morning.middle, amount),
         horizon: mix(night.horizon, morning.horizon, amount),
         light: mix(night.light, morning.light, amount),
+        ..night
+    };
+    // Fino a metà si spengono luna e stelle, poi si accende il sole: in mezzo hanno il colore del cielo.
+    let behind = mix(moment.zenith, moment.middle, 102);
+    let (seen, shown) = if step <= SUNRISE {
+        (night, 256 - 256 * step / SUNRISE)
+    } else {
+        (morning, 256 * (step - SUNRISE) / (DAWN_STEPS - SUNRISE))
+    };
+    Moment {
+        disc: mix(behind, seen.disc, shown),
+        rim: mix(behind, seen.rim, shown),
+        star: mix(behind, seen.star, shown),
+        ..moment
     }
 }
 

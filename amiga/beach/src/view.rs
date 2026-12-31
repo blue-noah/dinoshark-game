@@ -89,6 +89,14 @@ impl Fetch {
         }
     }
 
+    /// Il punto della riga che si vede sul bordo sinistro dello schermo, il più vicino: l'inverso di
+    /// [`Fetch::new`].
+    #[must_use]
+    pub fn edge(self) -> i32 {
+        let first = i32::try_from(self.offset / 8).unwrap_or(0);
+        (BLOCK * FINE * (first + 1) - i32::from(self.shift) + FINE / 2) / FINE
+    }
+
     /// I bit di `BPLCON1` del ritardo per il primo playfield: `PF1H2–5`, `PF1H6–7` e, per i quarti di punto,
     /// `PF1H0–1`.
     #[must_use]

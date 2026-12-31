@@ -135,3 +135,14 @@ fn given_the_highest_platform_of_every_level_when_jumping_from_it_then_the_head_
     }
     assert_eq!(levels, 15);
 }
+
+#[test]
+fn given_a_fetch_when_asking_its_edge_then_it_is_the_nearest_point_of_the_scroll() {
+    for scroll in 0..2000 {
+        assert_eq!(
+            Fetch::new(scroll).edge(),
+            (scroll + 2) / 4 + BLOCK,
+            "{scroll}"
+        );
+    }
+}

@@ -52,6 +52,19 @@ fn lit<const N: usize>(colours: [u32; N], light: u32) -> [u32; N] {
     colours.map(|colour| tint(colour, light))
 }
 
+/// I colori della fascia `band` nel momento `moment`: tre della prima e due della seconda sono del cielo.
+fn band_colours(band: usize, moment: Moment) -> [u32; 15] {
+    let mut colours = lit(BACKGROUND_COLORS[band], hazy(moment, BANDS[band].haze));
+    if band == 0 {
+        colours[3] = moment.star;
+    }
+    if band < 2 {
+        colours[7] = moment.rim;
+        colours[11] = moment.disc;
+    }
+    colours
+}
+
 #[test]
 fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank() {
     let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
@@ -63,14 +76,8 @@ fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank(
     assert_eq!(colours[1..16], lit(SCENERY_COLORS, moment.light));
     // Le prime due fasce dello sfondo dal 17 e dal 33: il 16 e il 32 sono i trasparenti del secondo
     // playfield.
-    assert_eq!(
-        colours[17..32],
-        lit(BACKGROUND_COLORS[0], hazy(moment, BANDS[0].haze))
-    );
-    assert_eq!(
-        colours[33..48],
-        lit(BACKGROUND_COLORS[1], hazy(moment, BANDS[1].haze))
-    );
+    assert_eq!(colours[17..32], band_colours(0, moment));
+    assert_eq!(colours[33..48], band_colours(1, moment));
     assert_eq!(colours[16], 0);
     assert_eq!(colours[32], 0);
     assert!(colours[48..64].iter().all(|colour| *colour == 0));
@@ -294,7 +301,7 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
             "{name}"
         );
         let first = 17 + 16 * slot;
-        let wanted = lit(BACKGROUND_COLORS[index], hazy(moment, band.haze));
+        let wanted = band_colours(index, moment);
         assert_eq!(colours[first..first + 15], wanted, "{name}");
         // Lo scenario resta com'è in tutte le righe, tranne i colori dell'acqua, e il cielo è quello della riga.
         let water = |pen: usize| {
