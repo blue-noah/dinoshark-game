@@ -34,7 +34,6 @@ const LABEL_LEFT: usize = 10;
 const LABEL_TOP: usize = 242;
 const LABEL_BYTES: usize = 14;
 const LABEL_ROWS: usize = 13;
-const LABEL_PLANE: usize = LABEL_BYTES * LABEL_ROWS;
 
 /// I posti della tavolozza, come in `title.py`.
 const LETTERS: usize = 1;
@@ -461,16 +460,55 @@ fn glare(at: usize, moved: usize, period: usize) -> usize {
     (GLOW - 1).saturating_sub(away * (GLOW - 1) / REACH)
 }
 
-/// Scrive in `planes` la scritta della difficoltà.
-pub fn write_label(planes: &mut [u8], difficulty: Difficulty) {
-    let label = &PICTURE[BYTES + difficulty.index() * LABEL_PLANE * PLANES..];
-    for plane in 0..PLANES {
-        for row in 0..LABEL_ROWS {
-            let source = &label[plane * LABEL_PLANE + row * LABEL_BYTES..][..LABEL_BYTES];
-            let at = plane * PLANE_BYTES + (LABEL_TOP + row) * ROW_BYTES + LABEL_LEFT;
-            planes[at..at + LABEL_BYTES].copy_from_slice(source);
+/// Un ritaglio della schermata: il primo byte di ogni riga, la prima riga, i byte e le righe.
+struct Patch {
+    left: usize,
+    top: usize,
+    bytes: usize,
+    rows: usize,
+}
+
+const LABEL: Patch = Patch {
+    left: LABEL_LEFT,
+    top: LABEL_TOP,
+    bytes: LABEL_BYTES,
+    rows: LABEL_ROWS,
+};
+/// L'icona del suono, in alto a destra come nel gioco per computer.
+const ICON: Patch = Patch {
+    left: 37,
+    top: 6,
+    bytes: 2,
+    rows: 14,
+};
+
+impl Patch {
+    const fn size(&self) -> usize {
+        self.bytes * self.rows * PLANES
+    }
+
+    /// Copia in `planes` il ritaglio che comincia al byte `from` di [`PICTURE`].
+    fn write(&self, planes: &mut [u8], from: usize) {
+        for (row, source) in PICTURE[from..from + self.size()]
+            .chunks(self.bytes)
+            .enumerate()
+        {
+            let (plane, row) = (row / self.rows, row % self.rows);
+            let at = plane * PLANE_BYTES + (self.top + row) * ROW_BYTES + self.left;
+            planes[at..at + self.bytes].copy_from_slice(source);
         }
     }
+}
+
+/// Scrive in `planes` la scritta della difficoltà.
+pub fn write_label(planes: &mut [u8], difficulty: Difficulty) {
+    LABEL.write(planes, BYTES + difficulty.index() * LABEL.size());
+}
+
+/// Disegna in `planes` l'icona del suono, acceso o spento.
+pub fn draw_sound(planes: &mut [u8], muted: bool) {
+    let icons = BYTES + Difficulty::ALL.len() * LABEL.size();
+    ICON.write(planes, icons + usize::from(muted) * ICON.size());
 }
 
 /// I quadri dal tocco di START all'inizio del gioco: il dinoshark fa un salto di gioia.
@@ -482,11 +520,13 @@ pub enum Step {
     Stay,
     /// È cambiata la difficoltà: va riscritta.
     Relabel,
+    /// Il suono si spegne o si riaccende.
+    Sound,
     Begin,
 }
 
 /// La schermata iniziale: si parte con il fuoco, la barra o su; destra e sinistra cambiano la
-/// difficoltà.
+/// difficoltà, giù spegne e riaccende il suono, per chi ha solo il joystick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Title {
     pub difficulty: Difficulty,
@@ -534,6 +574,8 @@ impl Title {
         } else if stick.left && !held.left {
             self.difficulty = self.difficulty.previous();
             return Step::Relabel;
+        } else if stick.down && !held.down {
+            return Step::Sound;
         }
         Step::Stay
     }

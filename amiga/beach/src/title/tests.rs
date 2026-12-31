@@ -19,6 +19,11 @@ const LEFT: Stick = Stick {
     fire: false,
     ..FIRE
 };
+const DOWN: Stick = Stick {
+    down: true,
+    fire: false,
+    ..FIRE
+};
 const NOTHING: Stick = Stick {
     fire: false,
     ..FIRE
@@ -311,4 +316,25 @@ fn given_start_pressed_when_leaping_then_the_dinoshark_goes_up_and_lands_where_i
     assert!((125..140).contains(&highest), "{highest}");
     assert_eq!(title.dinoshark(), (Pose::Stand, true, (start, 171)));
     assert!(title.begun());
+}
+
+#[test]
+fn given_down_when_pressed_then_the_sound_changes_once() {
+    let mut title = Title::default();
+    title.step(NOTHING);
+
+    assert_eq!(title.step(DOWN), Step::Sound);
+    assert_eq!(title.step(DOWN), Step::Stay);
+}
+
+#[test]
+fn given_the_sound_when_drawing_its_icon_then_on_is_the_one_of_the_picture() {
+    let mut planes = PICTURE[..BYTES].to_vec();
+
+    draw_sound(&mut planes, false);
+    assert_eq!(planes, PICTURE[..BYTES]);
+    draw_sound(&mut planes, true);
+    assert_ne!(planes, PICTURE[..BYTES]);
+    draw_sound(&mut planes, false);
+    assert_eq!(planes, PICTURE[..BYTES]);
 }

@@ -151,3 +151,17 @@ fn given_the_command_line_when_it_says_how_then_the_game_starts_that_way() {
         assert_eq!(Launch::read(arguments), launch);
     }
 }
+
+#[test]
+fn given_m_or_v_when_pressed_then_the_sound_changes_once() {
+    for key in [M, V] {
+        let serial = |code: u8| (!code).rotate_left(1);
+        let mut keyboard = Keyboard::new(serial(SPACE | RELEASED));
+
+        keyboard.watch(serial(key));
+        keyboard.watch(serial(key | RELEASED));
+
+        assert!(keyboard.sound());
+        assert!(!keyboard.sound());
+    }
+}

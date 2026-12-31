@@ -41,13 +41,13 @@ Copperline, venti secondi di schermata. La riga più tarda è su 313.
 
 | | 68030 con 4 MB di Fast | A1200 di serie |
 | --- | --- | --- |
-| Quadri persi su 1000 | 0 | 5, mentre si prepara il livello |
-| Riga più tarda, senza contare il livello | 46 | 165 |
-| Schermata visibile dopo, in quadri | 13 | 45 |
-| Livello pronto al quadro | 29 | 219 |
+| Quadri persi su 1000 | 0 | 7, mentre si prepara il livello |
+| Riga più tarda, senza contare il livello | 48 | 174 |
+| Schermata visibile dopo, in quadri | 13 | 46 |
+| Livello pronto al quadro | 42 | 298 |
 
-Da START al gioco, sull'A1200 di serie: 36 quadri, quanto il salto, se il livello è pronto; 126 premendo
-appena compare la schermata; 105 cambiando difficoltà subito prima.
+Da START al gioco, sull'A1200 di serie: 36 quadri, quanto il salto, se il livello è pronto; 158 premendo
+appena compare la schermata; 111 cambiando difficoltà subito prima.
 
 Sullo schermo ci sono circa 800 colori insieme, contati su una schermata dell'emulatore.
 
@@ -55,8 +55,8 @@ Riscrivere tutti i colori a ogni quadro costava 28 ms sull'A1200 di serie: adess
 toccano solo le righe con il riflesso, e lì mare e START si aggiornano un quadro ciascuno.
 
 Il disegno pesa 86 KB nel programma. Sull'A1200 di serie, che ha solo Chip, durante il gioco ne restano
-303 KB invece di 416. I quadri persi nella giornata del pilota restano zero; la riga più tarda è 260.
-Con la schermata e il livello insieme ne restano 134 KB.
+303 KB invece di 416. I quadri persi nella giornata del pilota restano zero; la riga più tarda è 290,
+con il suono (ADR 0064). Con la schermata e il livello insieme ne restano 120 KB.
 
 ## Conseguenze
 

@@ -15,6 +15,9 @@ const FIRE: u8 = 0x80;
 const RELEASED: u8 = 0x80;
 const SPACE: u8 = 0x40;
 const ESCAPE: u8 = 0x45;
+/// M e V, che spengono e riaccendono il suono, come nel gioco.
+const M: u8 = 0x37;
+const V: u8 = 0x34;
 const CURSOR_UP: u8 = 0x4C;
 const CURSOR_DOWN: u8 = 0x4D;
 const CURSOR_RIGHT: u8 = 0x4E;
@@ -92,6 +95,7 @@ pub struct Keyboard {
     last: u8,
     held: Stick,
     escape: bool,
+    sound: bool,
 }
 
 impl Keyboard {
@@ -119,6 +123,7 @@ impl Keyboard {
             CURSOR_DOWN => self.held.down = pressed,
             SPACE => self.held.fire = pressed,
             ESCAPE => self.escape = pressed,
+            M | V => self.sound |= pressed,
             _ => {}
         }
     }
@@ -127,6 +132,11 @@ impl Keyboard {
     #[must_use]
     pub fn stick(self) -> Stick {
         self.held
+    }
+
+    /// È stato premuto M o V dall'ultima volta che si è chiesto.
+    pub fn sound(&mut self) -> bool {
+        core::mem::take(&mut self.sound)
     }
 
     /// Esc è premuto.

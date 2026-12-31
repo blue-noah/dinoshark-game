@@ -4,6 +4,8 @@
 use dinoshark_amiga_rt::{frames, print};
 use dinoshark_core::Species;
 
+use super::paula::Paula;
+use super::records::Records;
 use super::stage::Stage;
 use super::{
     BELOW_SCREEN, CIA_A_SDR, Chip, DMA_NEEDED, DMA_SET, DMACON, FIELD_LINES, Sprites, beam_line,
@@ -15,6 +17,7 @@ use crate::bank::{self, Bank};
 use crate::cast::Kind;
 use crate::gallery::ROWS;
 use crate::joystick::Keyboard;
+use crate::sound::Cue;
 use crate::sprite;
 use crate::title::{self, Layout, Shades, Step, TWINKLE_ROWS, TWINKLES, Title};
 
@@ -94,8 +97,18 @@ impl Screen {
 
     /// Mostra la schermata finché non si comincia o si esce, e nel tempo che avanza prepara `stage`.
     /// Con `watch` nessuno la tocca: dopo quei quadri si esce, per misurarla.
-    pub fn show(&mut self, stage: &mut Stage, watch: Option<u32>) -> Exit {
+    pub fn show(
+        &mut self,
+        stage: &mut Stage,
+        mut paula: Option<&mut Paula>,
+        records: &mut Records,
+        watch: Option<u32>,
+    ) -> Exit {
         let mut title = Title::default();
+        title::draw_sound(self.planes.bytes(), records.settings.muted);
+        if let Some(paula) = &mut paula {
+            paula.band.start_tune();
+        }
         self.place(&title);
         self.layout.light(self.copper.words(), &self.shades, 0);
         start_copper(self.copper.address);
@@ -105,6 +118,9 @@ impl Screen {
         let (mut busiest, mut ready, mut pressed) = (0, None, None);
         let exit = loop {
             wait_watching(&mut keyboard);
+            if let Some(paula) = &mut paula {
+                paula.step();
+            }
             let step = title.step(read_stick().or(keyboard.stick()));
             self.place(&title);
             // Premuto START, se il livello non è pronto i colori si fermano: il tempo serve a lui.
@@ -116,9 +132,20 @@ impl Screen {
                 title::write_label(self.planes.bytes(), title.difficulty);
                 stage.choose(title.difficulty);
                 ready = None;
+                if let Some(paula) = &mut paula {
+                    paula.band.play(Cue::Bump);
+                }
+            }
+            if step == Step::Sound || keyboard.sound() {
+                records.toggle_sound(paula.as_deref_mut());
+                title::draw_sound(self.planes.bytes(), records.settings.muted);
             }
             if title.begun() && pressed.is_none() {
                 pressed = Some(frames());
+                if let Some(paula) = &mut paula {
+                    paula.band.stop_tune();
+                    paula.band.play(Cue::Plate);
+                }
             }
             busiest = busiest.max(lines());
             while ready.is_none() && lines() < LAST_PIECE {
