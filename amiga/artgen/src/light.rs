@@ -68,6 +68,69 @@ pub struct Daylight {
     pub light: Oklab,
 }
 
+/// I colori di quello che sta in cielo in un momento: il sole o la luna, il loro alone o la loro ombra,
+/// e le stelle (ADR 0071).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Heaven {
+    pub disc: Oklab,
+    pub rim: Oklab,
+    pub star: Oklab,
+}
+
+/// Il sole del gioco, `SUN`: bianco caldo di giorno, arancione e poi rosso quando tramonta.
+fn sun(progress: f32) -> Oklab {
+    let keys = [
+        (0.0, oklch(0.95, 0.06, 70.0)),
+        (0.5, oklch(0.98, 0.05, 95.0)),
+        (0.85, oklch(0.85, 0.16, 60.0)),
+        (1.0, oklch(0.7, 0.19, 32.0)),
+    ];
+    let next = keys
+        .iter()
+        .position(|(at, _)| *at > progress)
+        .unwrap_or(keys.len() - 1)
+        .max(1);
+    let ((from_at, from), (to_at, to)) = (keys[next - 1], keys[next]);
+    mix(
+        from,
+        to,
+        ((progress - from_at) / (to_at - from_at)).clamp(0.0, 1.0),
+    )
+}
+
+/// Il passo della notte da cui in cielo c'è la luna: prima finisce di tramontare il sole.
+pub const MOONRISE: usize = 4;
+
+/// I colori del cielo per ogni momento di [`moments`]. Luna e stelle nascono del colore del cielo che
+/// hanno dietro, e si accendono fino alla notte piena.
+#[must_use]
+pub fn heavens() -> Vec<Heaven> {
+    moments()
+        .into_iter()
+        .enumerate()
+        .map(|(index, moment)| {
+            let behind = mix(moment.zenith, moment.middle, 0.4);
+            let night = index.saturating_sub(DAY_STEPS);
+            if night < MOONRISE {
+                #[allow(clippy::cast_precision_loss)]
+                let disc = sun(index.min(DAY_STEPS) as f32 / DAY_STEPS as f32);
+                return Heaven {
+                    disc,
+                    rim: mix(disc, moment.middle, 0.5),
+                    star: behind,
+                };
+            }
+            #[allow(clippy::cast_precision_loss)]
+            let lit = (night - MOONRISE) as f32 / (NIGHT_STEPS - MOONRISE) as f32;
+            Heaven {
+                disc: mix(behind, oklch(0.94, 0.06, 95.0), lit),
+                rim: mix(behind, oklch(0.8, 0.07, 85.0), lit),
+                star: mix(behind, oklch(0.9, 0.04, 95.0), lit),
+            }
+        })
+        .collect()
+}
+
 fn mix_daylight(from: Daylight, to: Daylight, amount: f32) -> Daylight {
     Daylight {
         zenith: mix(from.zenith, to.zenith, amount),

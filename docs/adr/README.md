@@ -72,3 +72,4 @@
 | [0068](0068-movimento-regolare-amiga.md) | Sull'Amiga il movimento è regolare, a quarti di punto |
 | [0069](0069-contrasto-locale-amiga.md) | Sull'Amiga un filo di contrasto stacca i piani |
 | [0070](0070-acqua-con-il-copper-amiga.md) | L'acqua delle buche dell'Amiga la colora il copper |
+| [0071](0071-sole-luna-stelle-amiga.md) | Sole, luna e stelle nello sfondo dell'Amiga |

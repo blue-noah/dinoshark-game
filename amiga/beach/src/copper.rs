@@ -17,6 +17,7 @@ use crate::art::{
     BACKGROUND_COLORS, BANDS, MOST_LIFT, Moment, SCENERY_COLORS, SPRITE_COLORS, halves,
 };
 use crate::backdrop;
+use crate::heaven::{self, DISC, RIM, STAR};
 use crate::light::{hazy, sky_lines, tint};
 use crate::planes::{Geometry, PLANES};
 use crate::pool;
@@ -235,6 +236,17 @@ pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usiz
             .zip(layout.background[index])
         {
             put(words, usize::from(at), tint(colour, light));
+        }
+        // Tre colori della prima fascia e due della seconda sono del cielo, che la luce non tinge.
+        if index < heaven::BANDS {
+            let heaven = [(STAR, moment.star), (RIM, moment.rim), (DISC, moment.disc)];
+            for (pen, colour) in heaven.into_iter().skip(index) {
+                put(
+                    words,
+                    usize::from(layout.background[index][pen - 1]),
+                    colour,
+                );
+            }
         }
     }
 }
