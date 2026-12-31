@@ -53,6 +53,8 @@ pub struct Tuning {
     pub push_control_ticks: u32,
     /// Passi dopo la spinta in cui il dinoshark non può essere spinto di nuovo.
     pub push_grace_ticks: u32,
+    /// Quanto corre un animaletto demoniaco rispetto alla velocità della sua specie.
+    pub critter_pace: Fixed,
 }
 
 impl Default for Tuning {
@@ -81,6 +83,7 @@ impl Default for Tuning {
             push_hop_speed: Fixed::from_int(7),
             push_control_ticks: 18,
             push_grace_ticks: 75,
+            critter_pace: Fixed::ONE,
         }
     }
 }

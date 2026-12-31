@@ -7,7 +7,7 @@ use std::collections::{BinaryHeap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use dinoshark_core::{Food, Horizontal, Intent, Level, Simulation, Tile, Tuning};
+use dinoshark_core::{Difficulty, Food, Horizontal, Intent, Level, Simulation, Tile, Tuning};
 use glam::Vec2;
 
 /// Quanti passi dura una mossa: un sesto di secondo.
@@ -90,6 +90,7 @@ impl Ord for Node {
 /// non per forza la più corta. Si prova prima lo stato con `progress` più alto.
 fn search(
     level: Level,
+    tuning: Tuning,
     progress: impl Fn(&Simulation) -> f32,
     goal: impl Fn(&Simulation) -> bool,
 ) -> Option<usize> {
@@ -99,7 +100,7 @@ fn search(
         simulation,
         moves,
     };
-    let start = Simulation::new(level, Tuning::default());
+    let start = Simulation::new(level, tuning);
     let mut seen = HashSet::from([key(&start, false)]);
     let mut frontier = BinaryHeap::from([node(start, 0)]);
     while let Some(Node {
@@ -127,8 +128,14 @@ fn search(
 
 /// Le mosse per arrivare al letto: più si va a destra, meglio è.
 fn solve(level: Level) -> Option<usize> {
+    solve_at(level, Difficulty::Normal)
+}
+
+/// Come [`solve`], alla difficoltà `difficulty`.
+fn solve_at(level: Level, difficulty: Difficulty) -> Option<usize> {
     search(
-        level,
+        difficulty.level(level),
+        difficulty.tuning(),
         |simulation| simulation.dinoshark().position.x.to_f32(),
         Simulation::day_over,
     )
@@ -142,6 +149,7 @@ fn feast(level: Level, index: usize) -> Option<usize> {
     let target = tile.as_vec2() + Vec2::new(0.5, 0.0);
     search(
         level,
+        Tuning::default(),
         |simulation| -simulation.dinoshark().position.to_vec2().distance(target),
         |simulation| simulation.meal().contains(&food),
     )
@@ -185,6 +193,17 @@ fn given_every_level_with_its_pits_bridged_when_playing_it_then_nobody_falls_and
         }
         assert!(
             solve(level).is_some(),
+            "{}: il letto non si raggiunge",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn given_every_level_in_the_hard_game_when_playing_it_then_the_bed_can_be_reached() {
+    for (path, level) in levels() {
+        assert!(
+            solve_at(level, Difficulty::Hard).is_some(),
             "{}: il letto non si raggiunge",
             path.display()
         );

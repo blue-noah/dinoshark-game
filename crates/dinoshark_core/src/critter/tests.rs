@@ -213,3 +213,15 @@ fn given_every_species_when_asking_its_place_then_it_is_the_one_in_the_list() {
         assert_eq!(species.index(), index, "{species:?}");
     }
 }
+
+#[test]
+fn given_a_faster_pace_when_asking_its_speed_then_only_a_demonic_critter_runs_more() {
+    let mut critter = Critter {
+        pace: Fixed::from_int(2),
+        ..Critter::new(Species::Crab, IVec2::new(2, 1))
+    };
+
+    assert_eq!(critter.speed(), Species::Crab.speed() * Fixed::from_int(2));
+    critter.purify();
+    assert_eq!(critter.speed(), Species::Crab.speed() * CALM_SPEED_FACTOR);
+}

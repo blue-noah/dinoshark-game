@@ -116,6 +116,8 @@ pub struct Critter {
     pub demonic: bool,
     /// Dove è nato: un demonietto non se ne allontana più di [`PATROL`].
     pub home: FixedVec2,
+    /// Quanto corre da demoniaco rispetto alla velocità della sua specie: dipende dalla difficoltà.
+    pub pace: Fixed,
 }
 
 impl Critter {
@@ -131,6 +133,7 @@ impl Critter {
             direction: -1,
             demonic: true,
             home: position,
+            pace: Fixed::ONE,
         }
     }
 
@@ -138,7 +141,7 @@ impl Critter {
     #[must_use]
     pub fn speed(&self) -> Fixed {
         if self.demonic {
-            self.species.speed()
+            self.species.speed() * self.pace
         } else {
             self.species.speed() * CALM_SPEED_FACTOR
         }

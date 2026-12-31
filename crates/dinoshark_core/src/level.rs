@@ -283,13 +283,25 @@ impl Level {
     /// Lo stesso livello con ogni buca chiusa da un ponte arcobaleno, alla pari con le sponde: nel
     /// gioco più facile non si cade mai.
     #[must_use]
-    pub fn bridge_pits(mut self) -> Self {
+    pub fn bridge_pits(self) -> Self {
+        self.cover_pits(Tile::Empty, Tile::Bridge)
+    }
+
+    /// Lo stesso livello senza i ponti che chiudono le buche, per il gioco più difficile. I ponti
+    /// più in alto delle sponde restano: sono piattaforme.
+    #[must_use]
+    pub fn open_pits(self) -> Self {
+        self.cover_pits(Tile::Bridge, Tile::Empty)
+    }
+
+    /// In cima a ogni buca, le caselle `old` diventano `new`.
+    fn cover_pits(mut self, old: Tile, new: Tile) -> Self {
         for pit in self.pits() {
             for x in pit.left..pit.right {
                 if let Some(index) = self.index(IVec2::new(x, pit.top))
-                    && self.tiles[index] == Tile::Empty
+                    && self.tiles[index] == old
                 {
-                    self.tiles[index] = Tile::Bridge;
+                    self.tiles[index] = new;
                 }
             }
         }
