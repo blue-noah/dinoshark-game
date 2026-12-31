@@ -1,6 +1,7 @@
 use dinoshark_core::{Level, Tile};
 
 use super::*;
+use crate::pantry::samples::pantry;
 use crate::planes::paint_level;
 
 /// Il colore del punto `(x, y)` dei bitplane, con `x` dal bordo sinistro del livello.
@@ -48,21 +49,21 @@ fn given_a_level_when_serving_and_clearing_a_food_then_only_its_tile_changes() {
     let level = Level::from_ascii("S*.\n###").unwrap();
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = vec![0; geometry.bytes()];
-    paint_level(&mut planes, geometry, &level);
+    paint_level(&mut planes, geometry, &level, pantry());
     let food = level.foods()[0].1;
     let place = Food::ALL.iter().position(|other| *other == food).unwrap();
     // Appena dipinto il livello, il cibo è da fermo.
     assert_cell(&planes, geometry, FOODS[place][0]);
 
     for (index, other) in Food::ALL.into_iter().enumerate() {
-        serve(&mut planes, geometry, (1, 1), other, 3);
+        serve(&mut planes, geometry, pantry(), (1, 1), (other, 3));
         assert_cell(&planes, geometry, FOODS[index][3]);
     }
     clear(&mut planes, geometry, (1, 1));
 
     let mut empty = vec![0; geometry.bytes()];
     let bare = Level::from_ascii("S..\n###").unwrap();
-    paint_level(&mut empty, geometry, &bare);
+    paint_level(&mut empty, geometry, &bare, pantry());
     assert_eq!(planes, empty);
 }
 
@@ -71,7 +72,7 @@ fn given_a_tile_off_the_planes_when_serving_then_nothing_is_written() {
     let geometry = Geometry::new(2, 8);
     let mut planes = vec![0; geometry.bytes()];
     for tile in [(-3, 0), (60, 0), (0, 16), (0, -1)] {
-        serve(&mut planes, geometry, tile, Food::Orange, 0);
+        serve(&mut planes, geometry, pantry(), tile, (Food::Orange, 0));
     }
     assert!(planes.iter().all(|byte| *byte == 0));
 }
@@ -123,8 +124,8 @@ fn given_a_food_when_biting_it_then_it_shrinks_from_the_side_of_the_dinoshark() 
     for (from_left, near) in [(true, 0), (false, 1)] {
         for food in Food::ALL {
             let mut planes = vec![0; geometry.bytes()];
-            paint_level(&mut planes, geometry, &level);
-            serve(&mut planes, geometry, (1, 1), food, 0);
+            paint_level(&mut planes, geometry, &level, pantry());
+            serve(&mut planes, geometry, pantry(), (1, 1), (food, 0));
             let whole = left_and_right(&planes, geometry);
             let mut before = whole;
             for step in 0..BITES {
@@ -175,4 +176,19 @@ fn given_too_many_meals_when_starting_one_more_then_the_oldest_goes_at_once() {
         table.step();
     }
     assert_eq!(table.start(4, true), Some(Change::Gone(0)));
+}
+
+#[test]
+fn given_only_the_still_foods_when_asking_for_any_frame_then_it_is_the_first() {
+    let (still, moving) = source();
+    assert_eq!(4 * still.len(), STILL_BYTES);
+    assert_eq!(4 * moving.len(), MOVING_BYTES);
+    let fixed = Pantry::new(&still, &[]);
+    for food in Food::ALL {
+        assert_eq!(fixed.cell(food, 5), fixed.cell(food, 0));
+        assert_eq!(pantry().cell(food, 0), fixed.cell(food, 0));
+        assert_eq!(pantry().cell(food, FRAMES + 2), pantry().cell(food, 2));
+    }
+    // Senza niente di letto non si disegna e non ci si ferma.
+    assert_eq!(Pantry::new(&[], &[]).cell(Food::Carrot, 0), None);
 }

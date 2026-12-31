@@ -9,6 +9,7 @@
 use dinoshark_core::{Level, Pit, Tile};
 
 use crate::art::{Stamp, symbol, tile_stamp, water_stamp};
+use crate::pantry::Pantry;
 use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 use crate::{bed, pantry};
@@ -121,11 +122,17 @@ pub const fn planar<const ROWS: usize, const WORDS: usize>(
 }
 
 /// Disegna tutto il livello, letto e cibi compresi, in `planes`, che è vuoto e lungo [`Geometry::bytes`].
-pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
+pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level, pantry: Pantry) {
     let pits = level.pits();
     for part in 0..level_parts(level, &pits) {
-        paint_part(planes, geometry, level, &pits, part);
+        paint_part(planes, geometry, (level, &pits), pantry, part);
     }
+}
+
+/// Il primo pezzo che disegna un cibo: solo da lì in poi servono i loro disegni.
+#[must_use]
+pub fn first_food(level: &Level, pits: &[Pit]) -> usize {
+    level_parts(level, pits) - level.foods().len()
 }
 
 /// In quanti pezzi si disegna `level`, con le sue buche `pits`: l'acqua di una colonna, una casella, il
@@ -147,7 +154,13 @@ fn tiles(level: &Level) -> usize {
 
 /// Disegna il pezzo `part` del livello. L'ordine conta: i ponti passano sopra l'acqua, il letto e i
 /// cibi sopra tutto.
-pub fn paint_part(planes: &mut [u8], geometry: Geometry, level: &Level, pits: &[Pit], part: usize) {
+pub fn paint_part(
+    planes: &mut [u8],
+    geometry: Geometry,
+    (level, pits): (&Level, &[Pit]),
+    pantry: Pantry,
+    part: usize,
+) {
     let water = water_columns(pits);
     let tiles = tiles(level);
     if part < water {
@@ -170,7 +183,7 @@ pub fn paint_part(planes: &mut [u8], geometry: Geometry, level: &Level, pits: &[
             bed::make(planes, geometry, tile, 0);
         }
     } else if let Some((tile, food)) = level.foods().get(part - water - tiles - 1) {
-        pantry::serve(planes, geometry, (tile.x, tile.y), *food, 0);
+        pantry::serve(planes, geometry, pantry, (tile.x, tile.y), (*food, 0));
     }
 }
 

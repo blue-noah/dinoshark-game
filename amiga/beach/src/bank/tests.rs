@@ -8,6 +8,21 @@ fn bank() -> Bank {
     Bank::new([Species::Imp, Species::Crab, Species::Imp, Species::Snail]).with_effects()
 }
 
+/// Riempie `words` come fa il gioco: prima il programma, poi ogni specie letta dal disco.
+fn fill(bank: &Bank, words: &mut [u16]) {
+    words[..BLANK_WORDS].fill(0);
+    words[bank.effects_at()..].fill(0);
+    for part in 0..FIXED_PARTS {
+        bank.fill_part(words, part);
+    }
+    for (index, species) in bank.species().iter().enumerate() {
+        words[Bank::raw(index)].copy_from_slice(&gallery::critters(*species));
+        for part in 0..SPECIES_PARTS {
+            Bank::spread(words, index, part);
+        }
+    }
+}
+
 /// I due pezzi del disegno `art`, nel verso dato.
 fn pieces<const ROWS: usize>(art: &[&str; ROWS], facing_right: bool) -> [Vec<u16>; PIECES] {
     [0, 2].map(|shift| {
@@ -80,7 +95,7 @@ fn given_every_level_when_sizing_its_bank_then_it_stays_under_190_kilobytes() {
 fn given_a_filled_bank_when_reading_a_frame_then_it_is_switched_off_with_its_drawing_after() {
     let bank = bank();
     let mut words = vec![0xFFFF; bank.words()];
-    bank.fill(&mut words);
+    fill(&bank, &mut words);
     for (at, rows, pieces) in entries(&bank) {
         let mut start = at;
         for piece in pieces {
@@ -121,7 +136,7 @@ fn given_a_frame_after_the_last_when_finding_it_then_they_start_again() {
 fn given_a_frame_when_moving_it_then_only_its_control_words_change() {
     let bank = bank();
     let mut words = vec![0; bank.words()];
-    bank.fill(&mut words);
+    fill(&bank, &mut words);
     let before = words.clone();
     let snail = Kind {
         species: Species::Snail,
@@ -142,7 +157,7 @@ fn given_a_bank_without_effects_when_looking_for_one_then_the_sprite_is_blank() 
     let full = plain.clone().with_effects();
     assert_eq!(plain.words(), full.effect(Effect::Burst, 0));
     let mut words = vec![0xFFFF; full.words()];
-    full.fill(&mut words);
+    fill(&full, &mut words);
     let bubble = full.effect(Effect::Bubble, 1);
     assert!(
         words[bubble..bubble + effect_words(Effect::Bubble)]

@@ -14,7 +14,7 @@ use crate::save;
 
 unsafe extern "C" {
     /// Chiama la funzione allo scostamento `offset` di dos.library.
-    fn dinoshark_dos(base: u32, offset: i32, d1: u32, d2: u32, d3: u32) -> u32;
+    pub fn dinoshark_dos(base: u32, offset: i32, d1: u32, d2: u32, d3: u32) -> u32;
 }
 
 const FIND_TASK: i32 = -294;
@@ -22,13 +22,13 @@ const FIND_TASK: i32 = -294;
 const PR_WINDOW_PTR: u32 = 184;
 const NO_REQUESTERS: u32 = u32::MAX;
 
-const OPEN: i32 = -30;
-const CLOSE: i32 = -36;
+pub const OPEN: i32 = -30;
+pub const CLOSE: i32 = -36;
 const READ: i32 = -42;
 const WRITE: i32 = -48;
 const DELETE_FILE: i32 = -72;
 const RENAME: i32 = -78;
-const MODE_OLDFILE: u32 = 1005;
+pub const MODE_OLDFILE: u32 = 1005;
 const MODE_NEWFILE: u32 = 1006;
 
 /// dos.library aperta, con le domande del sistema spente finché vive.

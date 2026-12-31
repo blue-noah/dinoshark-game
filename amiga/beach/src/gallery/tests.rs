@@ -24,16 +24,14 @@ fn given_the_gallery_when_asking_for_a_pose_then_its_pieces_match_the_drawing_bo
 #[test]
 fn given_the_gallery_when_asking_for_a_critter_then_its_pieces_match_its_frame_both_ways() {
     for species in Species::ALL {
+        let words = critters(species);
+        assert_eq!(words.len(), SPECIES_WORDS);
+        let mut frames = words.chunks(CRITTER_WORDS);
         for demonic in [false, true] {
-            let kind = Kind { species, demonic };
-            for (frame, art) in critter(species, demonic).into_iter().enumerate() {
-                assert_turns(Gallery.critter(kind, frame), art);
+            for art in critter(species, demonic) {
+                let (even, odd) = frames.next().unwrap().split_at(CRITTER_WORDS / PIECES);
+                assert_turns([even, odd], art);
             }
-            // I quadri ricominciano dopo l'ultimo.
-            assert_eq!(
-                Gallery.critter(kind, CRITTER_FRAMES + 1),
-                Gallery.critter(kind, 1)
-            );
         }
     }
 }

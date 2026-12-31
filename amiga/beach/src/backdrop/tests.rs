@@ -5,10 +5,7 @@ fn given_the_background_when_measuring_it_then_its_rows_hold_margin_picture_and_
     // 64 punti di margine, 512 di sfondo, 320 di copia e un blocco in più: 960 punti, 120 byte.
     assert_eq!(ROW_BYTES, 120);
     assert_eq!(ROW_BYTES % 8, 0);
-    assert_eq!(
-        BACKGROUND.len(),
-        BACKGROUND_WIDTH / 8 * BACKGROUND_ROWS * PLANES
-    );
+    assert_eq!(SOURCE.len(), SOURCE_BYTES);
     assert_eq!(BANDS[0].line, 0);
     assert!(
         BANDS
@@ -20,14 +17,15 @@ fn given_the_background_when_measuring_it_then_its_rows_hold_margin_picture_and_
 #[test]
 fn given_the_background_when_painting_it_then_each_row_repeats_after_its_margin() {
     let mut planes = vec![0; BYTES];
+    planes[SOURCE_AT..].copy_from_slice(SOURCE);
     for part in 0..PARTS {
         paint_part(&mut planes, part);
     }
     let source = BACKGROUND_WIDTH / 8;
     for plane in 0..PLANES {
-        for line in [0, 100, BACKGROUND_ROWS - 1] {
+        for line in 0..BACKGROUND_ROWS {
             let row = &planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
-            let picture = &BACKGROUND[(plane * BACKGROUND_ROWS + line) * source..][..source];
+            let picture = &SOURCE[(plane * BACKGROUND_ROWS + line) * source..][..source];
             // Dopo il margine di 8 byte c'è lo sfondo, poi di nuovo il suo inizio.
             assert_eq!(&row[8..8 + source], picture);
             assert_eq!(&row[8 + source..], &picture[..ROW_BYTES - 8 - source]);

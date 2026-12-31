@@ -1,15 +1,17 @@
-//! I dati di tutti gli sprite, calcolati dal compilatore.
+//! I dati di tutti gli sprite, già nelle parole che legge l'hardware.
 //!
-//! Ogni posa del dinoshark e ogni quadro degli animaletti, girati a destra, già nelle parole che legge
-//! l'hardware. Quelli girati a sinistra li ricava [`mirrored`] mentre si riempie la Chip: tenerli
+//! Le pose del dinoshark le calcola il compilatore e stanno nel programma, perché servono sempre. Gli
+//! animaletti stanno nel file dei dati (vedi [`crate::data`]). Sono tutti girati a destra. Quelli girati a sinistra li ricava [`mirrored`] mentre si riempie la Chip: tenerli
 //! pronti costava più di 100 KB, e sull'A1200 di serie anche il programma sta in Chip.
 //! Sono tutti coppie di sprite agganciati, con i 15 colori di
 //! [`crate::art::SPRITE_COLORS`]: il pari prende i due bit bassi del colore, il dispari i due alti.
 
+#[cfg(not(target_arch = "m68k"))]
 use dinoshark_core::Species;
 
-use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, Pose, critter};
-use crate::cast::Kind;
+#[cfg(not(target_arch = "m68k"))]
+use crate::art::critter;
+use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, Pose};
 use crate::sprite;
 
 /// Le righe del dinoshark.
@@ -55,36 +57,23 @@ static DINOSHARK: [Pair<ROWS>; Pose::ALL.len()] = {
     all
 };
 
-/// I quadri di un'animazione di un animaletto.
-type Cycle = [Pair<CRITTER_ROWS>; CRITTER_FRAMES];
+/// Le parole di un quadro di un animaletto, con i suoi due pezzi, e di una specie intera.
+pub const CRITTER_WORDS: usize = PIECES * CRITTER_ROWS * sprite::ROW_WORDS;
+pub const SPECIES_WORDS: usize = 2 * CRITTER_FRAMES * CRITTER_WORDS;
+pub const SPECIES_BYTES: usize = 2 * SPECIES_WORDS;
 
-/// L'animazione di una specie, demoniaca o normale. La calcola solo il compilatore: la pila
-/// dell'Amiga non c'entra.
-#[allow(clippy::large_stack_arrays)]
-const fn cycle(species: Species, demonic: bool) -> Cycle {
-    let drawings = critter(species, demonic);
-    let mut all = [[[[0; sprite::ROW_WORDS]; CRITTER_ROWS]; PIECES]; CRITTER_FRAMES];
-    let mut frame = 0;
-    while frame < CRITTER_FRAMES {
-        all[frame] = halves(drawings[frame]);
-        frame += 1;
-    }
-    all
+/// I quadri di una specie, per il file dei dati: prima quelli normali, poi quelli demoniaci.
+#[cfg(not(target_arch = "m68k"))]
+#[must_use]
+pub fn critters(species: Species) -> Vec<u16> {
+    [false, true]
+        .into_iter()
+        .flat_map(|demonic| critter(species, demonic))
+        .flat_map(|art| halves(art).as_flattened().as_flattened().to_vec())
+        .collect()
 }
 
-// Una costante per animazione: tutte insieme sarebbero un calcolo troppo lungo per il compilatore.
-static CRAB: Cycle = cycle(Species::Crab, false);
-static CRAB_DEMON: Cycle = cycle(Species::Crab, true);
-static SNAIL: Cycle = cycle(Species::Snail, false);
-static SNAIL_DEMON: Cycle = cycle(Species::Snail, true);
-static IMP: Cycle = cycle(Species::Imp, false);
-static IMP_DEMON: Cycle = cycle(Species::Imp, true);
-static HEDGEHOG: Cycle = cycle(Species::Hedgehog, false);
-static HEDGEHOG_DEMON: Cycle = cycle(Species::Hedgehog, true);
-static PENGUIN: Cycle = cycle(Species::Penguin, false);
-static PENGUIN_DEMON: Cycle = cycle(Species::Penguin, true);
-
-/// I dati di tutti gli sprite.
+/// Le pose del dinoshark.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Gallery;
 
@@ -97,24 +86,6 @@ impl Gallery {
             .position(|other| *other == pose)
             .unwrap_or(0);
         flatten(&DINOSHARK[pose])
-    }
-
-    /// I due pezzi di un animaletto di quel tipo, nel quadro `frame`, girato a destra.
-    #[must_use]
-    pub fn critter(self, kind: Kind, frame: usize) -> [&'static [u16]; PIECES] {
-        let cycle = match (kind.species, kind.demonic) {
-            (Species::Crab, false) => &CRAB,
-            (Species::Crab, true) => &CRAB_DEMON,
-            (Species::Snail, false) => &SNAIL,
-            (Species::Snail, true) => &SNAIL_DEMON,
-            (Species::Imp, false) => &IMP,
-            (Species::Imp, true) => &IMP_DEMON,
-            (Species::Hedgehog, false) => &HEDGEHOG,
-            (Species::Hedgehog, true) => &HEDGEHOG_DEMON,
-            (Species::Penguin, false) => &PENGUIN,
-            (Species::Penguin, true) => &PENGUIN_DEMON,
-        };
-        flatten(&cycle[frame % CRITTER_FRAMES])
     }
 }
 

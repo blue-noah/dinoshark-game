@@ -7,7 +7,9 @@
 use dinoshark_core::Food;
 
 use crate::TILE;
-use crate::art::{FOODS, symbol};
+use crate::art::FOODS;
+#[cfg(not(target_arch = "m68k"))]
+use crate::art::symbol;
 use crate::ink;
 use crate::planes::{Geometry, PLANES};
 use crate::view::BLOCK;
@@ -24,23 +26,57 @@ pub const PACE: u32 = 6;
 /// Un quadro pronto per i bitplane: le sue righe da 32 punti, piano per piano.
 type Cell = [[u32; ROWS]; PLANES];
 
-// Il compilatore ci mette qualche secondo, ma finisce.
-#[allow(long_running_const_eval)]
-static CELLS: [[Cell; FRAMES]; FOODS.len()] = {
-    let mut all = [[[[0; ROWS]; PLANES]; FRAMES]; FOODS.len()];
-    let mut food = 0;
-    while food < FOODS.len() {
-        let mut frame = 0;
-        while frame < FRAMES {
-            all[food][frame] = cell(FOODS[food][frame]);
-            frame += 1;
+/// I byte di un quadro, quelli dei primi quadri di tutti i cibi, quelli degli altri quadri di un cibo e
+/// di tutti (vedi [`crate::data`]).
+const CELL_BYTES: usize = size_of::<Cell>();
+pub const STILL_BYTES: usize = FOODS.len() * CELL_BYTES;
+pub const FOOD_BYTES: usize = (FRAMES - 1) * CELL_BYTES;
+pub const MOVING_BYTES: usize = FOODS.len() * FOOD_BYTES;
+
+/// I cibi letti dal disco: il primo quadro di ognuno e, se si animano, gli altri.
+#[derive(Debug, Clone, Copy)]
+pub struct Pantry<'a> {
+    still: &'a [Cell],
+    moving: &'a [Cell],
+}
+
+impl<'a> Pantry<'a> {
+    /// I cibi nelle parole `still` e `moving`; `moving` è vuoto se restano fermi.
+    #[must_use]
+    pub fn new(still: &'a [u32], moving: &'a [u32]) -> Self {
+        let cells = |words: &'a [u32]| words.as_chunks().0.as_chunks().0;
+        Self {
+            still: cells(still),
+            moving: cells(moving),
         }
-        food += 1;
     }
-    all
-};
+
+    /// Il quadro `frame` di `food`; quello fermo se gli altri non ci sono.
+    fn cell(self, food: Food, frame: usize) -> Option<&'a Cell> {
+        let food = food.index();
+        (frame % FRAMES)
+            .checked_sub(1)
+            .and_then(|frame| self.moving.get(food * (FRAMES - 1) + frame))
+            .or_else(|| self.still.get(food))
+    }
+}
+
+/// I cibi per il file dei dati: i primi quadri, e poi gli altri cibo per cibo.
+#[cfg(not(target_arch = "m68k"))]
+#[must_use]
+pub fn source() -> (Vec<u32>, Vec<u32>) {
+    let (mut still, mut moving) = (Vec::new(), Vec::new());
+    for frames in FOODS {
+        still.extend_from_slice(cell(frames[0]).as_flattened());
+        for rows in &frames[1..] {
+            moving.extend_from_slice(cell(rows).as_flattened());
+        }
+    }
+    (still, moving)
+}
 
 /// Il disegno `rows` diviso nei piani.
+#[cfg(not(target_arch = "m68k"))]
 const fn cell(rows: &[&str; ROWS]) -> Cell {
     let mut out = [[0; ROWS]; PLANES];
     let mut row = 0;
@@ -74,17 +110,23 @@ pub fn turn(index: usize, time: u32) -> Option<usize> {
 
 /// Disegna il quadro `frame` di `food` nella casella `(x, y)` del livello, al posto di quello che
 /// c'è.
-pub fn serve(planes: &mut [u8], geometry: Geometry, (x, y): (i32, i32), food: Food, frame: usize) {
-    let food = Food::ALL
-        .iter()
-        .position(|other| *other == food)
-        .unwrap_or(0);
-    write(planes, geometry, (x, y), &CELLS[food][frame % FRAMES]);
+pub fn serve(
+    planes: &mut [u8],
+    geometry: Geometry,
+    pantry: Pantry,
+    (x, y): (i32, i32),
+    (food, frame): (Food, usize),
+) {
+    if let Some(cell) = pantry.cell(food, frame) {
+        write(planes, geometry, (x, y), cell);
+    }
 }
 
 /// Disegna `food` da fermo con l'angolo nel punto `place` dello schermo, sopra quello che c'è.
-pub fn lay(planes: &mut [u8], geometry: Geometry, place: (i32, i32), food: Food) {
-    let cell = &CELLS[food.index()][0];
+pub fn lay(planes: &mut [u8], geometry: Geometry, pantry: Pantry, place: (i32, i32), food: Food) {
+    let Some(cell) = pantry.cell(food, 0) else {
+        return;
+    };
     let rows: [[ink::Word; WORDS]; ROWS] = core::array::from_fn(|row| {
         core::array::from_fn(|word| core::array::from_fn(|plane| half(cell[plane][row], word)))
     });
@@ -241,6 +283,20 @@ fn change(
             }
             at += geometry.row_bytes;
         }
+    }
+}
+
+/// I cibi per le prove, come se fossero stati letti.
+#[cfg(test)]
+pub(crate) mod samples {
+    use std::sync::LazyLock;
+
+    use super::{Pantry, source};
+
+    static WORDS: LazyLock<(Vec<u32>, Vec<u32>)> = LazyLock::new(source);
+
+    pub fn pantry() -> Pantry<'static> {
+        Pantry::new(&WORDS.0, &WORDS.1)
     }
 }
 

@@ -12,13 +12,14 @@
 //! effetti (ADR 0065).
 
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use dinoshark_core::Species;
 
 use crate::art::{CRITTER_FRAMES, CRITTER_ROWS, CRITTER_WIDTH, Pose};
 use crate::cast::Kind;
 use crate::effects::Effect;
-use crate::gallery::{DINOSHARK_WIDTH, Gallery, PIECES, ROWS, mirrored};
+use crate::gallery::{self, DINOSHARK_WIDTH, Gallery, PIECES, ROWS, mirrored};
 use crate::sprite;
 
 /// Le parole di un quadro: i due pezzi, uno dopo l'altro, ognuno alto `rows` righe.
@@ -141,22 +142,22 @@ impl Bank {
         CRITTERS_AT + species * SPECIES_WORDS + index * entry(CRITTER_ROWS)
     }
 
-    /// Scrive in `words`, lunga [`Bank::words`], tutti i quadri, spenti.
-    pub fn fill(&self, words: &mut [u16]) {
-        words[BLANK..BLANK_WORDS].fill(0);
-        words[self.effects_at()..].fill(0);
-        for part in 0..self.parts() {
-            self.fill_part(words, part);
-        }
-    }
-
-    /// In quanti pezzi si scrive la serie: uno per disegno e per verso, e uno per tutti gli effetti.
+    /// Le specie della serie.
     #[must_use]
-    pub fn parts(&self) -> usize {
-        1 + Pose::ALL.len() * 2 + self.species.len() * CRITTER_FRAMES * 2 * 2
+    pub fn species(&self) -> &[Species] {
+        &self.species
     }
 
-    /// Scrive il pezzo `part` della serie; lo sprite vuoto e gli effetti si danno per già a zero.
+    /// Dove leggere i quadri della specie numero `index`, come sono nel file dei dati: in fondo al suo
+    /// posto. Da lì [`Bank::spread`] li allarga senza altra memoria.
+    #[must_use]
+    pub fn raw(index: usize) -> Range<usize> {
+        let end = CRITTERS_AT + (index + 1) * SPECIES_WORDS;
+        end - gallery::SPECIES_WORDS..end
+    }
+
+    /// Scrive il pezzo `part` di [`FIXED_PARTS`]: gli effetti e le pose del dinoshark, che stanno nel
+    /// programma. Lo sprite vuoto e gli effetti si danno per già a zero.
     pub fn fill_part(&self, words: &mut [u16], part: usize) {
         let Some(part) = part.checked_sub(1) else {
             let all = effects().filter(|_| self.effects);
@@ -166,48 +167,54 @@ impl Bank {
             }
             return;
         };
-        let facing_right = part % 2 == 0;
-        let drawing = part / 2;
-        if let Some(pose) = Pose::ALL.get(drawing) {
-            let at = dinoshark(*pose, facing_right);
-            let turned = (!facing_right).then_some(DINOSHARK_WIDTH);
-            put(words, at, Gallery.dinoshark(*pose), turned);
+        let Some(pose) = Pose::ALL.get(part) else {
             return;
+        };
+        let mut at = dinoshark(*pose, true);
+        for piece in Gallery.dinoshark(*pose) {
+            let length = sprite::words(ROWS);
+            sprite::place(&mut words[at..at + length], piece, OFF.0, OFF.1, false);
+            at += length;
         }
-        let drawing = drawing - Pose::ALL.len();
-        let (frame, demonic) = (drawing % CRITTER_FRAMES, drawing / CRITTER_FRAMES % 2 == 1);
-        if let Some(species) = self.species.get(drawing / (2 * CRITTER_FRAMES)) {
-            let kind = Kind {
-                species: *species,
-                demonic,
-            };
-            let at = self.critter(kind, frame, facing_right);
-            let turned = (!facing_right).then_some(CRITTER_WIDTH);
-            put(words, at, Gallery.critter(kind, frame), turned);
+        turn(words, dinoshark(*pose, true), ROWS, DINOSHARK_WIDTH);
+    }
+
+    /// Mette a posto il pezzo `part` di [`SPECIES_PARTS`] della specie numero `index`, letta in
+    /// [`Bank::raw`]: un quadro, nei due versi. I pezzi vanno in ordine, perché ognuno può coprire
+    /// quelli già usati.
+    pub fn spread(words: &mut [u16], index: usize, part: usize) {
+        let from = Self::raw(index).start + part * gallery::CRITTER_WORDS;
+        let to = CRITTERS_AT + index * SPECIES_WORDS + 2 * part * entry(CRITTER_ROWS);
+        let (data, length) = (gallery::CRITTER_WORDS / PIECES, sprite::words(CRITTER_ROWS));
+        for piece in 0..PIECES {
+            let (from, to) = (from + piece * data, to + piece * length);
+            words.copy_within(from..from + data, to + sprite::CONTROL_WORDS);
+            words[to + sprite::CONTROL_WORDS + data..to + length].fill(0);
+            move_to(words, to, CRITTER_ROWS, OFF, false);
         }
+        turn(words, to, CRITTER_ROWS, CRITTER_WIDTH);
     }
 }
 
-/// Scrive in `words`, dalla parola `at`, i due pezzi di un quadro, spenti. Se `turned` dice quanto è largo
-/// il disegno, li gira a sinistra.
-fn put(words: &mut [u16], at: usize, pieces: [&[u16]; PIECES], turned: Option<usize>) {
-    let mut at = at;
-    for piece in pieces {
-        let length = sprite::words(piece.len() / sprite::ROW_WORDS);
-        sprite::place(
-            &mut words[at..at + length],
-            piece,
-            crate::SCREEN_WIDTH,
-            0,
-            false,
-        );
-        if let Some(width) = turned {
-            let data = &mut words[at + sprite::CONTROL_WORDS..at + length - sprite::CONTROL_WORDS];
-            for plane in data.as_chunks_mut::<4>().0 {
-                *plane = mirrored(*plane, width);
-            }
+/// In quanti pezzi si scrive quello che sta nel programma: gli effetti, e una posa per volta.
+pub const FIXED_PARTS: usize = 1 + Pose::ALL.len();
+/// In quanti pezzi si mette a posto una specie: un quadro per volta.
+pub const SPECIES_PARTS: usize = 2 * CRITTER_FRAMES;
+/// Un punto fuori dallo schermo: lì uno sprite è spento.
+const OFF: (i32, i32) = (crate::SCREEN_WIDTH, 0);
+
+/// Copia il quadro che comincia alla parola `at`, alto `rows` righe e largo `width` punti, in quello
+/// dopo, girato a sinistra.
+fn turn(words: &mut [u16], at: usize, rows: usize, width: usize) {
+    let to = at + entry(rows);
+    words.copy_within(at..to, to);
+    let length = sprite::words(rows);
+    for piece in 0..PIECES {
+        let data = to + piece * length + sprite::CONTROL_WORDS;
+        let data = &mut words[data..data + rows * sprite::ROW_WORDS];
+        for plane in data.as_chunks_mut::<4>().0 {
+            *plane = mirrored(*plane, width);
         }
-        at += length;
     }
 }
 

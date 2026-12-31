@@ -4,17 +4,19 @@
 use dinoshark_amiga_rt::{frames, print};
 use dinoshark_core::Species;
 
+use super::loader::{Loader, Part};
 use super::paula::Paula;
 use super::records::Records;
-use super::stage::Stage;
+use super::stage::{Stage, Work};
 use super::{
-    BELOW_SCREEN, CIA_A_SDR, Chip, DMA_NEEDED, DMA_SET, DMACON, FIELD_LINES, Sprites, beam_line,
+    BELOW_SCREEN, CIA_A_SDR, DMA_NEEDED, DMA_SET, DMACON, FIELD_LINES, Memory, Sprites, beam_line,
     on_reference_machine, read_cia, read_stick, start_copper, wait_watching, write_custom,
 };
 use crate::art::title::BOAT;
 use crate::art::{CRITTER_ROWS, critter_frame};
 use crate::bank::{self, Bank};
 use crate::cast::Kind;
+use crate::data;
 use crate::gallery::ROWS;
 use crate::joystick::Keyboard;
 use crate::sound::Cue;
@@ -37,14 +39,21 @@ const TWINKLE_WORDS: usize = 2 * sprite::words(TWINKLE_ROWS);
 /// Dopo questa riga, contata da sotto lo schermo, non si comincia un altro pezzo del livello: il più
 /// lungo ci sta ancora prima del quadro dopo.
 const LAST_PIECE: u32 = 190;
+/// Se il quadro comincia più tardi di così, le lettere stanno ferme: il pennello le sta già disegnando.
+const LAST_SWAY: u32 = 40;
 
 /// La schermata pronta in Chip. Resta viva finché il gioco non ha preso il suo posto.
 pub struct Screen {
-    planes: Chip,
+    planes: Memory,
+    /// I ritagli che cambiano l'immagine e i passi delle lettere.
+    patches: Memory,
+    steps: Memory,
+    /// Quanti quadri del granchio sono a posto.
+    crab: usize,
     sprites: Sprites,
     boat: usize,
     twinkles: usize,
-    copper: Chip,
+    copper: Memory,
     layout: Layout,
     shades: Shades,
     fast: bool,
@@ -57,18 +66,20 @@ fn lines() -> u32 {
 }
 
 impl Screen {
-    /// Prepara la schermata, cominciata al quadro `preparing`; `None` se manca memoria.
-    pub fn new(exec: u32, preparing: u32) -> Option<Self> {
-        let mut planes = Chip::new(exec, title::BYTES)?;
-        planes
-            .bytes()
-            .copy_from_slice(&title::PICTURE[..title::BYTES]);
+    /// Prepara la schermata, cominciata al quadro `preparing`; `None` se manca memoria. Aspetta solo
+    /// l'immagine: le lettere ondeggiano e il granchio passa quando arrivano i loro disegni.
+    pub fn new(exec: u32, preparing: u32, loader: &mut Loader) -> Option<Self> {
+        let planes = Memory::chip(exec, title::BYTES)?;
+        let patches = Memory::any(exec, title::PATCH_BYTES)?;
+        let steps = Memory::any(exec, title::STEPS_BYTES)?;
         let bank = Bank::new([Species::Crab]);
         let boat = bank.words();
         let twinkles = boat + 2 * BOAT_WORDS;
         let words = twinkles + TWINKLES.len() * TWINKLE_WORDS;
-        let mut chip = Chip::new(exec, 2 * words)?;
-        bank.fill(chip.words());
+        let mut chip = Memory::chip(exec, 2 * words)?;
+        for part in 0..bank::FIXED_PARTS {
+            bank.fill_part(chip.words(), part);
+        }
         for (index, right) in [true, false].into_iter().enumerate() {
             put(chip.words(), boat + index * BOAT_WORDS, &BOAT, right);
         }
@@ -76,10 +87,21 @@ impl Screen {
             put(chip.words(), twinkles + index * TWINKLE_WORDS, art, true);
         }
         let (list, layout) = title::build(planes.address);
-        let mut copper = Chip::new(exec, 2 * list.len())?;
+        let mut copper = Memory::chip(exec, 2 * list.len())?;
         copper.words().copy_from_slice(&list);
+        // Si chiede solo adesso, che nessuna memoria può più mancare.
+        loader.ask(Part::Picture, data::PICTURE, planes.address);
+        loader.ask(Part::Picture, data::PATCHES, patches.address);
+        loader.ask(Part::Letters, data::LETTERS, steps.address);
+        let raw = u32::try_from(2 * Bank::raw(0).start).unwrap_or(0);
+        let crab = data::critters(Species::Crab);
+        loader.ask(Part::TitleCrab, crab, chip.address + raw);
+        loader.wait_for(Part::Picture);
         Some(Self {
             planes,
+            patches,
+            steps,
+            crab: 0,
             sprites: Sprites {
                 bank,
                 chip,
@@ -100,13 +122,18 @@ impl Screen {
     pub fn show(
         &mut self,
         stage: &mut Stage,
+        loader: &mut Loader,
         mut paula: Option<&mut Paula>,
         records: &mut Records,
         watch: Option<u32>,
     ) -> Exit {
         let mut title = Title::default();
         let mut swaying = Swaying::default();
-        title::draw_sound(self.planes.bytes(), records.settings.muted);
+        title::draw_sound(
+            self.planes.bytes(),
+            self.patches.bytes(),
+            records.settings.muted,
+        );
         if let Some(paula) = &mut paula {
             paula.band.start_tune();
         }
@@ -119,23 +146,26 @@ impl Screen {
         let (mut busiest, mut swayed, mut ready, mut pressed) = (0, 0, None, None);
         let exit = loop {
             wait_watching(&mut keyboard);
+            loader.poll();
             if let Some(paula) = &mut paula {
                 paula.step();
             }
+            // Premuto START, se il livello non è pronto i colori si fermano: il tempo serve a lui. Se però si
+            // aspetta il disco continuano, e si vede che il gioco sta partendo.
+            let moving = !title.begun() || ready.is_some() || loader.reading();
             // Prima di tutto le lettere: il pennello sta per arrivarci.
-            if !title.begun() || ready.is_some() {
-                swaying.step(self.planes.words(), title.frame);
+            if moving && loader.has(Part::Letters) && lines() < LAST_SWAY {
+                swaying.step(self.planes.words(), self.steps.bytes(), title.frame);
                 swayed = swayed.max(lines());
             }
             let step = title.step(read_stick().or(keyboard.stick()));
             self.place(&title);
-            // Premuto START, se il livello non è pronto i colori si fermano: il tempo serve a lui.
-            if !title.begun() || ready.is_some() {
+            if moving {
                 self.layout
                     .live(self.copper.words(), &self.shades, title.frame, self.fast);
             }
             if step == Step::Relabel {
-                title::write_label(self.planes.bytes(), title.difficulty);
+                title::write_label(self.planes.bytes(), self.patches.bytes(), title.difficulty);
                 stage.choose(title.difficulty);
                 ready = None;
                 if let Some(paula) = &mut paula {
@@ -144,7 +174,11 @@ impl Screen {
             }
             if step == Step::Sound || keyboard.sound() {
                 records.toggle_sound(paula.as_deref_mut());
-                title::draw_sound(self.planes.bytes(), records.settings.muted);
+                title::draw_sound(
+                    self.planes.bytes(),
+                    self.patches.bytes(),
+                    records.settings.muted,
+                );
             }
             if title.begun() && pressed.is_none() {
                 pressed = Some(frames());
@@ -155,14 +189,24 @@ impl Screen {
             }
             busiest = busiest.max(lines());
             while ready.is_none() && lines() < LAST_PIECE {
-                if !stage.work() {
-                    ready = Some(title.frame);
+                if self.crab < bank::SPECIES_PARTS && loader.has(Part::TitleCrab) {
+                    Bank::spread(self.sprites.chip.words(), 0, self.crab);
+                    self.crab += 1;
+                    continue;
+                }
+                match stage.work(loader) {
+                    Work::Done => {}
+                    Work::Waiting => break,
+                    Work::Ready => ready = Some(title.frame),
                 }
             }
             if let (Step::Begin, Some(_), Some(since)) = (step, ready, pressed) {
                 break Exit::Play { since };
             }
-            if keyboard.escape() || watch.is_some_and(|frames| title.frame >= frames) {
+            if loader.failed()
+                || keyboard.escape()
+                || watch.is_some_and(|frames| title.frame >= frames)
+            {
                 break Exit::Quit;
             }
         };
@@ -191,13 +235,19 @@ impl Screen {
         let (pose, right, place) = title.dinoshark();
         sprites.show(0, bank::dinoshark(pose, right), ROWS, place);
         let (right, place) = title.crab();
+        // Finché il suo disegno non c'è, il granchio non passa.
+        let here = self.crab == bank::SPECIES_PARTS;
         let kind = Kind {
             species: Species::Crab,
             demonic: false,
         };
         let frame = critter_frame(Species::Crab, place.0, right, title.frame);
-        let at = sprites.bank.critter(kind, frame, right);
-        sprites.show(2, at, CRITTER_ROWS, place);
+        if here {
+            let at = sprites.bank.critter(kind, frame, right);
+            sprites.show(2, at, CRITTER_ROWS, place);
+        } else {
+            sprites.hide(2);
+        }
         let (right, place) = title.boat();
         let at = self.boat + usize::from(!right) * BOAT_WORDS;
         sprites.show(4, at, BOAT.len(), place);
