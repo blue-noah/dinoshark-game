@@ -1,5 +1,5 @@
-# Il Worker di dinoshark.keepcalm.fun (ADR 0025): solo i file del gioco, e worker.js per i percorsi
-# che non esistono. Il workflow `pages` mette la build in ../../dist e lancia `wrangler deploy` qui.
+# Il Worker di dinoshark.keepcalm.fun (ADR 0025): i file del gioco, e worker.js per le statistiche
+# anonime e per i percorsi che non esistono. Il workflow `pages` mette la build in ../../dist e lancia `wrangler deploy` qui.
 name = "dinoshark"
 main = "worker.js"
 compatibility_date = "2026-06-01"
@@ -10,6 +10,11 @@ preview_urls = false
 
 [assets]
 directory = "../../dist"
+
+# Le statistiche anonime (ADR 0067): la prima nota crea la raccolta.
+[[analytics_engine_datasets]]
+binding = "STATS"
+dataset = "dinoshark_visits"
 
 # Nessun registro: conterrebbe l'indirizzo di chi gioca.
 [observability]

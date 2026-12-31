@@ -17,6 +17,9 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-180.png">
 
+    <!-- Le statistiche anonime (ADR 0067). Prima del gioco, per sentirlo partire. -->
+    <script type="module" src="stats.js"></script>
+    <link data-trunk rel="copy-file" href="stats.js">
     <!-- Senza integrity: in WebKit, il motore di Safari, con il service worker attivo il preload con integrity consegna al
          gioco un wasm troncato, e il gioco non parte (ADR 0059). -->
     <link data-trunk rel="rust" href="../crates/dinoshark/Cargo.toml" data-bin="dinoshark" data-cargo-profile="web" data-wasm-opt="s" data-type="main" data-integrity="none">
