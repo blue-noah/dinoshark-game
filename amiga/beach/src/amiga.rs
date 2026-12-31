@@ -20,6 +20,7 @@ use crate::copper;
 use crate::effects::{self, Effect, Effects, Night, Scene};
 use crate::gait::Gait;
 use crate::gallery::{DINOSHARK_WIDTH, ROWS};
+use crate::heaven::{self, Heaven, Sky};
 use crate::joystick::{Keyboard, Launch, Stick};
 use crate::light;
 use crate::machine;
@@ -614,6 +615,31 @@ fn start_copper(list: u32) {
     write_custom(COPJMP1, 0);
 }
 
+/// Che cosa c'è in cielo: all'alba lo dice il suo passo, se no la giornata `simulation` e i quadri della
+/// notte. La luna aspetta che si vedano i suoi colori.
+fn sky(
+    dawn: Option<(u32, usize)>,
+    moment: Option<usize>,
+    simulation: &Simulation,
+    night: u32,
+    frames: u32,
+) -> Sky {
+    if let Some((step, _)) = dawn {
+        return Sky::of_dawn(step, frames);
+    }
+    let dark = moment.is_some_and(|moment| moment >= light::MOONRISE);
+    Sky::of_day(simulation.day_progress(), night, dark, frames)
+}
+
+/// Mette `sky` nello sfondo all'indirizzo `background`, dietro a nuvole e colline, con le fasce lette
+/// come dice `back` e lo schermo salito di `lift` righe.
+fn show_heaven(heaven: &mut Heaven, background: u32, sky: Sky, back: &[Fetch], lift: i32) {
+    // SAFETY: `background` è il blocco di Chip dello sfondo, lungo `backdrop::BYTES` e allineato a 8
+    // byte; vive quanto la partita e in quel momento nessun altro ci scrive.
+    let planes = unsafe { core::slice::from_raw_parts_mut(background as *mut u32, heaven::LONGS) };
+    heaven.show(planes, sky, back, lift);
+}
+
 /// La giornata in corso, ciò che si è già disegnato di lei, e i conti di tutte.
 struct Day {
     /// C'è sempre, tranne per un attimo al risveglio (vedi [`Day::renew`]).
@@ -649,6 +675,8 @@ struct Day {
     lighting: Option<(usize, usize)>,
     /// I colori dell'acqua delle buche.
     pool: Pool,
+    /// Il sole, la luna e le stelle.
+    heaven: Heaven,
     ticks: u32,
     exec: u32,
     /// La lista del copper, in Chip.
@@ -687,6 +715,7 @@ impl Day {
         let erased = vec![false; level.foods().len()];
         let effects = Effects::new(&level);
         let pool = Pool::new(&level);
+        let heaven = Heaven::new(stage.background.longs());
         // Prima della giornata: l'arena è una pila, e la giornata si rifà ogni mattina.
         let mut motion = Motion::new(level.critters().len());
         let simulation = Simulation::new(level.clone(), difficulty.tuning());
@@ -713,6 +742,7 @@ impl Day {
             moment: None,
             lighting: None,
             pool,
+            heaven,
             ticks: 0,
             exec,
             list: 0,
@@ -1061,6 +1091,7 @@ impl Day {
         };
         let (x, _) = fine_point(simulation.dinoshark().position);
         let scroll = camera(x, self.level.width());
+        let back = backdrop::fetches(scroll, self.frames);
         copper::aim(
             copper.words(),
             layout,
@@ -1070,10 +1101,12 @@ impl Day {
                 front: Fetch::new(0),
                 lift: 0,
                 background: self.background,
-                back: backdrop::fetches(scroll, self.frames),
+                back,
                 water: false,
             },
         );
+        let sky = sky(self.dawn, self.moment, simulation, self.night, self.frames);
+        show_heaven(&mut self.heaven, self.background, sky, &back, 0);
         // Dietro al riepilogo l'acqua torna del colore del mattino.
         if self.dawn.is_some() {
             self.pool.light(&MOMENTS, 0);
@@ -1136,6 +1169,7 @@ impl Day {
         // Lo schermo sale quando il dinoshark arriva in alto: tutto scende di `lift` righe.
         let lift = view::lift(feet - SPRITE_ROWS, geometry.room());
         let water = self.pool.in_view(scroll);
+        let back = backdrop::fetches(scroll, self.frames);
         copper::aim(
             copper.words(),
             layout,
@@ -1145,10 +1179,12 @@ impl Day {
                 front: Fetch::new(scroll),
                 lift,
                 background: self.background,
-                back: backdrop::fetches(scroll, self.frames),
+                back,
                 water,
             },
         );
+        let sky = sky(self.dawn, self.moment, simulation, self.night, self.frames);
+        show_heaven(&mut self.heaven, self.background, sky, &back, lift);
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata.
         let pose = self.gait.pose(dinoshark);

@@ -346,6 +346,10 @@ const BACKGROUND_WIDTH: usize = 512;
 const SCREEN_LINES: usize = 256;
 /// I colori dello sfondo: i 15 del secondo playfield.
 const BACKGROUND_COLOURS: usize = 15;
+/// I colori delle prime due fasce, contati da 1, che lo sfondo lascia al sole, alla luna e alle stelle (ADR
+/// 0071): le stelle, l'alone e il disco in quella delle nuvole, l'alone e il disco in quella delle
+/// colline. Con questi numeri il cielo si scrive in due soli piani.
+const HEAVEN_COLOURS: [&[usize]; 2] = [&[4, 8, 12], &[8, 12]];
 /// I piani dello sfondo, dal più lontano (ADR 0050): il disegno, grande quanto lo schermo, quanto
 /// scorre rispetto al terreno, la foschia, il vento in caselle al secondo e quanto scende, in 256esimi
 /// del terreno, quando lo schermo sale (ADR 0054). Colline e mare scendono insieme, così l'orizzonte
@@ -448,14 +452,18 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
         );
         let points = [composite.rows(line..end), behind.rows(end..end + more)].concat();
         let row = indices.len() / BACKGROUND_WIDTH;
+        let reserved = HEAVEN_COLOURS.get(index).copied().unwrap_or_default();
         let palette = background::quantize(
             &tally(points.iter().flatten().map(|(c, _)| *c)),
-            BACKGROUND_COLOURS,
+            BACKGROUND_COLOURS - reserved.len(),
         );
+        let places: Vec<usize> = (0..BACKGROUND_COLOURS)
+            .filter(|place| !reserved.contains(&(place + 1)))
+            .collect();
         indices.extend(
             points
                 .iter()
-                .map(|point| point.map(|(colour, _)| nearest(&palette, colour))),
+                .map(|point| point.map(|(colour, _)| places[nearest(&palette, colour)])),
         );
         let haze = haze(&points);
         rows.push(format!(
@@ -463,8 +471,10 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
              haze: {haze} }}, // {}\n",
             BEACH_PLANES[plane].4, BEACH_PLANES[plane].0
         ));
-        let mut padded = palette;
-        padded.resize(BACKGROUND_COLOURS, 0);
+        let mut padded = vec![0; BACKGROUND_COLOURS];
+        for (place, colour) in places.into_iter().zip(palette) {
+            padded[place] = colour;
+        }
         palettes.push(padded);
     }
     let height = indices.len() / BACKGROUND_WIDTH;
@@ -560,13 +570,18 @@ fn hex(colour: Colour) -> String {
 fn moments_source() -> Vec<String> {
     light::moments()
         .into_iter()
-        .map(|moment| {
+        .zip(light::heavens())
+        .map(|(moment, heaven)| {
             format!(
-                "    Moment {{ zenith: {}, middle: {}, horizon: {}, light: {} }},\n",
+                "    Moment {{ zenith: {}, middle: {}, horizon: {}, light: {}, disc: {}, rim: {}, \
+                 star: {} }},\n",
                 hex(light::srgb(moment.zenith)),
                 hex(light::srgb(moment.middle)),
                 hex(light::srgb(moment.horizon)),
                 hex(light::srgb(moment.light)),
+                hex(light::srgb(heaven.disc)),
+                hex(light::srgb(heaven.rim)),
+                hex(light::srgb(heaven.star)),
             )
         })
         .collect()

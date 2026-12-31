@@ -55,12 +55,14 @@ pub fn paint_part(planes: &mut [u8], part: usize) {
 }
 
 /// Dove è arrivata la fascia `band` con il terreno scorso di `scroll` punti, dopo `frames` quadri:
-/// un punto dello sfondo, che si ripete ogni [`BACKGROUND_WIDTH`]. Tutti in quarti di punto.
+/// un punto dello sfondo, che si ripete ogni [`BACKGROUND_WIDTH`]. Tutti in quarti di punto; ma il vento
+/// sposta di punti interi, così sole, luna e stelle, disegnati nella fascia, restano fermi (ADR 0071).
 #[must_use]
 pub fn scroll(band: Band, scroll: i32, frames: u32) -> i32 {
     let width = FINE * i32::try_from(BACKGROUND_WIDTH).unwrap_or(1);
-    let frames = i64::from(frames) * i64::from(FINE);
-    let point = (i64::from(scroll) * i64::from(band.speed) + frames * i64::from(band.drift)) >> 8;
+    let ground = (i64::from(scroll) * i64::from(band.speed)) >> 8;
+    let wind = (i64::from(frames) * i64::from(band.drift)) >> 8;
+    let point = ground + i64::from(FINE) * wind;
     i32::try_from(point.rem_euclid(i64::from(width))).unwrap_or(0)
 }
 
