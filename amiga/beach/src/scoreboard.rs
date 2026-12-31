@@ -14,7 +14,7 @@ use crate::art::board::{BASKET, DAY_PANEL, DIGITS, HEART, STAR, SUN, TOTAL_PANEL
 use crate::art::{CRITTER_ROWS, CRITTER_WIDTH};
 use crate::cast::SLOTS;
 use crate::ink::{self, Word, words};
-use crate::pantry;
+use crate::pantry::{self, Pantry};
 use crate::planes::{Geometry, PLANES};
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
 
@@ -243,13 +243,13 @@ impl Board {
     /// Disegna la figura numero `index` con il suo numero in basso a destra, attaccato a lei: più
     /// lontano sembrerebbe della figura dopo. Gli animaletti sono
     /// sprite: qui c'è solo il numero.
-    pub fn show(&self, planes: &mut [u8], index: usize) {
+    pub fn show(&self, planes: &mut [u8], pantry: Pantry, index: usize) {
         let Some(entry) = self.entries.get(index) else {
             return;
         };
         let (width, height) = match entry.item {
             Item::Food(food) => {
-                pantry::lay(planes, geometry(), (entry.x, entry.y), food);
+                pantry::lay(planes, geometry(), pantry, (entry.x, entry.y), food);
                 (TILE - 3, TILE)
             }
             Item::Critter(_) => (coordinate(CRITTER_WIDTH) - 2, coordinate(CRITTER_ROWS)),

@@ -5,7 +5,7 @@
 //! 384 punti, la sua copia, perché lo schermo e l'ultimo blocco letto non escano mai dalla riga.
 
 use crate::SCREEN_WIDTH;
-use crate::art::{BACKGROUND, BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, Band, MOST_LIFT};
+use crate::art::{BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, Band, MOST_LIFT};
 use crate::view::{BLOCK, Fetch};
 
 /// I bitplane dello sfondo.
@@ -19,24 +19,37 @@ pub const BYTES: usize = PLANE_BYTES * PLANES;
 /// I byte di una riga dello sfondo, senza margine e senza copia.
 const SOURCE_ROW_BYTES: usize = BACKGROUND_WIDTH / 8;
 
+/// I byte dello sfondo com'è nel file dei dati: quattro piani uno dopo l'altro, senza margini.
+pub const SOURCE_BYTES: usize = SOURCE_ROW_BYTES * BACKGROUND_ROWS * PLANES;
+/// Dove si leggono, in fondo ai bitplane: da lì [`paint_part`] li allarga senza altra memoria.
+pub const SOURCE_AT: usize = BYTES - SOURCE_BYTES;
+// Ogni riga scritta finisce prima della prossima da leggere, fino all'ultima.
+const _: () = assert!(SOURCE_AT + SOURCE_ROW_BYTES >= ROW_BYTES);
+const _: () = assert!(SOURCE_ROW_BYTES <= ROW_BYTES);
+
+/// Lo sfondo, per il file dei dati.
+#[cfg(not(target_arch = "m68k"))]
+pub static SOURCE: &[u8] = include_bytes!("art/background.bin");
+
 /// Le righe che si scrivono insieme, e in quanti pezzi si scrive lo sfondo.
 const PART_ROWS: usize = 8;
-pub const PARTS: usize = PLANES * BACKGROUND_ROWS.div_ceil(PART_ROWS);
+pub const PARTS: usize = (PLANES * BACKGROUND_ROWS).div_ceil(PART_ROWS);
 
-/// Scrive in `planes`, lungo [`BYTES`], il pezzo `part` di [`PARTS`] dello sfondo: ogni riga lo ripete
-/// dal margine in poi.
+/// Scrive in `planes`, lungo [`BYTES`] e con lo sfondo letto da [`SOURCE_AT`] in poi, il pezzo `part`
+/// di [`PARTS`]: ogni riga ripete lo sfondo dal margine in poi. I pezzi vanno scritti in ordine.
 pub fn paint_part(planes: &mut [u8], part: usize) {
     let margin = BLOCK.unsigned_abs() as usize / 8;
-    let (plane, first) = (part % PLANES, part / PLANES * PART_ROWS);
-    for line in first..(first + PART_ROWS).min(BACKGROUND_ROWS) {
-        let source =
-            &BACKGROUND[(plane * BACKGROUND_ROWS + line) * SOURCE_ROW_BYTES..][..SOURCE_ROW_BYTES];
-        let row = &mut planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
+    let first = part * PART_ROWS;
+    for line in first..(first + PART_ROWS).min(PLANES * BACKGROUND_ROWS) {
+        // L'ultima riga si scrive proprio dov'è: prima se ne fa una copia.
+        let mut source = [0; SOURCE_ROW_BYTES];
+        source.copy_from_slice(&planes[SOURCE_AT + line * SOURCE_ROW_BYTES..][..SOURCE_ROW_BYTES]);
+        let row = &mut planes[line * ROW_BYTES..][..ROW_BYTES];
         // Il margine è la fine dello sfondo, poi lo sfondo intero e di nuovo il suo inizio.
         let (start, rest) = row.split_at_mut(margin);
         start.copy_from_slice(&source[SOURCE_ROW_BYTES - margin..]);
         let (picture, copy) = rest.split_at_mut(SOURCE_ROW_BYTES);
-        picture.copy_from_slice(source);
+        picture.copy_from_slice(&source);
         copy.copy_from_slice(&source[..copy.len()]);
     }
 }

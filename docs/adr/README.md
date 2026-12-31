@@ -67,3 +67,4 @@
 | [0063](0063-schermata-iniziale-amiga.md) | La schermata iniziale dell'Amiga: 256 colori, e il copper per averne di più |
 | [0064](0064-audio-amiga.md) | Musica e suoni sull'Amiga: una sola onda, suonata dal vivo da Paula |
 | [0065](0065-effetti-della-spiaggia-amiga.md) | Gli effetti della spiaggia sull'Amiga: mangiare, cadere in acqua, andare a letto |
+| [0066](0066-dati-dal-disco-amiga.md) | Sull'Amiga si legge dal disco quello che serve, quando serve |

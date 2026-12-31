@@ -6,6 +6,7 @@
 #   make title          la schermata iniziale per venti secondi, con le sue misure
 #   make play           gioca tu, sull'A1200 di serie: frecce, barra o joystick; Esc esce
 #   make beach-shot     la stessa, senza finestra: una schermata e un'animazione in build/beach
+#   make adf            il dischetto build/dinoshark.adf, che parte da solo
 #   make art            rifà beach/src/art/drawings.rs dagli SVG del gioco (serve ImageMagick)
 #
 # Servono, come per HiraHira:
@@ -53,7 +54,7 @@ beach-build: ASSEMBLY := beach/src/call.s
 OUT = $(BUILD)/$(NAME)
 RELEASE = $(OUT)/target/$(TARGET)/release
 
-.PHONY: probe probe-stock probe-build title beach beach-stock play play-stock beach-shot beach-build art clean
+.PHONY: probe probe-stock probe-build title beach beach-stock play play-stock beach-shot beach-build beach-data adf art clean
 
 probe: probe-build
 	$(RUN) --run $(BUILD)/probe/dinoshark-probe \
@@ -91,7 +92,7 @@ probe-build beach-build:
 	mkdir -p $(OUT)
 	cd $(NAME) && CARGO_TARGET_DIR="$(CURDIR)/$(OUT)/target" \
 		RUSTFLAGS="-C target-cpu=$(CPU) -C save-temps" \
-		cargo build --release --target $(TARGET) -Z build-std=core,alloc,compiler_builtins \
+		cargo rustc --lib --crate-type staticlib --release --target $(TARGET) -Z build-std=core,alloc,compiler_builtins \
 			-Z build-std-features=compiler-builtins-mem
 	"$(LLC)" $(LLC_FLAGS) -o $(OUT)/program.o \
 		$$(ls -t $(RELEASE)/build/$(CRATE)/*/out/*.rcgu.o.rcgu.bc | head -n 1)
@@ -106,6 +107,21 @@ probe-build beach-build:
 			$(OUT)/program.o $(OUT)/builtins.o $(patsubst %.s,$(OUT)/%.o,$(notdir $(ASSEMBLY)))'
 	$(CONTAINER) run --rm --platform linux/amd64 $(CONTAINER_USER) -v "$(CURDIR):/work" -w /work \
 		$(VLINK_IMAGE) vlink -bamigahunk -Bstatic -s -o $(OUT)/dinoshark-$(NAME) $(OUT)/program.elf
+
+# Il file dei dati, accanto al programma: i disegni che il gioco legge dal disco quando servono (ADR 0066).
+beach-build: beach-data
+beach-data:
+	mkdir -p $(BUILD)/beach
+	cargo run --quiet --release --manifest-path beach/Cargo.toml --example pack -- $(BUILD)/beach/dinoshark.dat
+
+# Il dischetto che parte da solo. Le amitools arrivano con uvx.
+ADF := $(BUILD)/dinoshark.adf
+adf: beach-build
+	printf 'Stack 16384\ndinoshark-beach\n' > $(BUILD)/beach/startup-sequence
+	rm -f $(ADF)
+	uvx --from amitools==0.11.0 xdftool $(ADF) create + format Dinoshark ffs + boot install \
+		+ makedir S + write $(BUILD)/beach/startup-sequence S/Startup-Sequence \
+		+ write $(BUILD)/beach/dinoshark-beach dinoshark-beach + write $(BUILD)/beach/dinoshark.dat dinoshark.dat
 
 # I disegni degli sprite, ridotti dagli SVG del gioco (ADR 0029). Il file generato sta nel
 # repository: la spiaggia si compila anche senza ImageMagick.

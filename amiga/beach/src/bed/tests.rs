@@ -1,6 +1,7 @@
 use dinoshark_core::Tile;
 
 use super::*;
+use crate::pantry::samples::pantry;
 use crate::planes::paint_level;
 
 /// Il colore del punto `(x, y)` dei bitplane, con `x` dal bordo sinistro del livello.
@@ -43,7 +44,7 @@ fn given_a_level_when_making_the_bed_then_each_frame_replaces_the_one_before() {
     let level = Level::from_ascii("...\nSB.\n###").unwrap();
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = vec![0; geometry.bytes()];
-    paint_level(&mut planes, geometry, &level);
+    paint_level(&mut planes, geometry, &level, pantry());
     let painted = planes.clone();
     assert_bed(&planes, geometry, 0);
 
@@ -59,10 +60,10 @@ fn given_ground_above_the_foot_of_the_bed_when_making_it_then_the_ground_stays()
     let level = Level::from_ascii("#..\nSB.\n###").unwrap();
     let geometry = Geometry::new(level.width(), level.height());
     let mut planes = vec![0; geometry.bytes()];
-    paint_level(&mut planes, geometry, &level);
+    paint_level(&mut planes, geometry, &level, pantry());
     let bare = Level::from_ascii("#..\nS..\n###").unwrap();
     let mut ground = vec![0; geometry.bytes()];
-    paint_level(&mut ground, geometry, &bare);
+    paint_level(&mut ground, geometry, &bare, pantry());
 
     for y in 0..32 {
         for x in 0..32 {

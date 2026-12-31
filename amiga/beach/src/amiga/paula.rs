@@ -2,7 +2,7 @@
 
 use core::ptr::write_volatile;
 
-use super::{CUSTOM, Chip, DMA_SET, DMACON, write_custom};
+use super::{CUSTOM, DMA_SET, DMACON, Memory, write_custom};
 use crate::sound::{Band, CHANNELS, Tone, WAVE_BYTES, waves};
 
 /// Il primo registro del canale 0; gli altri canali seguono ogni 16 byte.
@@ -16,14 +16,14 @@ const MODULATION: u16 = 0x00FF;
 const DMA_AUDIO: u16 = 0x000F;
 
 pub struct Paula {
-    waves: Chip,
+    waves: Memory,
     pub band: Band,
 }
 
 impl Paula {
     /// `None` se manca memoria: si gioca in silenzio.
     pub fn new(exec: u32, muted: bool) -> Option<Self> {
-        let mut chip = Chip::new(exec, WAVE_BYTES)?;
+        let mut chip = Memory::chip(exec, WAVE_BYTES)?;
         chip.bytes()[..WAVE_BYTES].copy_from_slice(&waves());
         let mut paula = Self {
             waves: chip,

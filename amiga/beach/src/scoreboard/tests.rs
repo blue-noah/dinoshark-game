@@ -140,7 +140,7 @@ fn given_a_board_when_showing_and_counting_then_only_the_panels_change() {
     let before = painted(&board);
     let mut planes = before.clone();
     for index in 0..board.entries.len() {
-        board.show(&mut planes, index);
+        board.show(&mut planes, crate::pantry::samples::pantry(), index);
     }
     board.total(&mut planes, Total::Foods, u32::MAX);
     board.total(&mut planes, Total::Critters, u32::MAX);

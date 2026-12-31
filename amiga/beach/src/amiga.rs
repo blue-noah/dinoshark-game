@@ -34,15 +34,17 @@ use crate::{LEVEL, TILE};
 use crate::{bed, pantry};
 
 mod disk;
+mod loader;
 mod paula;
 mod records;
 mod stage;
 mod title;
 
 use disk::Disk;
+use loader::Loader;
 use paula::Paula;
 use records::Records;
-use stage::Stage;
+use stage::{Larder, Stage, Work};
 use title::Exit;
 
 unsafe extern "C" {
@@ -76,6 +78,7 @@ const WAIT_TOF: i32 = -270;
 /// Nella base di graphics.library: lo schermo mostrato e la lista del copper del sistema.
 const ACTI_VIEW: u32 = 34;
 const COPINIT: u32 = 38;
+const MEMF_PUBLIC: u32 = 1;
 const MEMF_CHIP: u32 = 1 << 1;
 const MEMF_FAST: u32 = 1 << 2;
 /// Con questo `AvailMem` dà tutta la memoria montata, non solo quella libera.
@@ -180,18 +183,28 @@ fn wait_line_past_colours() {
     while beam_line() >= BELOW_SCREEN || beam_line() < TOP_LINE {}
 }
 
-/// Un blocco di memoria Chip, restituito al sistema quando non serve più.
-struct Chip {
+/// Un blocco di memoria, restituito al sistema quando non serve più.
+struct Memory {
     exec: u32,
     address: u32,
     bytes: usize,
 }
 
-impl Chip {
-    fn new(exec: u32, bytes: usize) -> Option<Self> {
+impl Memory {
+    /// Memoria Chip, quella che vede anche il chipset.
+    fn chip(exec: u32, bytes: usize) -> Option<Self> {
+        Self::new(exec, bytes, MEMF_CHIP)
+    }
+
+    /// Memoria qualunque: Fast se c'è, se no Chip.
+    fn any(exec: u32, bytes: usize) -> Option<Self> {
+        Self::new(exec, bytes, MEMF_PUBLIC)
+    }
+
+    fn new(exec: u32, bytes: usize, kind: u32) -> Option<Self> {
         let size = u32::try_from(bytes).ok()?;
         // SAFETY: AllocMem(d0 = byte, d1 = requisiti) di exec.library.
-        let address = unsafe { call(exec, ALLOC_MEM, size, MEMF_CHIP | MEMF_CLEAR, 0, 0) };
+        let address = unsafe { call(exec, ALLOC_MEM, size, kind | MEMF_CLEAR, 0, 0) };
         (address != 0).then_some(Self {
             exec,
             address,
@@ -210,7 +223,14 @@ impl Chip {
     }
 }
 
-impl Drop for Chip {
+impl Memory {
+    fn longs(&self) -> &[u32] {
+        // SAFETY: come in `bytes`; AllocMem allinea ogni blocco a 8 byte.
+        unsafe { core::slice::from_raw_parts(self.address as *const u32, self.bytes / 4) }
+    }
+}
+
+impl Drop for Memory {
     fn drop(&mut self) {
         let size = u32::try_from(self.bytes).unwrap_or(0);
         // SAFETY: FreeMem(a1 = blocco, d0 = byte) di un blocco dato da AllocMem.
@@ -221,7 +241,7 @@ impl Drop for Chip {
 /// Tutti i quadri degli sprite in Chip (vedi [`bank`]), e dove punta ogni sprite in questo quadro.
 struct Sprites {
     bank: Bank,
-    chip: Chip,
+    chip: Memory,
     shown: [usize; 8],
 }
 
@@ -319,35 +339,45 @@ pub extern "C" fn _start() -> i32 {
     code
 }
 
-/// Lo schermo preso al sistema: gli altri processi fermi e i canali che servono accesi. Lasciandolo
-/// torna la lista del copper del sistema.
+/// Lo schermo preso al sistema, con i canali che servono accesi. Lasciandolo torna la lista del copper
+/// del sistema.
 struct Takeover {
     exec: u32,
     graphics: u32,
     dma: u16,
+    alone: bool,
 }
 
 impl Takeover {
     fn new(exec: u32, graphics: u32) -> Self {
-        // SAFETY: Forbid di exec.library, in coppia con il Permit di `drop`.
-        unsafe { call(exec, FORBID, 0, 0, 0, 0) };
         Self {
             exec,
             graphics,
             dma: read_custom(DMACONR),
+            alone: false,
         }
+    }
+
+    /// Ferma gli altri processi: da qui in poi il disco non risponde più.
+    fn hold(&mut self) {
+        // SAFETY: Forbid di exec.library, in coppia con il Permit di `drop`.
+        unsafe { call(self.exec, FORBID, 0, 0, 0, 0) };
+        self.alone = true;
     }
 }
 
 impl Drop for Takeover {
     fn drop(&mut self) {
-        // SAFETY: la lista del sistema, se graphics.library la dà, e Permit di exec.library.
+        // SAFETY: la lista del sistema, se graphics.library la dà.
         let copinit = unsafe { read_volatile((self.graphics + COPINIT) as *const u32) };
         if copinit != 0 {
             start_copper(copinit);
         }
         write_custom(DMACON, DMA_NEEDED & !self.dma);
-        unsafe { call(self.exec, PERMIT, 0, 0, 0, 0) };
+        if self.alone {
+            // SAFETY: Permit di exec.library, in coppia con il Forbid di `hold`.
+            unsafe { call(self.exec, PERMIT, 0, 0, 0, 0) };
+        }
     }
 }
 
@@ -371,12 +401,17 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    let Some(outcome) = outcome else {
-        return 0;
-    };
-    let Some(outcome) = outcome else {
-        print(b"Dinoshark: not enough Chip memory\n\0", 0, 0);
-        return 20;
+    let outcome = match outcome {
+        Ok(Some(outcome)) => outcome,
+        Ok(None) => return 0,
+        Err(Trouble::Memory) => {
+            print(b"Dinoshark: not enough Chip memory\n\0", 0, 0);
+            return 20;
+        }
+        Err(Trouble::Disk) => {
+            print(b"Dinoshark: cannot read dinoshark.dat\n\0", 0, 0);
+            return 20;
+        }
     };
     let day = &outcome.day;
     print(
@@ -435,53 +470,76 @@ struct Outcome {
     chip_left: u32,
 }
 
-/// La schermata iniziale, se serve, e le giornate. Fuori `None` se si esce senza giocare, dentro se
-/// manca memoria.
+/// Perché non si può giocare.
+enum Trouble {
+    Memory,
+    Disk,
+}
+
+/// La schermata iniziale, se serve, e le giornate. `None` se si esce senza giocare.
 fn perform(
     exec: u32,
     graphics: u32,
     launch: Launch,
     level: Level,
     mut records: Records,
-) -> Option<Option<Outcome>> {
+) -> Result<Option<Outcome>, Trouble> {
     let preparing = frames();
     let (difficulty, play) = match launch {
         Launch::Title | Launch::Watch => (Difficulty::default(), true),
         Launch::Play(difficulty) => (difficulty, true),
         Launch::Pilot(difficulty) => (difficulty, false),
     };
-    let Some(mut stage) = Stage::new(exec, level, difficulty) else {
-        return Some(None);
-    };
-    let takeover = Takeover::new(exec, graphics);
+    let lively = on_reference_machine(exec);
+    let mut stage = Stage::new(exec, level, difficulty, lively).ok_or(Trouble::Memory)?;
+    let mut takeover = Takeover::new(exec, graphics);
+    let mut screen = None;
+    // Si dichiara dopo la memoria in cui legge: se si esce prima, finisce prima lui.
+    let mut loader = Loader::open(exec).ok_or(Trouble::Disk)?;
     // Se per la schermata manca memoria si gioca lo stesso, facile.
-    let mut screen = match launch {
-        Launch::Title | Launch::Watch => title::Screen::new(exec, preparing),
-        Launch::Play(_) | Launch::Pilot(_) => None,
-    };
+    if matches!(launch, Launch::Title | Launch::Watch) {
+        screen = title::Screen::new(exec, preparing, &mut loader);
+    }
+    stage.ask(&mut loader);
     let mut paula = Paula::new(exec, records.settings.muted);
     let mut pressed = None;
     if let Some(screen) = &mut screen {
         let watch = matches!(launch, Launch::Watch).then_some(WATCH_FRAMES);
-        match screen.show(&mut stage, paula.as_mut(), &mut records, watch) {
+        match screen.show(&mut stage, &mut loader, paula.as_mut(), &mut records, watch) {
             Exit::Play { since } => pressed = Some(since),
             Exit::Quit => {
-                // Prima il copper e il suono smettono di leggere la memoria che stiamo per restituire.
+                // Prima il disco, il copper e il suono lasciano la memoria che stiamo per restituire.
+                let failed = loader.failed();
+                drop(loader);
                 drop(paula);
                 drop(takeover);
                 records.finish();
-                return None;
+                return if failed { Err(Trouble::Disk) } else { Ok(None) };
             }
         }
     }
-    while stage.work() {}
+    loop {
+        match stage.work(&loader) {
+            Work::Done => {}
+            Work::Waiting if loader.failed() => {
+                drop(loader);
+                drop(paula);
+                drop(takeover);
+                return Err(Trouble::Disk);
+            }
+            Work::Waiting => loader.wait(),
+            Work::Ready => break,
+        }
+    }
+    drop(loader);
+    takeover.hold();
     // SAFETY: AvailMem(d1 = requisiti) di exec.library.
     let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
-    let day = Day::new(&stage, play, exec, records, paula);
+    let day = Day::new(&mut stage, play, exec, records, paula);
     let since = pressed.unwrap_or(preparing);
     // La schermata iniziale restituisce la sua memoria quando si vede il livello.
     let outcome = play_days(day, stage, takeover, screen, since);
-    Some(Some(Outcome {
+    Ok(Some(Outcome {
         chip_left,
         ..outcome
     }))
@@ -561,6 +619,8 @@ struct Day {
     play: bool,
     /// I cibi e il letto si muovono: solo sulla macchina di riferimento (ADR 0045).
     lively: bool,
+    /// I disegni dei cibi.
+    larder: Larder,
     pacer: Pacer,
     /// I cibi mangiati, che nei bitplane non ci sono più o stanno sparendo.
     erased: alloc::vec::Vec<bool>,
@@ -594,7 +654,7 @@ struct Day {
     /// I quadri persi perché il lavoro non è finito in tempo.
     lost: u32,
     /// Il riepilogo della sera: i suoi bitplane, se c'è memoria, che cosa ci va e a che punto è.
-    board_planes: Option<Chip>,
+    board_planes: Option<Memory>,
     board: Option<Board>,
     painted: usize,
     evening: Option<Evening>,
@@ -604,7 +664,13 @@ struct Day {
 }
 
 impl Day {
-    fn new(stage: &Stage, play: bool, exec: u32, records: Records, paula: Option<Paula>) -> Self {
+    fn new(
+        stage: &mut Stage,
+        play: bool,
+        exec: u32,
+        records: Records,
+        paula: Option<Paula>,
+    ) -> Self {
         let (level, difficulty) = (stage.level.clone(), stage.difficulty);
         let erased = vec![false; level.foods().len()];
         let effects = Effects::new(&level);
@@ -615,7 +681,8 @@ impl Day {
             pilot: Pilot::default(),
             playing: false,
             play,
-            lively: on_reference_machine(exec),
+            lively: stage.larder.moving(),
+            larder: stage.larder.take(),
             pacer: Pacer::default(),
             erased,
             table: Table::default(),
@@ -661,10 +728,10 @@ impl Day {
     /// riga sotto lo schermo.
     fn play(
         &mut self,
-        copper: &mut Chip,
+        copper: &mut Memory,
         layout: &mut copper::Layout,
         geometry: Geometry,
-        planes: &mut Chip,
+        planes: &mut Memory,
         sprites: &mut Sprites,
     ) -> u32 {
         let mut busiest = 0;
@@ -734,7 +801,7 @@ impl Day {
         ticks: u32,
         stick: Stick,
         geometry: Geometry,
-        planes: &mut Chip,
+        planes: &mut Memory,
         sprites: &mut Sprites,
     ) {
         let Some(simulation) = &mut self.simulation else {
@@ -781,7 +848,7 @@ impl Day {
 
     /// Un quadro della notte: il primo fa i conti, gli altri dipingono di nascosto un pezzo del
     /// riepilogo, che compare quando è pronto e il cielo è scuro. `false` se la notte è passata.
-    fn fall_asleep(&mut self, copper: &mut Chip, layout: &copper::Layout) -> bool {
+    fn fall_asleep(&mut self, copper: &mut Memory, layout: &copper::Layout) -> bool {
         let Some(simulation) = self.simulation.as_ref().filter(|day| day.day_over()) else {
             return true;
         };
@@ -830,7 +897,7 @@ impl Day {
         let before = evening.complete();
         match evening.step(board, fire) {
             Task::Nothing => {}
-            Task::Item(index) => board.show(planes.bytes(), index),
+            Task::Item(index) => board.show(planes.bytes(), self.larder.pantry(), index),
             Task::Total(which, value) => board.total(planes.bytes(), which, value),
         }
         let done = evening.done();
@@ -869,10 +936,10 @@ impl Day {
     /// riepilogo che si vede ancora; alla fine comincia la giornata dopo.
     fn dawn(
         &mut self,
-        copper: &mut Chip,
+        copper: &mut Memory,
         layout: &copper::Layout,
         geometry: Geometry,
-        planes: &mut Chip,
+        planes: &mut Memory,
     ) {
         let Some((step, part)) = self.dawn else {
             return;
@@ -903,10 +970,17 @@ impl Day {
     }
 
     /// Rimette nel livello uno dei cibi mangiati ieri.
-    fn refill(&mut self, geometry: Geometry, planes: &mut Chip) {
+    fn refill(&mut self, geometry: Geometry, planes: &mut Memory) {
         if let Some(index) = self.erased.iter().position(|erased| *erased) {
             let (tile, food) = self.level.foods()[index];
-            pantry::serve(planes.bytes(), geometry, (tile.x, tile.y), food, 0);
+            let place = (tile.x, tile.y);
+            pantry::serve(
+                planes.bytes(),
+                geometry,
+                self.larder.pantry(),
+                place,
+                (food, 0),
+            );
             self.erased[index] = false;
         }
     }
@@ -941,7 +1015,7 @@ impl Day {
     /// animaletti buoni che si muovono al loro posto; se non c'è niente da contare, il dinoshark.
     fn draw_board(
         &mut self,
-        copper: &mut Chip,
+        copper: &mut Memory,
         layout: &mut copper::Layout,
         sprites: &mut Sprites,
     ) {
@@ -1002,10 +1076,10 @@ impl Day {
     /// e gli effetti. In questo quadro la giornata farà `ticks` passi.
     fn draw(
         &mut self,
-        copper: &mut Chip,
+        copper: &mut Memory,
         layout: &mut copper::Layout,
         geometry: Geometry,
-        planes: &Chip,
+        planes: &Memory,
         sprites: &mut Sprites,
         ticks: u32,
     ) {
@@ -1123,7 +1197,7 @@ impl Day {
 
     /// Porta i colori della lista verso il momento `moment`: la prima volta tutti insieme, poi una
     /// parte per quadro, perché tutti insieme non entrano in un quadro dell'A1200 di serie.
-    fn light(&mut self, copper: &mut Chip, layout: &copper::Layout, moment: usize) {
+    fn light(&mut self, copper: &mut Memory, layout: &copper::Layout, moment: usize) {
         match self.lighting {
             None if self.moment.is_none() => {
                 copper::light(copper.words(), layout, MOMENTS[moment]);
@@ -1144,7 +1218,7 @@ impl Day {
     }
 
     /// Toglie dai bitplane i cibi mangiati da poco, un morso alla volta (ADR 0065).
-    fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Chip) {
+    fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Memory) {
         let Some(simulation) = &self.simulation else {
             return;
         };
@@ -1175,11 +1249,12 @@ impl Day {
     }
 
     /// Fa avanzare l'animazione dei cibi e del letto che si vedono, a turno.
-    fn animate_scenery(&self, geometry: Geometry, planes: &mut Chip) {
+    fn animate_scenery(&self, geometry: Geometry, planes: &mut Memory) {
         let Some(simulation) = &self.simulation else {
             return;
         };
         let level = &self.level;
+        let larder = self.larder.pantry();
         let (x, _) = screen_point(simulation.dinoshark().position);
         let scroll = camera(x, level.width());
         if let (Some(tile), Some(frame)) = (bed::tile(level), bed::turn(self.frames)) {
@@ -1194,7 +1269,8 @@ impl Day {
             };
             let left = TILE * tile.x - scroll;
             if !self.erased[index] && (-TILE..crate::SCREEN_WIDTH).contains(&left) {
-                pantry::serve(planes.bytes(), geometry, (tile.x, tile.y), *food, frame);
+                let place = (tile.x, tile.y);
+                pantry::serve(planes.bytes(), geometry, larder, place, (*food, frame));
             }
         }
     }
