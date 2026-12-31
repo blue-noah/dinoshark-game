@@ -1,5 +1,8 @@
 """Le lettere: ognuna è lo scheletro di un tratto grosso e tondo, vestito a strati come nel titolo di
-PixelLab: alone, inchiostro, spessore, corpo a due toni, filo di luce e riflesso bianco."""
+PixelLab: alone, inchiostro, spessore, corpo a due toni, filo di luce e riflesso bianco.
+
+Alone, inchiostro e corpo sono tre disegni: la scena mette prima tutti gli aloni, poi tutto
+l'inchiostro, poi i corpi. Così il contorno del titolo è uno solo, e nessuna lettera copre la vicina."""
 
 from beach.kit import Sheet, num, stroke
 
@@ -20,6 +23,13 @@ SHAPES = {
     "E": ("M40 0H0V76H40M0 38H31", 40, "M-6 12V2Q-5 -5 2 -6H12"),
     "M": ("M0 76V0L29 46L58 0V76", 58, "M-6 12V2Q-5 -5 1 -6"),
 }
+# I buchi delle lettere: li riempie l'inchiostro, perché dentro non resti una scheggia di alone.
+HOLES = {
+    "D": "M0 0V76H15C60 76 60 0 15 0Z",
+    "O": "M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0Z",
+    "A": "M28 6L12 54H44Z",
+    "R": "M0 0H20C54 0 54 41 20 41H0Z",
+}
 INK = "#2a0a4e"
 HALO = "#b55fe6"
 # Per ogni colore: chiaro in cima, pieno, pieno sotto la metà, scuro in fondo, spessore, filo di luce.
@@ -37,29 +47,42 @@ BODY = 27
 PAD = 28
 
 
-def dressed(sheet, letter, tones, x, y):
-    """Una lettera del titolo con lo scheletro in `(x, y)`."""
+def ink(letter):
+    """L'inchiostro intorno a una lettera e sotto il suo spessore, buchi compresi."""
+    hole = f'<path d="{HOLES[letter]}" fill="{INK}"/>' if letter in HOLES else ""
+    edge = stroke(SHAPES[letter][0], INK, BODY + 15)
+    return f'{edge}<g transform="translate(0 7)">{edge}</g>{hole}'
+
+
+def halo(letter):
+    """L'alone intorno all'inchiostro."""
+    edge = stroke(SHAPES[letter][0], HALO, BODY + 22)
+    return f'{edge}<g transform="translate(0 7)">{edge}</g>'
+
+
+def body(sheet, letter, tones):
+    """Il corpo di una lettera del titolo, con il suo spessore."""
     light, full, low, dark, side, rim = tones
     d, _, shine = SHAPES[letter]
     paint = sheet.linear(-14, 92, (0, light), (0.2, full), (0.5, full), (0.56, low), (0.82, low), (1, dark))
     parts = [
-        stroke(d, HALO, BODY + 22, 0.85),
-        f'<g transform="translate(0 7)">{stroke(d, HALO, BODY + 22, 0.85)}{stroke(d, INK, BODY + 15)}</g>',
-        stroke(d, INK, BODY + 15),
         f'<g transform="translate(0 5)">{stroke(d, side, BODY)}</g>',
         stroke(d, dark, BODY),
         stroke(d, rim, BODY - 3.4),
         stroke(d, paint, BODY - 7),
         stroke(shine, "#ffffff", 5.4, 0.95),
     ]
-    return f'<g transform="translate({num(x)} {num(y)})">{"".join(parts)}</g>'
+    return "".join(parts)
 
 
-def letter(char, tones):
+def letter(char, tones, layer):
+    """Uno strato di una lettera: `halo`, `ink` o `body`. Tutti e tre hanno lo stesso foglio."""
+
     def draw(note):
         width = SHAPES[char][1] + 2 * PAD
         sheet = Sheet((0, 0, width, 76 + 2 * PAD + 6), note)
-        sheet.add(dressed(sheet, char, tones, PAD, PAD))
+        drawn = {"halo": lambda: halo(char), "ink": lambda: ink(char), "body": lambda: body(sheet, char, tones)}
+        sheet.add(f'<g transform="translate({PAD} {PAD})">{drawn[layer]()}</g>')
         return sheet
 
     return draw
@@ -75,11 +98,9 @@ def start(note):
     for char, hop in zip("START", hops):
         places.append((char, x, PAD + hop))
         x += SHAPES[char][1] + gap
-    for color, more, opacity in ((HALO, 22, 1), (INK, 15, 1)):
+    for layer in (halo, ink):
         for char, left, top in places:
-            for down in (0, 7):
-                sheet.add(f'<g transform="translate({num(left)} {num(top + down)})">'
-                          f"{stroke(SHAPES[char][0], color, BODY + more, opacity)}</g>")
+            sheet.add(f'<g transform="translate({num(left)} {num(top)})">{layer(char)}</g>')
     for char, left, top in places:
         light, full, low, dark, side, rim = GOLD
         d, _, shine = SHAPES[char]

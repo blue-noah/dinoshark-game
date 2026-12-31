@@ -10,7 +10,7 @@ use bevy::window::PrimaryWindow;
 use dinoshark_core::{Difficulty, Horizontal};
 
 use super::TitleScreen;
-use super::art::{LETTERS, TitleArt};
+use super::art::{LETTERS, Layer, TitleArt};
 use super::shine;
 use crate::anim::{Frame, STRIDE_TILES, pose};
 use crate::art::Art;
@@ -63,7 +63,7 @@ pub enum Piece {
     Dinoshark,
     Palm(Side),
     Fern(Side),
-    Letter(usize),
+    Letter(Layer, usize),
     Start,
     Word,
     Arrow(Side),
@@ -85,7 +85,9 @@ impl Piece {
         all.extend([Self::Shadow, Self::Dinoshark]);
         all.extend(sides(Self::Palm));
         all.extend(sides(Self::Fern));
-        all.extend((0..LETTERS).map(Self::Letter));
+        for layer in Layer::ALL {
+            all.extend((0..LETTERS).map(|index| Self::Letter(layer, index)));
+        }
         all.extend([Self::Start, Self::Word]);
         all.extend(sides(Self::Arrow));
         all.push(Self::Veil);
@@ -133,7 +135,7 @@ impl Piece {
             Self::Dinoshark => art.frame(Frame::Stand),
             Self::Palm(_) => title.palm.clone(),
             Self::Fern(_) => title.fern.clone(),
-            Self::Letter(index) => title.letters[index].clone(),
+            Self::Letter(layer, index) => title.letters[index][layer as usize].clone(),
             Self::Start => title.start.clone(),
             Self::Word => title.words[Difficulty::default().index()].clone(),
             Self::Arrow(_) => title.arrow.clone(),
@@ -458,7 +460,7 @@ pub fn look(piece: Piece, title: &TitleScreen, seconds: f32, stage: Stage) -> Lo
             }
         }
         // Le lettere stanno su un arco e salgono una dopo l'altra, come un'onda che passa.
-        Piece::Letter(index) => {
+        Piece::Letter(_, index) => {
             let x = letter_x(index);
             let bend = 2.0 * x / LOGO_WIDTH;
             let bob = 4.0 * wave(seconds, 2.8, -0.09 * index as f32);
@@ -539,7 +541,7 @@ pub(super) fn spawn_scene(
                 ChildOf(root),
             ))
             .id();
-        if matches!(piece, Piece::Letter(_) | Piece::Rainbow) {
+        if matches!(piece, Piece::Letter(Layer::Body, _) | Piece::Rainbow) {
             commands.spawn((
                 shine::Shine(piece),
                 Mesh2d(band.clone()),

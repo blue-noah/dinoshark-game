@@ -41,10 +41,12 @@ fn view_box(name: &str) -> Vec2 {
 #[test]
 fn given_the_drawings_when_measuring_them_then_letters_and_words_are_as_big_as_the_scene_thinks() {
     for (index, width) in LETTER_WIDTHS.into_iter().enumerate() {
-        assert_eq!(
-            view_box(&format!("letter_{index}")),
-            Vec2::new(width, LETTER_HEIGHT)
-        );
+        for layer in Layer::ALL {
+            assert_eq!(
+                view_box(&format!("letter_{index}_{}", layer.name())),
+                Vec2::new(width, LETTER_HEIGHT)
+            );
+        }
     }
     for difficulty in Difficulty::ALL {
         assert_eq!(view_box(difficulty.name()), WORD_SIZES[difficulty.index()]);
@@ -112,8 +114,8 @@ fn given_the_letters_when_placing_them_then_they_go_left_to_right_centred_inside
 
     for stage in [WIDE, PLAIN, NARROW] {
         let title = TitleScreen::default();
-        let first = look(Piece::Letter(0), &title, 0.0, stage);
-        let last = look(Piece::Letter(LETTERS - 1), &title, 0.0, stage);
+        let first = look(Piece::Letter(Layer::Body, 0), &title, 0.0, stage);
+        let last = look(Piece::Letter(Layer::Body, LETTERS - 1), &title, 0.0, stage);
         let left = first.at.x - first.size.x / 2.0;
         let right = last.at.x + last.size.x / 2.0;
         assert!((left + right).abs() < 0.05, "{left} {right}");
@@ -224,4 +226,20 @@ fn given_the_game_starting_when_drawing_start_then_it_grows() {
 
     assert!(leaving(0.3) > leaving(0.0));
     assert!(leaving(0.0) >= at(Piece::Start, 0.0).size.x);
+}
+
+#[test]
+fn given_the_letters_when_stacking_them_then_no_outline_covers_a_letter_and_their_layers_move_together()
+ {
+    let all = Piece::all();
+    let place = |piece: Piece| all.iter().position(|other| *other == piece).unwrap();
+    for one in 0..LETTERS {
+        for other in 0..LETTERS {
+            let [halo, ink, body] = Layer::ALL;
+            assert!(place(Piece::Letter(halo, one)) < place(Piece::Letter(ink, other)));
+            assert!(place(Piece::Letter(ink, one)) < place(Piece::Letter(body, other)));
+        }
+        let looks = Layer::ALL.map(|layer| at(Piece::Letter(layer, one), 1.3));
+        assert!(looks.iter().all(|look| *look == looks[0]));
+    }
 }

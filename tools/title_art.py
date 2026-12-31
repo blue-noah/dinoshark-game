@@ -13,7 +13,11 @@ from title import letters, scenery
 OUT = Path(__file__).resolve().parent.parent / "assets" / "art" / "title"
 NOTE = "Generato da tools/title_art.py: non modificarlo a mano."
 DRAWINGS = {
-    **{f"letter_{index}": letters.letter(char, tones) for index, (char, tones) in enumerate(letters.LOGO)},
+    **{
+        f"letter_{index}_{layer}": letters.letter(char, tones, layer)
+        for index, (char, tones) in enumerate(letters.LOGO)
+        for layer in ("halo", "ink", "body")
+    },
     "start": letters.start,
     "easy": letters.word("EASY"),
     "normal": letters.word("NORMAL"),

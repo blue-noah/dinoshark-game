@@ -10,10 +10,34 @@ use crate::drawing::{self, SvgSettings};
 /// Le lettere di DINOSHARK.
 pub const LETTERS: usize = 9;
 
+/// Gli strati di una lettera, dal più lontano: prima tutti gli aloni, poi tutto l'inchiostro e poi i
+/// corpi, così il contorno del titolo è uno solo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layer {
+    Halo,
+    Ink,
+    Body,
+}
+
+impl Layer {
+    pub const ALL: [Self; 3] = [Self::Halo, Self::Ink, Self::Body];
+
+    /// Il suo nome nei file.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Halo => "halo",
+            Self::Ink => "ink",
+            Self::Body => "body",
+        }
+    }
+}
+
 /// I disegni della schermata iniziale.
 #[derive(Resource, Default, Debug, Clone)]
 pub struct TitleArt {
-    pub letters: Vec<Handle<Image>>,
+    /// Per ogni lettera i suoi strati, nell'ordine di [`Layer::ALL`].
+    pub letters: Vec<[Handle<Image>; 3]>,
     /// Le parole delle difficoltà, nell'ordine di [`Difficulty::ALL`].
     pub words: Vec<Handle<Image>>,
     pub start: Handle<Image>,
@@ -40,7 +64,9 @@ impl TitleArt {
         let plain = |name: &str| load(title_path(name), SvgSettings::default());
         Self {
             letters: (0..LETTERS)
-                .map(|index| plain(&format!("letter_{index}")))
+                .map(|index| {
+                    Layer::ALL.map(|layer| plain(&format!("letter_{index}_{}", layer.name())))
+                })
                 .collect(),
             words: Difficulty::ALL
                 .map(|difficulty| plain(difficulty.name()))
@@ -87,6 +113,7 @@ impl TitleArt {
         ];
         self.letters
             .iter()
+            .flatten()
             .chain(&self.words)
             .chain(one_by_one)
             .all(|image| {

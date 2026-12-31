@@ -26,10 +26,13 @@ per tutto il mondo.
   per camminare. Tace tutto, anche quello che sta suonando. Questa scelta si salva, in una riga in più del
   salvataggio: quelli di prima valgono ancora, con il suono acceso.
 - **Il titolo e il quadro sono ridisegnati in SVG a pezzi**, dagli originali di PixelLab, con il metodo
-  dell'[ADR 0052](0052-spiaggia-vettoriale-dal-quadro.md): 30 disegni, generati da
+  dell'[ADR 0052](0052-spiaggia-vettoriale-dal-quadro.md): 48 disegni, generati da
   `tools/title_art.py`. A pezzi si muove quasi tutto: il dinoshark vero cammina e saltella, le lettere
   ondeggiano, un riflesso attraversa titolo e arcobaleno, e si muovono barca, onde, luccichii, nuvole,
   raggi, palme e felci.
+- **Ogni lettera ha tre strati:** alone, bordo e corpo. Prima si disegnano tutti gli aloni, poi tutti i
+  bordi, poi i corpi: il contorno del titolo è uno solo, anche mentre le lettere ondeggiano. Con un disegno
+  intero per lettera, il bordo di una copriva quella accanto.
 - **Il riflesso è una striscia che ridisegna più chiaro il pezzo di disegno sotto di sé.** Nessuno shader
   nuovo: è il materiale di Bevy con un colore più alto di 1.
 - **La musica è calcolata come gli altri suoni** ([ADR 0022](0022-suoni-sintetizzati.md)): otto battute che

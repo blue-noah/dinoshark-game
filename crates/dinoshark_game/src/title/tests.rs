@@ -251,7 +251,7 @@ fn given_no_title_asked_when_the_game_starts_then_there_is_no_scene_and_the_day_
     assert!(!app.world().resource::<Paused>().0);
     assert_eq!(
         app.world().resource::<TitleArt>().letters,
-        [] as [Handle<Image>; 0]
+        [] as [[Handle<Image>; 3]; 0]
     );
 }
 
@@ -265,6 +265,7 @@ fn given_the_title_when_the_drawings_arrive_then_the_scene_shows_with_its_music_
     for image in art
         .letters
         .iter()
+        .flatten()
         .chain(&art.words)
         .chain([&art.start, &art.fern])
     {
@@ -314,7 +315,7 @@ fn given_the_title_when_choosing_the_difficulty_and_jumping_then_the_scene_goes_
     assert!(!app.world().resource::<Paused>().0);
     assert_eq!(
         app.world().resource::<TitleArt>().letters,
-        [] as [Handle<Image>; 0]
+        [] as [[Handle<Image>; 3]; 0]
     );
 }
 
