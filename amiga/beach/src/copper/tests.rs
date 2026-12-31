@@ -180,6 +180,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
             lift: 10,
             background: 0x0010_0000,
             back,
+            water: true,
         },
     );
 
@@ -225,6 +226,7 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
                 lift,
                 background: 0,
                 back,
+                water: true,
             },
         );
         check(&words, front, back, lift, moment);
@@ -294,10 +296,20 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
         let first = 17 + 16 * slot;
         let wanted = lit(BACKGROUND_COLORS[index], hazy(moment, band.haze));
         assert_eq!(colours[first..first + 15], wanted, "{name}");
-        // Lo scenario resta com'è in tutte le righe, e il cielo è quello della riga.
-        assert_eq!(colours[1..16], lit(SCENERY_COLORS, moment.light), "{name}");
-        let sky = crate::light::sky(moment, i32::try_from(line).unwrap());
-        assert_eq!(colours[0], sky, "{name}");
+        // Lo scenario resta com'è in tutte le righe, tranne i colori dell'acqua, e il cielo è quello della riga.
+        let water = |pen: usize| {
+            line >= pool::FIRST
+                && (pen == pool::WATER || pen == pool::RAY || pool::GLINTS.contains(&pen))
+        };
+        let scenery = lit(SCENERY_COLORS, moment.light);
+        for pen in (1..16).filter(|pen| !water(*pen)) {
+            assert_eq!(colours[pen], scenery[pen - 1], "{name}, colore {pen}");
+        }
+        // Più giù il cielo lo coprono le dune.
+        if line < pool::FIRST {
+            let sky = crate::light::sky(moment, i32::try_from(line).unwrap());
+            assert_eq!(colours[0], sky, "{name}");
+        }
     }
 }
 
@@ -325,6 +337,7 @@ fn given_the_list_when_aiming_at_planes_of_another_width_then_the_modulo_follows
         lift: 0,
         background: 0x8_0000,
         back: [Fetch::new(0); BANDS.len()],
+        water: false,
     };
     for shown in [other, geometry] {
         aim(&mut words, &mut layout, shown, looking);

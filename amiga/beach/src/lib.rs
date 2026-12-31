@@ -41,6 +41,7 @@ pub mod motion;
 pub mod pantry;
 pub mod pilot;
 pub mod planes;
+pub mod pool;
 pub mod save;
 pub mod scoreboard;
 pub mod sound;
