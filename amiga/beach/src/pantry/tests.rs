@@ -104,3 +104,75 @@ fn given_every_level_when_looking_around_its_foods_then_their_tiles_are_all_thei
         }
     }
 }
+
+/// I punti di un cibo che restano nella casella `(1, 1)`, nella metà sinistra e nella destra.
+fn left_and_right(planes: &[u8], geometry: Geometry) -> [usize; 2] {
+    let mut counts = [0; 2];
+    for at in 0..ROWS * ROWS {
+        let (x, y) = (at % ROWS, at / ROWS);
+        let drawn = colour_at(planes, geometry, ROWS + x, geometry.lines - 2 * ROWS + y);
+        counts[2 * x / ROWS] += usize::from(drawn != 0);
+    }
+    counts
+}
+
+#[test]
+fn given_a_food_when_biting_it_then_it_shrinks_from_the_side_of_the_dinoshark() {
+    let level = Level::from_ascii("S*.\n###").unwrap();
+    let geometry = Geometry::new(level.width(), level.height());
+    for (from_left, near) in [(true, 0), (false, 1)] {
+        for food in Food::ALL {
+            let mut planes = vec![0; geometry.bytes()];
+            paint_level(&mut planes, geometry, &level);
+            serve(&mut planes, geometry, (1, 1), food, 0);
+            let whole = left_and_right(&planes, geometry);
+            let mut before = whole;
+            for step in 0..BITES {
+                bite(&mut planes, geometry, (1, 1), step, from_left);
+                let now = left_and_right(&planes, geometry);
+                assert!(now[0] + now[1] < before[0] + before[1], "{food:?} {step}");
+                before = now;
+            }
+            // Alla fine dalla sua parte non resta quasi niente, dall'altra ancora un pezzo.
+            assert!(before[near] * 8 < whole[near], "{food:?} {before:?}");
+            assert!(before[1 - near] > 0, "{food:?}");
+        }
+    }
+}
+
+#[test]
+fn given_a_few_meals_when_going_on_then_each_is_bitten_three_times_and_goes_one_change_per_frame() {
+    let mut table = Table::default();
+    assert_eq!(table.start(7, true), None);
+    assert_eq!(table.start(8, false), None);
+    let mut changes = Vec::new();
+    for _ in 0..20 {
+        changes.extend(table.step());
+    }
+    for (index, from_left) in [(7, true), (8, false)] {
+        let mine: Vec<Change> = changes
+            .iter()
+            .copied()
+            .filter(|change| match change {
+                Change::Bite { index: other, .. } | Change::Gone(other) => *other == index,
+            })
+            .collect();
+        let bites = (0..BITES).map(|bite| Change::Bite {
+            index,
+            bite,
+            from_left,
+        });
+        assert_eq!(mine, bites.chain([Change::Gone(index)]).collect::<Vec<_>>());
+    }
+    assert_eq!(changes.len(), 8);
+}
+
+#[test]
+fn given_too_many_meals_when_starting_one_more_then_the_oldest_goes_at_once() {
+    let mut table = Table::default();
+    for index in 0..4 {
+        assert_eq!(table.start(index, true), None);
+        table.step();
+    }
+    assert_eq!(table.start(4, true), Some(Change::Gone(0)));
+}

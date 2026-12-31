@@ -40,7 +40,7 @@ impl Stage {
     pub fn new(exec: u32, drawn: Level, difficulty: Difficulty) -> Option<Self> {
         let geometry = Geometry::of(&drawn);
         let planes = Chip::new(exec, geometry.bytes())?;
-        let bank = Bank::new(drawn.critters().iter().map(|(_, species)| *species));
+        let bank = Bank::new(drawn.critters().iter().map(|(_, species)| *species)).with_effects();
         let chip = Chip::new(exec, 2 * bank.words())?;
         let sprites = Sprites {
             bank,

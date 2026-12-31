@@ -9,6 +9,7 @@ use dinoshark_core::{Level, Species, Tile};
 
 pub mod board;
 mod drawings;
+pub mod effects;
 pub mod title;
 mod water;
 
