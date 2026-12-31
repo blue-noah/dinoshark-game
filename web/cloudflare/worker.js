@@ -5,8 +5,12 @@
 import { onStats } from "./stats.js";
 
 export default {
-  fetch: (request, env) =>
-    new URL(request.url).pathname.endsWith("/api/stats")
-      ? onStats(request, env)
-      : new Response("404\n", { status: 404, headers: { "Cache-Control": "no-store" } }),
+  fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/play/api/stats") return onStats(request, env);
+    const headers = { "Cache-Control": "no-store" };
+    // Finché davanti non c'è il sito, chi arriva alla radice trova il gioco (ADR 0025).
+    if (pathname === "/" || pathname === "/play") return new Response(null, { status: 302, headers: { ...headers, Location: "/play/" } });
+    return new Response("404\n", { status: 404, headers });
+  },
 };
