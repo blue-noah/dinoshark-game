@@ -1,8 +1,8 @@
 {
   "name": "Dinoshark",
   "short_name": "Dinoshark",
-  "description": "Un platform per bambini: il dinoshark mangia i colori dell'arcobaleno e va a dormire.",
-  "lang": "it",
+  "description": "A platform game for young children: the dinoshark eats the colours of the rainbow and goes to bed.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
