@@ -20,8 +20,13 @@ Deve però girare anche su quello di serie, e lasciare spazio all'audio.
 - **I cambi cadono dove non si vedono:** nel margine prima della riga; le quattro lettere di sinistra
   a metà della riga prima, quando il pennello le ha già passate.
 - **Tutto a punti netti, senza antialias.** Il fondale è quello di PixelLab, punto per punto. Le lettere
-  nascono dallo scheletro di quelle per computer, con un tratto più sottile: contorno, spessore, un filo
-  di luce e uno d'ombra. Levigate e gonfie, come nella prima versione, stonavano con il fondale.
+  hanno scheletro, misure e colori di quelle per computer (ADR 0062), ridisegnate alla risoluzione
+  dell'Amiga: alone, contorno unico, spessore e filo di luce.
+- **Le lettere ondeggiano di due punti, e si disegnano solo le differenze.** L'interno lo colora il copper:
+  spostando una lettera cambiano solo i bordi. `letters.bin` ha, per ogni lettera e ogni passo, le parole
+  da cambiare con uno xor, che vale per salire e per scendere. A ogni quadro si sposta al massimo una
+  lettera, dall'alto in basso, davanti al pennello. Quadri interi già pronti, a 20 KB l'uno, non
+  entravano nella Chip dell'A1200 di serie; il blitter avrebbe ridisegnato anche ciò che non cambia.
 - **Niente HAM8.** Ogni punto dipende da quello alla sua sinistra: con i colori che cambiano la riga
   si sporcherebbe.
 - **Dinoshark, granchio, barca e scintille sono sprite**, quattro coppie agganciate.
@@ -41,22 +46,23 @@ Copperline, venti secondi di schermata. La riga più tarda è su 313.
 
 | | 68030 con 4 MB di Fast | A1200 di serie |
 | --- | --- | --- |
-| Quadri persi su 1000 | 0 | 7, mentre si prepara il livello |
-| Riga più tarda, senza contare il livello | 51 | 184 |
-| Schermata visibile dopo, in quadri | 13 | 47 |
-| Livello pronto al quadro | 43 | 302 |
+| Quadri persi su 1000 | 0 | 6, mentre si prepara il livello |
+| Riga più tarda | 77 | 293 |
+| Schermata visibile dopo, in quadri | 13 | 45 |
+| Livello pronto al quadro | 46 | 467 |
+| Lettera spostata entro la riga | 29 | 118 |
 
-Da START al gioco, sull'A1200 di serie: 36 quadri, quanto il salto, se il livello è pronto; 158 premendo
-appena compare la schermata; 111 cambiando difficoltà subito prima.
+Da START al gioco, sull'A1200 di serie: 36 quadri, quanto il salto, se il livello è pronto; 166 premendo
+appena compare la schermata; 116 cambiando difficoltà subito prima.
 
-Sullo schermo ci sono circa 800 colori insieme, contati su una schermata dell'emulatore.
+Sullo schermo ci sono circa 450 colori insieme, contati su una schermata dell'emulatore.
 
 Riscrivere tutti i colori a ogni quadro costava 28 ms sull'A1200 di serie: adesso delle lettere si
 toccano solo le righe con il riflesso, e lì mare e START si aggiornano un quadro ciascuno.
 
 Il disegno pesa 86 KB nel programma. Sull'A1200 di serie, che ha solo Chip, durante il gioco ne restano
 303 KB invece di 416. I quadri persi nella giornata del pilota restano zero; la riga più tarda è 290,
-con il suono (ADR 0064). Con la schermata e il livello insieme ne restano 120 KB.
+con il suono (ADR 0064). Con la schermata e il livello insieme ne restano 60 KB.
 
 ## Conseguenze
 

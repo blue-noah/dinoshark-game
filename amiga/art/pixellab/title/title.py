@@ -3,10 +3,13 @@
     python3 title.py             scrive beach/src/art/title.bin e title.rs, e picture.png
     python3 title.py --frame 60  picture.png com'è, più o meno, al quadro 60
 
-Il fondale è quello di PixelLab, punto per punto. Le lettere nascono dallo stesso scheletro di quelle
-per computer (`tools/title/letters.py`), con un tratto più sottile, disegnate direttamente a punti
-netti: contorno, spessore, un filo di luce e uno d'ombra. Il loro interno è un colore solo per lettera,
-che il copper cambia a ogni riga.
+Il fondale è quello di PixelLab, punto per punto. Le lettere hanno lo stesso scheletro, le stesse
+misure e gli stessi colori di quelle per computer (`tools/title/letters.py`), disegnate direttamente a
+punti netti: alone, contorno, spessore e filo di luce. Il loro interno è un colore solo per lettera, che il
+copper cambia a ogni riga.
+
+Le lettere ondeggiano: `letters.bin` dice, per ogni lettera e ogni passo di un punto, quali parole dei
+bitplane cambiano. Sono differenze (xor): la stessa vale per salire e per scendere.
 """
 
 import re
@@ -19,12 +22,14 @@ from PIL import Image
 
 HERE = Path(__file__).parent
 W, H = 320, 256
-OUTLINE = np.array([42, 10, 78.0])
+SWAY = 2  # di quanti punti sale e scende una lettera
+SWAY_FRAMES = 140
 
 # I posti della tavolozza: 0–31 vivi, cambiati dal copper riga per riga.
 SKY = 0
 LETTERS = 1  # nove lettere; in basso, le cinque di START
 SEA = 10  # tre toni
+LETTERING = 13  # i colori fermi dei bordi delle lettere: vicini agli interni, così cambiano meno bitplane
 RAINBOW = 32  # sei fasce di cinque righe
 SPRITES = 64
 MEADOW, MEADOW_STEPS = 80, 16
@@ -33,17 +38,21 @@ STILL, STILL_COLOURS = 112, 141
 ALARM = 253  # la croce del suono spento
 INK, PAPER = 254, 255  # le scritte per i grandi: contorno e lettere
 
-# Ogni lettera: chiaro in alto, pieno in mezzo, scuro in basso.
-RAMPS = {
-    "red": ("ff8a7a", "f23a48", "a8123f"),
-    "orange": ("ffc04a", "ff8420", "c83c10"),
-    "yellow": ("fff48a", "ffd92e", "f09a10"),
-    "green": ("c4f56a", "58cc3e", "128a4c"),
-    "blue": ("7ceaf0", "22a8d8", "1a5cae"),
-    "purple": ("d9a0ff", "9a4ee0", "5722a8"),
-    "gold": ("fff27a", "ffc814", "f0700a"),
+# Per ogni colore, come nelle lettere per computer: chiaro in cima, pieno, pieno sotto la metà, scuro in
+# fondo, spessore e filo di luce.
+TONES = {
+    "red": ("ff6b72", "f23c4c", "cf2648", "b01e46", "7c1240", "ff929a"),
+    "orange": ("ffb04a", "f98d2b", "ee6c20", "d9531c", "a83414", "ffc879"),
+    "yellow": ("fff27a", "ffe23e", "ffc02c", "f9a223", "d46a16", "fff8b4"),
+    "green": ("a5ea62", "74d14a", "46b850", "2f9f52", "187048", "c9f88c"),
+    "blue": ("62d3dc", "35b0c8", "267fb4", "2168a4", "174684", "90eef0"),
+    "purple": ("b07be8", "9354d2", "7238b4", "5e2c9e", "421a7c", "cfa2fb"),
+    "pink": ("ff7f8e", "f94c68", "d92a5a", "b61f52", "801548", "ffacb6"),
+    "gold": ("fff06a", "ffd21e", "ff9a14", "ff7e12", "c23c3a", "fff5a8"),
 }
-LETTER_HUES = ["red", "orange", "yellow", "green", "blue", "purple", "red", "orange", "yellow"]
+STOPS = (0, 0.2, 0.5, 0.56, 0.82, 1)
+INKED, HALO = "2a0a4e", "b55fe6"
+LETTER_HUES = ["red", "orange", "yellow", "green", "blue", "purple", "pink", "orange", "yellow"]
 BANDS = ["ff4f5e", "ff9632", "ffe53c", "7ddc4e", "36aee6", "8350d8"]
 BAND_ROWS = 5
 
@@ -61,24 +70,18 @@ def ramp(colours, at):
     return stops[low] * (1 - part) + stops[low + 1] * part
 
 
-def components(mask):
-    seen, parts = np.zeros(mask.shape, bool), []
-    for start in zip(*np.where(mask)):
-        if seen[start]:
-            continue
-        seen[start], todo, part = True, deque([start]), []
-        while todo:
-            y, x = todo.popleft()
-            part.append((y, x))
-            for v, u in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                inside = 0 <= v < mask.shape[0] and 0 <= u < mask.shape[1]
-                if inside and mask[v, u] and not seen[v, u]:
-                    seen[v, u] = True
-                    todo.append((v, u))
-        out = np.zeros(mask.shape, bool)
-        out[tuple(np.array(part).T)] = True
-        parts.append(out)
-    return parts
+def lettering():
+    """I colori fermi delle lettere: inchiostro, alone, riflesso, e di ogni tinta il filo di luce e lo
+    spessore."""
+    hues = list(TONES)
+    return [rgb(INKED), rgb(HALO), rgb("ffffff"), *(rgb(TONES[hue][5]) for hue in hues), *(rgb(TONES[hue][4]) for hue in hues)]
+
+
+def shade(hue, at):
+    """Il colore di una lettera al punto `at`, da 0 in cima a 1 in fondo: due toni netti."""
+    light, full, low, dark = (rgb(c) for c in TONES[hue][:4])
+    stops = np.array([light, full, full, low, low, dark])
+    return np.stack([np.interp(at, STOPS, stops[:, c]) for c in range(3)], -1)
 
 
 def clusters(colours, count, rounds=30):
@@ -217,6 +220,9 @@ SHAPES = {
     "K": ("M0 0V76M43 0L3 43M15 32L45 76", 45, "M-6 12V2Q-5 -5 1 -6"),
     "T": ("M0 0H50M25 0V76", 50, "M-5 2Q-3 -6 4 -6H16"),
 }
+# I buchi, che riempie l'inchiostro: qui come fili dello scheletro.
+HOLES = {"D": "M8 14V62M18 14V62M26 24V52", "O": "M27 14V62M20 24V52M34 24V52", "A": "M28 26V46M22 46H34", "R": "M8 12H26M8 28H26M8 20H34"}
+BODY, INK_EDGE, HALO_EDGE = 27, 15, 22
 
 
 def segments(path):
@@ -259,65 +265,108 @@ def away(lines):
     return best
 
 
-def write(text, hues, middle, top, scale, pen, gap, bend, edge, deep_side):
-    """Scrive `text` centrato su `middle`; `pen` è mezzo tratto. Restituisce le righe di ogni lettera."""
-    sx, sy = scale
-    x = middle - (sum(SHAPES[c][1] for c in text) * sx + gap * (len(text) - 1)) / 2
-    reach = middle - x
+def write(text, hues, middle, top, scale, gap, bend, first):
+    """Disegna `text` centrato su `middle`, con le misure per computer moltiplicate per `scale`.
+
+    Restituisce i colori fermi e i posti vivi su un foglio trasparente, a quale lettera appartiene ogni
+    punto e le righe di ogni lettera."""
+    whole = sum(SHAPES[c][1] for c in text) + gap * (len(text) - 1)
+    x = -whole / 2
+    pen = BODY / 2 * scale
     placed = []
     for char in text:
         path, wide, shine = SHAPES[char]
-        centre = x + wide * sx / 2
-        side = (centre - middle) / reach
+        centre = x + wide / 2
+        side = centre / (whole / 2)
         turn, drop = side * bend[0], side * side * bend[1]
 
-        def place(point, small=1.0):
-            # I riflessi escono dallo scheletro: lì contano in proporzione al tratto.
-            u, v = (value * (size if value > 0 else small) for value, size in zip(point, (sx, sy)))
-            u, v = u - wide * sx / 2, v - 38 * sy
-            return centre + u * np.cos(turn) - v * np.sin(turn), top + drop + 38 * sy + u * np.sin(turn) + v * np.cos(turn)
+        def place(point):
+            u, v = point[0] - wide / 2, point[1] - 38
+            return (
+                middle + scale * (centre + u * np.cos(turn) - v * np.sin(turn)),
+                top + scale * (drop + 38 + u * np.sin(turn) + v * np.cos(turn)),
+            )
 
-        body = away([(place(a), place(b)) for a, b in segments(path)])
-        glare = away([(place(a, pen / 13.5), place(b, pen / 13.5)) for a, b in segments(shine)])
-        placed.append((body, glare))
-        x += wide * sx + gap
-    # Prima tutti i contorni e gli spessori, poi i corpi: nessuna lettera copre la vicina.
+        lines = lambda path: away([(place(a), place(b)) for a, b in segments(path)])
+        placed.append((lines(path), lines(HOLES[char]) if char in HOLES else np.full((H, W), 1e9), lines(shine)))
+        x += wide + gap
     down = lambda mask, by: np.vstack([np.zeros((by, W), bool), mask[: H - by]])
-    for body, _ in placed:
-        for by in range(deep_side + 1):
-            ink = down(body <= pen + edge, by)
-            true[ink], index[ink] = OUTLINE, -1
-    for (body, _), hue in zip(placed, hues):
-        for by in range(1, deep_side + 1):
-            side = down(body <= pen, by)
-            true[side] = rgb(RAMPS[hue][2]) * 0.62
+    colour, place_of = np.full((H, W, 3), np.nan), np.full((H, W), -1)
+    deep = round(7 * scale)
+    # Prima tutti gli aloni, poi tutto l'inchiostro, poi i corpi: il contorno è uno solo.
+    ink = np.any([(b <= pen + INK_EDGE / 2 * scale) | (hole <= 4.5 * scale) for b, hole, _ in placed], 0)
+    for by in range(1, deep + 1):
+        ink |= np.any([down(b <= pen + INK_EDGE / 2 * scale, by) for b, _, _ in placed], 0)
+    around = ink.copy()
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        around |= np.roll(ink, (dy, dx), (0, 1))
+    colour[around], colour[ink] = rgb(HALO), rgb(INKED)
     lines = []
-    for number, ((body, glare), hue) in enumerate(zip(placed, hues)):
+    for number, ((body, _, glare), hue) in enumerate(zip(placed, hues)):
         inside = body <= pen
-        gy, gx = np.gradient(body)
-        rim, up = inside & (body > pen - 1.1), -0.9 * gy - 0.45 * gx
-        light, dark = rgb(RAMPS[hue][0]), rgb(RAMPS[hue][2])
-        index[inside] = LETTERS + number
-        for part, colour in ((rim & (up > 0.35), light + (255 - light) * 0.45), (rim & (up < -0.35), dark), (inside & (glare <= 0.8), 255)):
-            true[part], index[part] = colour, -1
+        for by in range(1, round(5 * scale) + 1):
+            colour[down(inside, by)] = rgb(TONES[hue][4])
+    for number, ((body, _, glare), hue) in enumerate(zip(placed, hues)):
+        inside = body <= pen
+        colour[inside], place_of[inside] = np.nan, first + number
+        rim = inside & (body > pen - 1.05)
+        for part, tone in ((rim, rgb(TONES[hue][5])), (inside & ~rim & (glare <= 2.4 * scale), 255)):
+            colour[part], place_of[part] = tone, -1
         ys = np.where(inside)[0]
         lines.append((ys.min(), ys.max()))
-    print("riflessi", [tuple(int(v) for v in np.argwhere((g <= 0.8) & (b <= pen))[0][::-1]) for b, g in placed])
-    return lines
+    owner = np.argmin([b for b, _, _ in placed], 0)
+    spots = [tuple(int(v) for v in np.argwhere((g <= 2.4 * scale) & (b <= pen - 1.05))[0][::-1]) for b, _, g in placed]
+    print(text, "righe", [tuple(map(int, line)) for line in lines], "riflessi", spots)
+    return colour, place_of, owner, lines
 
 
-spans = write("DINOSHARK", LETTER_HUES, 159.5, 35, (0.42, 0.56), 4.5, 14.2, (0.15, 8), 2.0, 2)
-start_spans = write("START", ["gold"] * 5, 159.5, 208, (0.30, 0.30), 3.1, 11.2, (0.0, 0), 2.0, 2)
+title = write("DINOSHARK", LETTER_HUES, 159.5, 36, 0.405, 39, (0.12, 46), LETTERS)
+start = write("START", ["gold"] * 5, 159.5, 207, 0.29, 34, (0, 0), LETTERS)
+# Le righe che una lettera può toccare salendo e scendendo.
+spans = [(top - SWAY, bottom + SWAY) for top, bottom in title[3]]
+start_spans = start[3]
 
 still = index < 0
 palette = np.zeros((256, 3))
 chosen = clusters(true[still], STILL_COLOURS)
 palette[STILL : STILL + len(chosen)] = chosen
+edges = np.array(lettering())
+palette[LETTERING : LETTERING + len(edges)] = edges
 index[still] = STILL + nearest(true[still], chosen)
 error = np.sqrt(((palette[index[still]] - true[still]) ** 2).sum(1))
 print(f"posti fermi: {still.sum()} punti, errore medio {error.mean():.1f}, 95% {np.percentile(error, 95):.1f}")
-print("lettere", spans)
-print("START", start_spans)
+
+
+def stamp(picture, sheet, moved=0):
+    """`picture` con sopra le lettere di `sheet`, spostate in basso di `moved` punti."""
+    colour, places = (np.roll(part, moved, 0) for part in sheet[:2])
+    out = picture.copy()
+    fixed = ~np.isnan(colour[..., 0])
+    out[fixed] = LETTERING + nearest(colour[fixed], edges)
+    out[places >= 0] = places[places >= 0]
+    return out
+
+
+index = stamp(index, start)
+bare = index
+swayed = [stamp(bare, title, moved) for moved in range(-SWAY, SWAY + 1)]
+index = swayed[SWAY].copy()
+
+
+def steps():
+    """Per ogni lettera e ogni passo in giù, le parole dei bitplane che cambiano: il posto e la
+    differenza. Vanno riga per riga dall'alto, così il disegno resta davanti al pennello.
+    Ogni punto segue la lettera più vicina."""
+    blob, starts = [], [0]
+    for letter in range(len(LETTER_HUES)):
+        for before, after in zip(swayed, swayed[1:]):
+            change = np.where(title[2] == letter, before ^ after, 0)
+            words = np.frombuffer(planar(change), ">u2").reshape(8, H, W // 16)
+            for y, plane, x in np.argwhere(words.transpose(1, 0, 2)):
+                blob += [(plane * H + y) * (W // 16) + x, words[plane, y, x]]
+            starts.append(len(blob) // 2)
+    return blob, starts
+
 
 palette[INK], palette[PAPER] = (38, 14, 60), (255, 246, 222)
 palette[ALARM] = (255, 70, 84)
@@ -463,7 +512,11 @@ def export():
     (art / "title.bin").write_bytes(b"".join(planar(zone) for zone in (index, *labels, *icons)))
     hexa = lambda c: "0x{:02X}_{:02X}{:02X}".format(*(int(round(v)) for v in c))
     row = lambda colours: ", ".join(hexa(c) for c in colours)
-    ramps = ", ".join(f"[{row([rgb(c) for c in RAMPS[hue]])}]" for hue in LETTER_HUES)
+    tones = lambda hue: f"[{row([rgb(c) for c in TONES[hue][:4]])}]"
+    blob, starts = steps()
+    (art / "letters.bin").write_bytes(np.array(blob, ">u2").tobytes())
+    print("passi delle lettere:", 2 * len(blob), "byte, il più lungo", 4 * max(np.diff(starts)))
+    sway = [round(-SWAY * np.sin(2 * np.pi * t / SWAY_FRAMES)) for t in range(SWAY_FRAMES)]
     whole = lambda pairs: ", ".join(f"({int(top)}, {int(bottom) + 1})" for top, bottom in pairs)
     swell = [int(y / (1.6 + (y - 139) / 77 * 4.5) * 256 / 2 / np.pi) % 256 for y in range(139, 216)]
     ship = ", ".join(f'"{line}"' for line in boat_rows)
@@ -473,10 +526,17 @@ def export():
 pub const SKY: [u32; {SKY_LINES}] = [{row(sky_rows[:SKY_LINES])}];
 /// I colori fermi, dal posto {STILL} in poi.
 pub const STILL: [u32; {256 - STILL}] = [{row(palette[STILL:])}];
-/// Chiaro, pieno e scuro di ogni lettera del titolo, e di START.
-pub const LETTER_RAMPS: [[u32; 3]; 9] = [{ramps}];
-pub const START_RAMP: [u32; 3] = [{row([rgb(c) for c in RAMPS["gold"]])}];
-/// La prima riga di ogni lettera e quella dopo l'ultima.
+/// I colori fermi dei bordi delle lettere, dal posto {LETTERING} in poi.
+pub const LETTERING: [u32; {len(edges)}] = [{row(edges)}];
+/// Chiaro, pieno, pieno sotto la metà e scuro di ogni lettera del titolo, e di START.
+pub const LETTER_TONES: [[u32; 4]; 9] = [{", ".join(tones(hue) for hue in LETTER_HUES)}];
+pub const START_TONES: [u32; 4] = {tones("gold")};
+/// Quanto sale e scende una lettera, e a che altezza è in ogni quadro del giro.
+pub const SWAY: i32 = {SWAY};
+pub const SWAY_AT: [i32; {SWAY_FRAMES}] = {sway};
+/// Dove comincia in `letters.bin`, in coppie di parole, ogni passo di ogni lettera, e dove finisce l'ultimo.
+pub const STEP_AT: [usize; {len(starts)}] = {starts};
+/// La prima riga di ogni lettera e quella dopo l'ultima, quando sale e quando scende.
 pub const LETTER_LINES: [(usize, usize); 9] = [{whole(spans)}];
 pub const START_LINES: (usize, usize) = ({int(min(t for t, _ in start_spans))}, {int(max(b for _, b in start_spans)) + 1});
 /// I colori dell'arcobaleno, una riga dopo l'altra dall'esterno.
@@ -510,12 +570,12 @@ def live(frame):
         table[:, RAINBOW + row] = colour + (255 - colour) * max(0, 7 - abs(row - crest)) / 7 * 0.6
     for i, (hue, (top, bottom)) in enumerate(zip(LETTER_HUES, spans)):
         for y in range(max(int(top), 0), int(bottom) + 1):
-            c = ramp(RAMPS[hue], (y - top) / (bottom - top))
+            c = shade(hue, (y - top) / (bottom - top))
             s = shine((y * 1.0 + i * 17 - frame * 2.4) % 330 - 165)
             table[y, LETTERS + i] = c + (255 - c) * s * 0.8
     for i, (top, bottom) in enumerate(start_spans):
         for y in range(int(top), int(bottom) + 1):
-            c = ramp(RAMPS["gold"], (y - top) / (bottom - top))
+            c = shade("gold", (y - top) / (bottom - top))
             s = shine((y * 1.0 + i * 10 - frame * 1.6) % 110 - 55)
             pulse = 0.5 + 0.5 * np.sin(frame / 50 * np.pi * 2 / 1.4)
             c = c + (255 - c) * (s * 0.8 + 0.18 * pulse)

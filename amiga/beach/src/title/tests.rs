@@ -142,7 +142,7 @@ fn given_a_frame_when_counting_its_colours_then_they_are_many_more_than_the_pale
 
     let colours = shown(&words).len();
 
-    assert!(colours > 700, "{colours}");
+    assert!(colours > 400, "{colours}");
 }
 
 #[test]
@@ -337,4 +337,55 @@ fn given_the_sound_when_drawing_its_icon_then_on_is_the_one_of_the_picture() {
     assert_ne!(planes, PICTURE[..BYTES]);
     draw_sound(&mut planes, false);
     assert_eq!(planes, PICTURE[..BYTES]);
+}
+
+/// I bitplane della schermata, a parole.
+fn plane_words() -> Vec<u16> {
+    let pairs = PICTURE[..BYTES].as_chunks::<2>().0;
+    pairs.iter().map(|pair| u16::from_be_bytes(*pair)).collect()
+}
+
+#[test]
+fn given_the_letters_when_they_sway_then_they_follow_the_wave_and_come_back_as_they_were() {
+    let start = plane_words();
+    let mut planes = start.clone();
+    let mut swaying = Swaying::default();
+    let mut highest = 0;
+
+    for frame in 0..1400 {
+        swaying.step(&mut planes, frame);
+        for (letter, height) in swaying.heights.into_iter().enumerate() {
+            let at = (frame as usize + 2 * SWAY_AT.len() - FOLLOW * letter) % SWAY_AT.len();
+            // All'inizio devono raggiungere l'onda; poi restano indietro di un punto al massimo.
+            assert!(frame < 40 || (SWAY_AT[at] - height).abs() <= 1);
+            highest = highest.max(height);
+        }
+    }
+    assert_eq!(highest, SWAY);
+    assert_ne!(planes, start);
+
+    // Rimessa ogni lettera al suo posto, i bitplane sono quelli di prima.
+    let steps = usize::try_from(2 * SWAY).unwrap();
+    for (letter, height) in swaying.heights.into_iter().enumerate() {
+        for higher in height.min(0)..height.max(0) {
+            let step = usize::try_from(higher + SWAY).unwrap();
+            flip(&mut planes, letter * steps + step);
+        }
+    }
+    assert_eq!(planes, start);
+}
+
+#[test]
+fn given_the_letters_when_they_sway_then_only_the_rows_of_the_title_change() {
+    let start = plane_words();
+    let mut planes = start.clone();
+    let mut swaying = Swaying::default();
+    for frame in 0..70 {
+        swaying.step(&mut planes, frame);
+    }
+
+    for (index, (before, after)) in start.iter().zip(&planes).enumerate() {
+        let row = 2 * index % PLANE_BYTES / ROW_BYTES;
+        assert!(before == after || (20..110).contains(&row), "riga {row}");
+    }
 }

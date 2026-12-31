@@ -11,7 +11,8 @@ use alloc::vec::Vec;
 use dinoshark_core::Difficulty;
 
 use crate::art::title::{
-    LETTER_LINES, LETTER_RAMPS, RAINBOW, SKY, START_LINES, START_RAMP, STILL, SWELL,
+    LETTER_LINES, LETTER_TONES, LETTERING, RAINBOW, SKY, START_LINES, START_TONES, STEP_AT, STILL,
+    SWAY, SWAY_AT, SWELL,
 };
 use crate::art::{Pose, SPRITE_COLORS, halves};
 use crate::copper::{END, register};
@@ -38,6 +39,7 @@ const LABEL_ROWS: usize = 13;
 /// I posti della tavolozza, come in `title.py`.
 const LETTERS: usize = 1;
 const SEA: usize = 10;
+const LETTERING_AT: usize = 13;
 const RAINBOW_AT: usize = 32;
 const SPRITES: usize = 64;
 const MEADOW: usize = 80;
@@ -101,13 +103,17 @@ pub struct Shades {
     meadow: [Halves; TURN],
 }
 
-/// Il colore alla riga `line` di una lettera alta da `top` a `bottom`: chiaro, pieno, scuro.
-fn body([light, full, dark]: [u32; 3], (top, bottom): (usize, usize), line: usize) -> u32 {
-    let at = part(512 * (line - top), bottom - top);
-    if at < 256 {
-        mix(light, full, at)
-    } else {
-        mix(full, dark, at - 256)
+/// Il colore alla riga `line` di una lettera alta da `top` a `bottom`: due toni netti, che si schiariscono
+/// in cima e si scuriscono in fondo.
+fn body(tones: [u32; 4], (top, bottom): (usize, usize), line: usize) -> u32 {
+    let [light, full, low, dark] = tones;
+    let at = part(1000 * (line - top), bottom - top);
+    match at {
+        ..200 => mix(light, full, at * 256 / 200),
+        200..500 => full,
+        500..560 => mix(full, low, (at - 500) * 256 / 60),
+        560..820 => low,
+        _ => mix(low, dark, (at - 820) * 256 / 180),
     }
 }
 
@@ -116,10 +122,14 @@ fn part(value: usize, whole: usize) -> u32 {
 }
 
 /// Le righe di una lettera, ognuna con `N` passi di luce, l'ultimo `most` 256esimi di bianco.
-fn glowing<const N: usize>(ramp: [u32; 3], lines: (usize, usize), most: usize) -> Vec<[Halves; N]> {
+fn glowing<const N: usize>(
+    tones: [u32; 4],
+    lines: (usize, usize),
+    most: usize,
+) -> Vec<[Halves; N]> {
     (lines.0..lines.1)
         .map(|line| {
-            let colour = body(ramp, lines, line);
+            let colour = body(tones, lines, line);
             core::array::from_fn(|step| halves(mix(colour, WHITE, part(step * most, N - 1))))
         })
         .collect()
@@ -136,9 +146,9 @@ impl Default for Shades {
         };
         Self {
             letters: core::array::from_fn(|letter| {
-                glowing(LETTER_RAMPS[letter], LETTER_LINES[letter], 205)
+                glowing(LETTER_TONES[letter], LETTER_LINES[letter], 205)
             }),
-            start: glowing(START_RAMP, START_LINES, 220),
+            start: glowing(START_TONES, START_LINES, 220),
             sea: SEA_TONES.map(|tone| {
                 core::array::from_fn(|step| {
                     halves(mix(tone, SEA_LIGHT, part(step * 36, SEA_LEVELS - 1)))
@@ -237,6 +247,7 @@ fn place(at: usize) -> u16 {
 /// riempie [`Layout::light`].
 fn palette() -> [u32; 256] {
     core::array::from_fn(|index| match index {
+        LETTERING_AT..RAINBOW_AT => LETTERING.get(index - LETTERING_AT).copied().unwrap_or(0),
         SPRITES..MEADOW => index
             .checked_sub(SPRITES + 1)
             .map_or(0, |at| SPRITE_COLORS[at]),
@@ -461,6 +472,56 @@ fn glare(at: usize, moved: usize, period: usize) -> usize {
     (GLOW - 1).saturating_sub(away * (GLOW - 1) / REACH)
 }
 
+/// I passi delle lettere (vedi `title.py`): che cosa cambia nei bitplane se una si sposta di un punto.
+static STEPS: &[u8] = include_bytes!("art/letters.bin");
+/// Di quanti quadri una lettera è in ritardo sulla precedente.
+const FOLLOW: usize = 12;
+
+/// L'ondeggiare delle lettere: a che altezza è disegnata ognuna.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Swaying {
+    heights: [i32; LETTER_LINES.len()],
+    /// La prima lettera da guardare: a turno, così nessuna resta indietro.
+    turn: usize,
+}
+
+impl Swaying {
+    /// Sposta di un punto, nei bitplane `planes`, al massimo una lettera: a ogni quadro basta, e il
+    /// lavoro finisce prima che il pennello arrivi al titolo.
+    pub fn step(&mut self, planes: &mut [u16], frame: u32) {
+        let count = self.heights.len();
+        let late = |letter: &usize| {
+            let at = usize::try_from(frame).unwrap_or(0) + SWAY_AT.len() * 2 - FOLLOW * letter;
+            (SWAY_AT[at % SWAY_AT.len()] - self.heights[*letter]).signum()
+        };
+        let letters = (0..count).map(|index| (self.turn + index) % count);
+        let Some((letter, way)) = letters
+            .map(|letter| (letter, late(&letter)))
+            .find(|(_, way)| *way != 0)
+        else {
+            return;
+        };
+        // La differenza tra due altezze è una sola: vale per scendere e per salire.
+        let higher = self.heights[letter].min(self.heights[letter] + way);
+        let step = usize::try_from(higher + SWAY).unwrap_or(0);
+        let steps = usize::try_from(2 * SWAY).unwrap_or(0);
+        flip(planes, letter * steps + step);
+        self.heights[letter] += way;
+        self.turn = (letter + 1) % count;
+    }
+}
+
+/// Applica il passo numero `step` di [`STEPS`]: coppie di parole, il posto e la differenza.
+fn flip(planes: &mut [u16], step: usize) {
+    let (from, to) = (STEP_AT[step], STEP_AT[step + 1]);
+    for change in STEPS[4 * from..4 * to].as_chunks::<4>().0 {
+        let change = u32::from_be_bytes(*change);
+        if let Some(word) = planes.get_mut((change >> 16) as usize) {
+            *word ^= (change & 0xFFFF) as u16;
+        }
+    }
+}
+
 /// Un ritaglio della schermata: il primo byte di ogni riga, la prima riga, i byte e le righe.
 struct Patch {
     left: usize,
@@ -638,16 +699,16 @@ impl Title {
     pub fn twinkle(&self) -> Option<(usize, (i32, i32))> {
         // Sui riflessi delle lettere e di START, in ordine sparso.
         const SPOTS: [(i32, i32); 10] = [
-            (17, 43),
-            (219, 37),
-            (108, 37),
-            (280, 42),
-            (67, 39),
-            (103, 210),
-            (174, 36),
-            (53, 40),
-            (246, 38),
-            (144, 36),
+            (17, 50),
+            (220, 37),
+            (109, 36),
+            (283, 49),
+            (68, 40),
+            (107, 206),
+            (175, 34),
+            (51, 44),
+            (250, 41),
+            (146, 34),
         ];
         const STAGES: [usize; 7] = [0, 1, 2, 2, 2, 1, 0];
         let stage = usize::try_from(self.frame % 32 / 3).unwrap_or(0);

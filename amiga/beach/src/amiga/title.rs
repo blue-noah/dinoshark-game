@@ -19,7 +19,7 @@ use crate::gallery::ROWS;
 use crate::joystick::Keyboard;
 use crate::sound::Cue;
 use crate::sprite;
-use crate::title::{self, Layout, Shades, Step, TWINKLE_ROWS, TWINKLES, Title};
+use crate::title::{self, Layout, Shades, Step, Swaying, TWINKLE_ROWS, TWINKLES, Title};
 
 /// Come si esce dalla schermata.
 pub enum Exit {
@@ -105,6 +105,7 @@ impl Screen {
         watch: Option<u32>,
     ) -> Exit {
         let mut title = Title::default();
+        let mut swaying = Swaying::default();
         title::draw_sound(self.planes.bytes(), records.settings.muted);
         if let Some(paula) = &mut paula {
             paula.band.start_tune();
@@ -115,11 +116,16 @@ impl Screen {
         write_custom(DMACON, DMA_SET | DMA_NEEDED);
         let started = frames();
         let mut keyboard = Keyboard::new(read_cia(CIA_A_SDR));
-        let (mut busiest, mut ready, mut pressed) = (0, None, None);
+        let (mut busiest, mut swayed, mut ready, mut pressed) = (0, 0, None, None);
         let exit = loop {
             wait_watching(&mut keyboard);
             if let Some(paula) = &mut paula {
                 paula.step();
+            }
+            // Prima di tutto le lettere: il pennello sta per arrivarci.
+            if !title.begun() || ready.is_some() {
+                swaying.step(self.planes.words(), title.frame);
+                swayed = swayed.max(lines());
             }
             let step = title.step(read_stick().or(keyboard.stick()));
             self.place(&title);
@@ -172,9 +178,9 @@ impl Screen {
             elapsed.saturating_sub(title.frame),
         );
         print(
-            b"schermata: livello pronto al quadro %ld\n\0",
+            b"schermata: livello pronto al quadro %ld, lettere spostate entro la riga %ld\n\0",
             ready.unwrap_or(0),
-            0,
+            swayed,
         );
         exit
     }
