@@ -29,6 +29,7 @@ pub mod bank;
 pub mod bed;
 pub mod cast;
 pub mod copper;
+pub mod effects;
 pub mod gait;
 pub mod gallery;
 pub mod ink;

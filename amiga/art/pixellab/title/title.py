@@ -13,6 +13,7 @@ bitplane cambiano. Sono differenze (xor): la stessa vale per salire e per scende
 """
 
 import re
+import subprocess
 import sys
 from collections import deque
 from pathlib import Path
@@ -547,6 +548,7 @@ pub const SWELL: [u8; {len(swell)}] = [{", ".join(map(str, swell))}];
 pub const BOAT: [&str; {len(boat_rows)}] = [{ship}];
 """
     (art / "title.rs").write_text(text)
+    subprocess.run(["rustfmt", "--edition", "2024", art / "title.rs"], check=True)
 
 
 SKY_LINES = 134
