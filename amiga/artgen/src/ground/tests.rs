@@ -83,3 +83,30 @@ fn given_a_colour_outside_the_palette_when_reading_then_it_is_an_error() {
     assert!(colour_index(&image, 0, 0).is_err());
     assert!(colour_index(&image, image.width, 0).is_err());
 }
+
+/// Un foglio tutto d'erba alla luce.
+fn lit_sheet() -> Image {
+    Image {
+        width: 8 * PIECE,
+        height: 8 * PIECE,
+        pixels: vec![[0xB4, 0xDE, 0x5B, 255]; 64 * PIECE * PIECE],
+    }
+}
+
+#[test]
+fn given_an_open_top_when_drawing_then_only_the_first_row_of_grass_is_darker() {
+    let tile = ground(&lit_sheet(), OPEN_TOP, 0).unwrap();
+    assert!(tile[0].iter().all(|&colour| colour == GRASS));
+    assert!(
+        tile[1..]
+            .iter()
+            .flatten()
+            .all(|&colour| colour == LIT_GRASS)
+    );
+}
+
+#[test]
+fn given_a_closed_top_when_drawing_then_the_grass_keeps_its_colour() {
+    let tile = ground(&lit_sheet(), OPEN_LEFT, 0).unwrap();
+    assert!(tile.iter().flatten().all(|&colour| colour == LIT_GRASS));
+}
