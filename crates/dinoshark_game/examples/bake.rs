@@ -15,6 +15,7 @@ use dinoshark_game::art::{self, Art};
 use dinoshark_game::drawing::{SvgSettings, baked_path, encode_png};
 use dinoshark_game::place::Place;
 use dinoshark_game::svg_asset::render;
+use dinoshark_game::title::art::TitleArt;
 
 const SOURCE: &str = "assets";
 const TARGET: &str = "target/web-assets";
@@ -31,6 +32,7 @@ fn drawings() -> Vec<(String, SvgSettings)> {
         Handle::default()
     };
     let _ = art::all(ask);
+    let _ = TitleArt::all(ask);
     Art::default().keep_critters(&Species::ALL, |path| ask(path, SvgSettings::default()));
     Art::default().keep_foods(&Food::ALL, |path| ask(path, SvgSettings::default()));
     Art::default().keep_places(&Place::ALL, ask);

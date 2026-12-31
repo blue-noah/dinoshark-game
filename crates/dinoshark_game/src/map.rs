@@ -17,6 +17,7 @@ use crate::day::{Journey, Paused, PlayerIntent, Totals, WorldChosen};
 use crate::input::read_player_intent;
 use crate::numbers::{ICON_RATIO, Number, TotalsLine, WriteNumbers};
 use crate::palette::{VEIL, rainbow};
+use crate::title::{TitleScreen, up};
 use crate::touch::{IDLE_ALPHA, MAP_BUTTON_SIZE, SafeArea, Screen, TouchControls};
 use crate::view::spawn_camera;
 
@@ -28,7 +29,7 @@ pub const SELECTED_SCALE: f32 = 1.2;
 pub const DOTS_BETWEEN: u32 = 3;
 /// Davanti a tutto, anche ai comandi touch.
 const MAP_Z: f32 = 600.0;
-const TOGGLE_KEYS: [KeyCode; 1] = [KeyCode::KeyM];
+pub(crate) const TOGGLE_KEYS: [KeyCode; 1] = [KeyCode::KeyM];
 const TOGGLE_BUTTONS: [GamepadButton; 2] = [GamepadButton::Start, GamepadButton::Select];
 
 /// La mappa: se è aperta e su quale isola sta il dinoshark.
@@ -254,18 +255,19 @@ pub struct MapInput<'w, 's> {
 }
 
 impl MapInput<'_, '_> {
-    /// Si è toccato o cliccato qualcosa che non è il pulsante della mappa.
+    /// Si è toccato o cliccato qualcosa che non è il pulsante della mappa né quello del suono.
     pub(crate) fn tapped_scene(&self) -> bool {
         let screen = self.screen();
         let taps = self.presses().taps;
-        taps.iter().any(|tap| !screen.on_map_button(*tap))
+        taps.iter()
+            .any(|tap| !screen.on_map_button(*tap) && !screen.on_sound_button(*tap))
     }
 
-    fn screen(&self) -> Screen {
+    pub(crate) fn screen(&self) -> Screen {
         Screen::new(self.window.size(), *self.safe)
     }
 
-    fn presses(&self) -> Presses {
+    pub(crate) fn presses(&self) -> Presses {
         let click = self
             .window
             .cursor_position()
@@ -294,10 +296,11 @@ impl Plugin for WorldMapPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<WorldMap>()
             .init_resource::<Totals>()
+            .init_resource::<TitleScreen>()
             .add_systems(Startup, spawn_map.after(spawn_camera))
             .add_systems(
                 PreUpdate,
-                (use_map, hold_world)
+                (use_map.run_if(not(up)), hold_world)
                     .chain()
                     .after(read_player_intent)
                     .run_if(resource_exists::<Touches>),
@@ -386,7 +389,7 @@ fn spawn_map(mut commands: Commands, art: Res<Art>, camera: Single<Entity, With<
     }
 }
 
-fn use_map(
+pub(crate) fn use_map(
     input: MapInput,
     intent: Res<PlayerIntent>,
     journey: Res<Journey>,
@@ -405,16 +408,24 @@ fn use_map(
     map.set_if_neq(next);
 }
 
-/// Con la mappa aperta la giornata si ferma e i comandi touch si spengono.
-fn hold_world(map: Res<WorldMap>, mut paused: ResMut<Paused>, mut controls: ResMut<TouchControls>) {
-    paused.set_if_neq(Paused(map.open));
-    if map.open && !controls.held_off {
+/// Con la mappa aperta, o nella schermata iniziale, la giornata si ferma e i comandi touch si
+/// spengono.
+pub(crate) fn hold_world(
+    map: Res<WorldMap>,
+    title: Res<TitleScreen>,
+    mut paused: ResMut<Paused>,
+    mut controls: ResMut<TouchControls>,
+) {
+    let held = map.open || title.is_up();
+    paused.set_if_neq(Paused(held));
+    if held && !controls.held_off {
         controls.held_off = true;
     }
 }
 
 fn draw_map(
     map: Res<WorldMap>,
+    title: Res<TitleScreen>,
     journey: Res<Journey>,
     window: Single<&Window, With<PrimaryWindow>>,
     safe: Res<SafeArea>,
@@ -432,7 +443,9 @@ fn draw_map(
         if !map.open && *part != MapPart::Button {
             continue;
         }
-        let look = look(*part, &map, journey.0, &screen);
+        let mut look = look(*part, &map, journey.0, &screen);
+        // Il pulsante compare con il gioco, non sopra il titolo.
+        look.shown &= !title.shows_scene();
         let at = screen.to_view(look.center);
         transform.translation.x = at.x;
         transform.translation.y = at.y;

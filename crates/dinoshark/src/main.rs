@@ -4,6 +4,7 @@ use bevy::asset::AssetMetaCheck;
 use bevy::prelude::*;
 use dinoshark_game::GamePlugin;
 use dinoshark_game::save::SaveSlot;
+use dinoshark_game::title::TitleScreen;
 
 fn main() {
     App::new()
@@ -23,6 +24,7 @@ fn main() {
         ))
         // Solo il gioco vero salva: test ed esempi non toccano i progressi della bambina.
         .insert_resource(SaveSlot::for_this_device())
+        .insert_resource(TitleScreen::opening())
         .run();
 }
 

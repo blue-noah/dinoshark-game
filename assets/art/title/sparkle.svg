@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<radialGradient id="g0" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.4" stop-color="#e8ffff" stop-opacity="0.35"/><stop offset="1" stop-color="#d8ffff" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="32" cy="32" rx="30" ry="30" fill="url(#g0)"/>
+<path d="M32 2Q34 30 62 32Q34 34 32 62Q30 34 2 32Q30 30 32 2Z" fill="#ffffff"/>
+</svg>

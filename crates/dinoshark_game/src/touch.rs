@@ -27,6 +27,10 @@ pub const KNOB_SIZE: f32 = 64.0;
 pub const JUMP_SIZE: f32 = 104.0;
 /// Diametro del pulsante della mappa dei mondi.
 pub const MAP_BUTTON_SIZE: f32 = 80.0;
+/// Diametro dell'iconcina del suono: più piccola, perché non inviti a toccarla.
+pub const SOUND_BUTTON_SIZE: f32 = 42.0;
+/// Intorno all'iconcina del suono si tocca più largo di quanto si vede.
+const SOUND_REACH: f32 = 34.0;
 /// Distanza dei comandi a riposo dai bordi sicuri dello schermo.
 pub const EDGE: f32 = 28.0;
 /// Il pulsante del salto premuto si abbassa un po'.
@@ -97,6 +101,19 @@ impl Screen {
     #[must_use]
     pub fn on_map_button(&self, point: Vec2) -> bool {
         point.distance(self.map_button()) <= MAP_BUTTON_SIZE / 2.0
+    }
+
+    /// Dove sta l'iconcina del suono: in alto a destra, lontano dai pollici.
+    #[must_use]
+    pub fn sound_button(&self) -> Vec2 {
+        let inset = EDGE + SOUND_BUTTON_SIZE / 2.0;
+        Vec2::new(self.size.x - self.safe.right - inset, self.safe.top + inset)
+    }
+
+    /// Il punto cade sull'iconcina del suono.
+    #[must_use]
+    pub fn on_sound_button(&self, point: Vec2) -> bool {
+        point.distance(self.sound_button()) <= SOUND_REACH
     }
 
     /// Da punti dello schermo a caselle, rispetto al centro della telecamera.
@@ -180,7 +197,7 @@ impl TouchControls {
     /// Segue le dita sullo schermo. La levetta resta al pollice che la tiene; se è libera la prende
     /// il primo dito appoggiato a sinistra, con il centro dove si è appoggiato. Ogni dito appoggiato
     /// a destra tiene premuto il salto, così il salto è alto finché non si alza. Le dita appoggiate
-    /// sul pulsante della mappa non contano.
+    /// sul pulsante della mappa o sull'iconcina del suono non contano.
     pub fn follow(&mut self, fingers: &[Finger], screen: &Screen) {
         if self.held_off {
             self.stick = None;
@@ -190,7 +207,9 @@ impl TouchControls {
         }
         let fingers: Vec<Finger> = fingers
             .iter()
-            .filter(|finger| !screen.on_map_button(finger.start))
+            .filter(|finger| {
+                !screen.on_map_button(finger.start) && !screen.on_sound_button(finger.start)
+            })
             .copied()
             .collect();
         let held = self.stick.and_then(|stick| {

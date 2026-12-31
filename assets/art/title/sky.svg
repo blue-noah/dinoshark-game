@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 320">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="320"><stop offset="0" stop-color="#0a5fb4"/><stop offset="0.12" stop-color="#0c78c4"/><stop offset="0.32" stop-color="#10a6cf"/><stop offset="0.5" stop-color="#45c3c9"/><stop offset="0.66" stop-color="#a9d3b4"/><stop offset="0.78" stop-color="#f3cfa4"/><stop offset="0.9" stop-color="#ffb796"/><stop offset="1" stop-color="#ff9f8e"/></linearGradient>
+</defs>
+<rect width="8" height="320" fill="url(#g0)"/>
+</svg>

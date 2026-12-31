@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1408 150">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="30" y2="150"><stop offset="0" stop-color="#9cc8c6"/><stop offset="1" stop-color="#7fb3b8"/></linearGradient>
+<linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="10" y2="150"><stop offset="0" stop-color="#8cc288"/><stop offset="0.6" stop-color="#5f9f8a"/><stop offset="1" stop-color="#4a8784"/></linearGradient>
+<linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="10" y2="150"><stop offset="0" stop-color="#4b8c86" stop-opacity="0.7"/><stop offset="1" stop-color="#3f7a7c" stop-opacity="0.15"/></linearGradient>
+<linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="120"><stop offset="0" stop-color="#d6eaa0" stop-opacity="0.9"/><stop offset="1" stop-color="#d6eaa0" stop-opacity="0"/></linearGradient>
+<linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="122" y2="150"><stop offset="0" stop-color="#c98f6c"/><stop offset="1" stop-color="#7c4a4a"/></linearGradient>
+<linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="1070" x2="1102" y1="0" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#f4e8ee"/><stop offset="1" stop-color="#c3aec6"/></linearGradient>
+<linearGradient id="g6" gradientUnits="userSpaceOnUse" x1="1070" x2="1102" y1="0" y2="0"><stop offset="0" stop-color="#ff7a72"/><stop offset="0.6" stop-color="#e2434e"/><stop offset="1" stop-color="#a62a48"/></linearGradient>
+</defs>
+<path d="M300 150C313.3 143.7 353.3 121.7 380 112C406.7 102.3 433.3 93.3 460 92C486.7 90.7 513.3 97.3 540 104C566.7 110.7 598 124.3 620 132C642 139.7 663.3 147 672 150V152H300Z" fill="url(#g0)"/>
+<path d="M-20 40C-1.7 37 55 22 90 22C125 22 158.3 33.3 190 40C221.7 46.7 251.7 55 280 62C308.3 69 333.3 72.7 360 82C386.7 91.3 413.3 106.7 440 118C466.7 129.3 506.7 144.7 520 150V152H-20Z" fill="url(#g1)"/>
+<path d="M1120 150C1130 146 1158.3 133.7 1180 126C1201.7 118.3 1225 114.7 1250 104C1275 93.3 1300 75 1330 62C1360 49 1413.3 32 1430 26V152H1120Z" fill="url(#g0)"/>
+<path d="M872 150C883.3 145.3 913.7 130.7 940 122C966.3 113.3 1000 104 1030 98C1060 92 1088.3 93.3 1120 86C1151.7 78.7 1186.7 61.7 1220 54C1253.3 46.3 1285 44 1320 40C1355 36 1411.7 31.7 1430 30V152H872Z" fill="url(#g1)"/>
+<path d="M90 26Q104.0 80.0 160 116Q139.0 62.0 90 26Z" fill="url(#g2)"/>
+<path d="M190 44Q206.0 86.0 270 114Q246.0 72.0 190 44Z" fill="url(#g2)"/>
+<path d="M280 66Q298.0 102.0 370 126Q343.0 90.0 280 66Z" fill="url(#g2)"/>
+<path d="M20 40Q32.0 100.0 80 140Q62.0 80.0 20 40Z" fill="url(#g2)"/>
+<path d="M150 34Q142.0 88.0 110 124Q122.0 70.0 150 34Z" fill="url(#g2)"/>
+<path d="M1120 90Q1108.0 120.0 1060 140Q1078.0 110.0 1120 90Z" fill="url(#g2)"/>
+<path d="M1220 58Q1204.0 100.0 1140 128Q1164.0 86.0 1220 58Z" fill="url(#g2)"/>
+<path d="M1320 44Q1306.0 98.0 1250 134Q1271.0 80.0 1320 44Z" fill="url(#g2)"/>
+<path d="M1290 46Q1300.0 100.0 1340 136Q1325.0 82.0 1290 46Z" fill="url(#g2)"/>
+<path d="M-20 42C-1.7 39 55 24 90 24C125 24 158.3 35.3 190 42C221.7 48.7 251.7 57 280 64C308.3 71 346.7 80.7 360 84" fill="none" stroke="url(#g3)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1030 100C1045 98 1088.3 95.3 1120 88C1151.7 80.7 1186.7 63.7 1220 56C1253.3 48.3 1285 46 1320 42C1355 38 1411.7 33.7 1430 32" fill="none" stroke="url(#g3)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M860 150Q930 134 1010 138T1180 142T1430 138V152H860Z" fill="#e8cdb8"/>
+<path d="M908 150L916.0 134L930.0 128L940.0 138L948 150Z" fill="url(#g4)"/>
+<path d="M944 150L954.0 134L971.5 128L984.0 138L994 150Z" fill="url(#g4)"/>
+<path d="M1000 150L1008.8 134L1024.2 128L1035.2 138L1044 150Z" fill="url(#g4)"/>
+<path d="M1060 150L1066.8 134L1078.7 128L1087.2 138L1094 150Z" fill="url(#g4)"/>
+<g transform="translate(-122 42)">
+<path d="M1073 98 1077 30 1095 30 1099 98Z" fill="none" stroke="#5a2c50" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1073 98 1077 30 1095 30 1099 98Z" fill="url(#g5)"/>
+<path d="M1076.3 42H1095.7L1096.3 53H1075.7Z" fill="url(#g6)"/>
+<path d="M1075 64H1097L1097.6 75H1074.4Z" fill="url(#g6)"/>
+<path d="M1073.7 86H1098.3L1098.9 97H1073.1Z" fill="url(#g6)"/>
+<rect x="1072" y="26" width="28" height="5" rx="2" fill="#5a2c50"/><rect x="1079" y="13" width="14" height="13" fill="#fff3a6" stroke="#5a2c50" stroke-width="2.4"/>
+<path d="M1075 14Q1086 -4 1097 14Z" fill="url(#g6)"/>
+<path d="M1075 14Q1086 -4 1097 14Z" fill="none" stroke="#5a2c50" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

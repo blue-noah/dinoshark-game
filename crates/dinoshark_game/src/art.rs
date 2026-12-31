@@ -51,6 +51,9 @@ pub struct Art {
     pub basket: Handle<Image>,
     pub heart: Handle<Image>,
     pub score_sun: Handle<Image>,
+    /// L'altoparlante dell'interruttore del suono, acceso e spento.
+    pub sound_on: Handle<Image>,
+    pub sound_off: Handle<Image>,
     pub board_today: Handle<Image>,
     pub board_total: Handle<Image>,
     /// I fotogrammi del letto: un respiro della coperta.
@@ -330,7 +333,7 @@ impl Plugin for ArtPlugin {
     }
 }
 
-fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
+pub(crate) fn load_art(mut art: ResMut<Art>, assets: Res<AssetServer>) {
     *art = all(|path, settings| drawing::load(&assets, path, settings));
 }
 
@@ -381,6 +384,8 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         basket: plain("art/score/basket.svg"),
         heart: plain("art/score/heart.svg"),
         score_sun: plain("art/score/sun.svg"),
+        sound_on: plain("art/title/sound_on.svg"),
+        sound_off: plain("art/title/sound_off.svg"),
         board_today: plain("art/score/today.svg"),
         board_total: plain("art/score/total.svg"),
         // Anche il letto ha già le sue luci (ADR 0048).

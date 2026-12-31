@@ -177,3 +177,23 @@ fn given_the_spare_file_blocked_when_the_progress_changes_then_the_old_save_stay
     assert!(log.contains("non riesco a salvare"), "{log}");
     assert_eq!(slot.read().as_deref(), Some("prima"));
 }
+
+#[test]
+fn given_the_sound_switched_off_when_the_game_starts_again_then_it_stays_off_and_old_saves_have_it_on()
+ {
+    let slot = SaveSlot::File(empty_dir("sound").join("progress.txt"));
+    // Un salvataggio di prima, senza la riga del suono.
+    let saved = Progress::from_days_completed(DAYS_PER_WORLD);
+    slot.write(&saved.to_text()).unwrap();
+    let mut app = app_saving_to(slot.clone());
+    app.update();
+    assert!(!app.world().resource::<Preferences>().0.muted);
+
+    app.world_mut().resource_mut::<Preferences>().0.muted = true;
+    app.update();
+    let mut again = app_saving_to(slot);
+    again.update();
+
+    assert!(again.world().resource::<Preferences>().0.muted);
+    assert_eq!(again.world().resource::<Journey>().0, saved);
+}
