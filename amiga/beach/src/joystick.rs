@@ -7,7 +7,7 @@
 //! lo legge il sistema, e si può rileggere. Guardandolo spesso si seguono le pressioni e i rilasci
 //! delle frecce, della barra e di Esc, e la tastiera fa da joystick.
 
-use dinoshark_core::{Horizontal, Intent};
+use dinoshark_core::{Difficulty, Horizontal, Intent};
 
 /// Il bit del fuoco della porta 2 nella porta A del CIA-A.
 const FIRE: u8 = 0x80;
@@ -15,6 +15,9 @@ const FIRE: u8 = 0x80;
 const RELEASED: u8 = 0x80;
 const SPACE: u8 = 0x40;
 const ESCAPE: u8 = 0x45;
+/// M e V, che spengono e riaccendono il suono, come nel gioco.
+const M: u8 = 0x37;
+const V: u8 = 0x34;
 const CURSOR_UP: u8 = 0x4C;
 const CURSOR_DOWN: u8 = 0x4D;
 const CURSOR_RIGHT: u8 = 0x4E;
@@ -92,6 +95,7 @@ pub struct Keyboard {
     last: u8,
     held: Stick,
     escape: bool,
+    sound: bool,
 }
 
 impl Keyboard {
@@ -119,6 +123,7 @@ impl Keyboard {
             CURSOR_DOWN => self.held.down = pressed,
             SPACE => self.held.fire = pressed,
             ESCAPE => self.escape = pressed,
+            M | V => self.sound |= pressed,
             _ => {}
         }
     }
@@ -129,6 +134,11 @@ impl Keyboard {
         self.held
     }
 
+    /// È stato premuto M o V dall'ultima volta che si è chiesto.
+    pub fn sound(&mut self) -> bool {
+        core::mem::take(&mut self.sound)
+    }
+
     /// Esc è premuto.
     #[must_use]
     pub fn escape(self) -> bool {
@@ -136,16 +146,40 @@ impl Keyboard {
     }
 }
 
-/// La riga di comando chiede di giocare e basta, senza pilota automatico: contiene `gioca`.
-#[must_use]
-pub fn wants_play(arguments: &[u8]) -> bool {
-    has_word(arguments, b"gioca")
+/// Come comincia il programma, secondo la riga di comando.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Launch {
+    /// Senza parole: la schermata iniziale, poi si gioca.
+    Title,
+    /// `gioca`: si gioca subito, senza schermata né pilota automatico.
+    Play(Difficulty),
+    /// `prova`: una giornata del pilota automatico, per le misure.
+    Pilot(Difficulty),
+    /// `schermata`: la schermata iniziale da sola per un po', per le misure.
+    Watch,
 }
 
-/// La riga di comando chiede il gioco più facile, con le buche chiuse dai ponti: contiene `facile`.
-#[must_use]
-pub fn wants_easy(arguments: &[u8]) -> bool {
-    has_word(arguments, b"facile")
+impl Launch {
+    /// La difficoltà è `facile` o `difficile`; senza, si gioca com'è disegnato il livello.
+    #[must_use]
+    pub fn read(arguments: &[u8]) -> Self {
+        let difficulty = if has_word(arguments, b"facile") {
+            Difficulty::Easy
+        } else if has_word(arguments, b"difficile") {
+            Difficulty::Hard
+        } else {
+            Difficulty::Normal
+        };
+        if has_word(arguments, b"gioca") {
+            Self::Play(difficulty)
+        } else if has_word(arguments, b"prova") {
+            Self::Pilot(difficulty)
+        } else if has_word(arguments, b"schermata") {
+            Self::Watch
+        } else {
+            Self::Title
+        }
+    }
 }
 
 fn has_word(arguments: &[u8], wanted: &[u8]) -> bool {

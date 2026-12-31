@@ -233,3 +233,23 @@ fn given_every_level_when_filling_its_pits_then_no_food_and_no_bed_is_in_the_wat
         }
     }
 }
+
+#[test]
+fn given_a_level_when_painting_more_parts_than_it_has_then_nothing_changes() {
+    let level = Level::from_ascii(crate::LEVEL).unwrap();
+    let geometry = Geometry::of(&level);
+    let mut planes = vec![0; geometry.bytes()];
+    paint_level(&mut planes, geometry, &level);
+    let done = planes.clone();
+    let pits = level.pits();
+
+    paint_part(
+        &mut planes,
+        geometry,
+        &level,
+        &pits,
+        level_parts(&level, &pits),
+    );
+
+    assert!(planes == done);
+}

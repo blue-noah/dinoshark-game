@@ -19,21 +19,25 @@ pub const BYTES: usize = PLANE_BYTES * PLANES;
 /// I byte di una riga dello sfondo, senza margine e senza copia.
 const SOURCE_ROW_BYTES: usize = BACKGROUND_WIDTH / 8;
 
-/// Scrive lo sfondo in `planes`, lungo [`BYTES`]: ogni riga ripete lo sfondo dal margine in poi.
-pub fn paint(planes: &mut [u8]) {
+/// Le righe che si scrivono insieme, e in quanti pezzi si scrive lo sfondo.
+const PART_ROWS: usize = 8;
+pub const PARTS: usize = PLANES * BACKGROUND_ROWS.div_ceil(PART_ROWS);
+
+/// Scrive in `planes`, lungo [`BYTES`], il pezzo `part` di [`PARTS`] dello sfondo: ogni riga lo ripete
+/// dal margine in poi.
+pub fn paint_part(planes: &mut [u8], part: usize) {
     let margin = BLOCK.unsigned_abs() as usize / 8;
-    for plane in 0..PLANES {
-        for line in 0..BACKGROUND_ROWS {
-            let source = &BACKGROUND[(plane * BACKGROUND_ROWS + line) * SOURCE_ROW_BYTES..]
-                [..SOURCE_ROW_BYTES];
-            let row = &mut planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
-            // Il margine è la fine dello sfondo, poi lo sfondo intero e di nuovo il suo inizio.
-            let (start, rest) = row.split_at_mut(margin);
-            start.copy_from_slice(&source[SOURCE_ROW_BYTES - margin..]);
-            let (picture, copy) = rest.split_at_mut(SOURCE_ROW_BYTES);
-            picture.copy_from_slice(source);
-            copy.copy_from_slice(&source[..copy.len()]);
-        }
+    let (plane, first) = (part % PLANES, part / PLANES * PART_ROWS);
+    for line in first..(first + PART_ROWS).min(BACKGROUND_ROWS) {
+        let source =
+            &BACKGROUND[(plane * BACKGROUND_ROWS + line) * SOURCE_ROW_BYTES..][..SOURCE_ROW_BYTES];
+        let row = &mut planes[plane * PLANE_BYTES + line * ROW_BYTES..][..ROW_BYTES];
+        // Il margine è la fine dello sfondo, poi lo sfondo intero e di nuovo il suo inizio.
+        let (start, rest) = row.split_at_mut(margin);
+        start.copy_from_slice(&source[SOURCE_ROW_BYTES - margin..]);
+        let (picture, copy) = rest.split_at_mut(SOURCE_ROW_BYTES);
+        picture.copy_from_slice(source);
+        copy.copy_from_slice(&source[..copy.len()]);
     }
 }
 

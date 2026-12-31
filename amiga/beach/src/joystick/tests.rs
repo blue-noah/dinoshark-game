@@ -130,18 +130,38 @@ fn given_a_stick_and_the_keyboard_when_joined_then_either_one_counts() {
 }
 
 #[test]
-fn given_the_command_line_when_it_says_gioca_then_the_player_plays_alone() {
-    assert!(wants_play(b"gioca\n"));
-    assert!(wants_play(b"  GIOCA"));
-    assert!(!wants_play(b""));
-    assert!(!wants_play(b"\n"));
-    assert!(!wants_play(b"giocattolo"));
+fn given_the_command_line_when_empty_or_unknown_then_the_title_comes_first() {
+    for arguments in [&b""[..], b"\n", b"giocattolo", b"facile\n"] {
+        assert_eq!(Launch::read(arguments), Launch::Title);
+    }
 }
 
 #[test]
-fn given_the_command_line_when_it_says_facile_then_the_pits_are_closed() {
-    assert!(wants_easy(b"gioca facile\n"));
-    assert!(wants_play(b"gioca facile\n"));
-    assert!(!wants_easy(b"gioca\n"));
-    assert!(!wants_play(b"facile\n"));
+fn given_the_command_line_when_it_says_how_then_the_game_starts_that_way() {
+    let cases = [
+        (&b"gioca\n"[..], Launch::Play(Difficulty::Normal)),
+        (b"  GIOCA", Launch::Play(Difficulty::Normal)),
+        (b"gioca facile\n", Launch::Play(Difficulty::Easy)),
+        (b"gioca difficile\n", Launch::Play(Difficulty::Hard)),
+        (b"prova\n", Launch::Pilot(Difficulty::Normal)),
+        (b"prova facile\n", Launch::Pilot(Difficulty::Easy)),
+        (b"schermata\n", Launch::Watch),
+    ];
+    for (arguments, launch) in cases {
+        assert_eq!(Launch::read(arguments), launch);
+    }
+}
+
+#[test]
+fn given_m_or_v_when_pressed_then_the_sound_changes_once() {
+    for key in [M, V] {
+        let serial = |code: u8| (!code).rotate_left(1);
+        let mut keyboard = Keyboard::new(serial(SPACE | RELEASED));
+
+        keyboard.watch(serial(key));
+        keyboard.watch(serial(key | RELEASED));
+
+        assert!(keyboard.sound());
+        assert!(!keyboard.sound());
+    }
 }

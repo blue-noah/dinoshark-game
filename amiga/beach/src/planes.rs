@@ -6,7 +6,7 @@
 //! quanto il livello con il cielo per i salti più alti, o lo schermo se è più alto. Il livello sta in
 //! fondo: il cielo è il colore 0. Lo schermo ne mostra le ultime righe, e sale quando il dinoshark salta in alto.
 
-use dinoshark_core::{Level, Tile};
+use dinoshark_core::{Level, Pit, Tile};
 
 use crate::art::{Stamp, symbol, tile_stamp, water_stamp};
 use crate::view::BLOCK;
@@ -122,25 +122,54 @@ pub const fn planar<const ROWS: usize, const WORDS: usize>(
 
 /// Disegna tutto il livello, letto e cibi compresi, in `planes`, che è vuoto e lungo [`Geometry::bytes`].
 pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level) {
-    // Prima l'acqua: i ponti ci passano sopra.
-    for pit in level.pits() {
-        for x in pit.left..pit.right {
-            for y in 0..=pit.top {
-                paint_stamp(planes, geometry, x, y, water_stamp(x, pit.top - y));
+    let pits = level.pits();
+    for part in 0..level_parts(level, &pits) {
+        paint_part(planes, geometry, level, &pits, part);
+    }
+}
+
+/// In quanti pezzi si disegna `level`, con le sue buche `pits`: l'acqua di una colonna, una casella, il
+/// letto, un cibo.
+#[must_use]
+pub fn level_parts(level: &Level, pits: &[Pit]) -> usize {
+    water_columns(pits) + tiles(level) + 1 + level.foods().len()
+}
+
+fn water_columns(pits: &[Pit]) -> usize {
+    pits.iter()
+        .map(|pit| (pit.right - pit.left).unsigned_abs() as usize)
+        .sum()
+}
+
+fn tiles(level: &Level) -> usize {
+    (level.width() * level.height()).unsigned_abs() as usize
+}
+
+/// Disegna il pezzo `part` del livello. L'ordine conta: i ponti passano sopra l'acqua, il letto e i
+/// cibi sopra tutto.
+pub fn paint_part(planes: &mut [u8], geometry: Geometry, level: &Level, pits: &[Pit], part: usize) {
+    let water = water_columns(pits);
+    let tiles = tiles(level);
+    if part < water {
+        let mut columns = pits
+            .iter()
+            .flat_map(|pit| (pit.left..pit.right).map(move |x| (x, pit.top)));
+        if let Some((x, top)) = columns.nth(part) {
+            for y in 0..=top {
+                paint_stamp(planes, geometry, x, y, water_stamp(x, top - y));
             }
         }
-    }
-    for y in 0..level.height() {
-        for x in 0..level.width() {
-            if let Some(stamp) = tile_stamp(level, x, y) {
-                paint_stamp(planes, geometry, x, y, stamp);
-            }
+    } else if part < water + tiles {
+        let at = i32::try_from(part - water).unwrap_or(0);
+        let (x, y) = (at % level.width(), at / level.width());
+        if let Some(stamp) = tile_stamp(level, x, y) {
+            paint_stamp(planes, geometry, x, y, stamp);
         }
-    }
-    if let Some(tile) = bed::tile(level) {
-        bed::make(planes, geometry, tile, 0);
-    }
-    for (tile, food) in level.foods() {
+    } else if part == water + tiles {
+        if let Some(tile) = bed::tile(level) {
+            bed::make(planes, geometry, tile, 0);
+        }
+    } else if let Some((tile, food)) = level.foods().get(part - water - tiles - 1) {
         pantry::serve(planes, geometry, (tile.x, tile.y), *food, 0);
     }
 }

@@ -20,7 +20,9 @@ fn given_the_background_when_measuring_it_then_its_rows_hold_margin_picture_and_
 #[test]
 fn given_the_background_when_painting_it_then_each_row_repeats_after_its_margin() {
     let mut planes = vec![0; BYTES];
-    paint(&mut planes);
+    for part in 0..PARTS {
+        paint_part(&mut planes, part);
+    }
     let source = BACKGROUND_WIDTH / 8;
     for plane in 0..PLANES {
         for line in [0, 100, BACKGROUND_ROWS - 1] {
