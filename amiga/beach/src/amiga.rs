@@ -19,7 +19,7 @@ use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
 use crate::gait::Gait;
 use crate::gallery::{DINOSHARK_WIDTH, ROWS};
-use crate::joystick::{Keyboard, Stick, wants_play};
+use crate::joystick::{Keyboard, Stick, wants_easy, wants_play};
 use crate::light;
 use crate::machine;
 use crate::pilot::Pilot;
@@ -289,7 +289,13 @@ pub extern "C" fn _start() -> i32 {
         print(b"spiaggia: manca graphics.library\n\0", 0, 0);
         return 20;
     }
-    let play = wants_play(&arguments(exec));
+    let arguments = arguments(exec);
+    let play = wants_play(&arguments);
+    let level = if wants_easy(&arguments) {
+        level.bridge_pits()
+    } else {
+        level
+    };
     let disk = Disk::open(exec);
     // I conti si leggono prima di prendere lo schermo, quando il sistema è ancora tutto acceso.
     let total = disk.as_ref().and_then(Disk::load).unwrap_or_default();

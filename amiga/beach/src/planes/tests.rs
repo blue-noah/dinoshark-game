@@ -70,7 +70,11 @@ fn given_a_level_when_painting_it_then_its_tiles_sit_at_the_bottom_of_the_screen
         let stamp = tile_stamp(&level, x, 0).unwrap();
         for (row, line) in (224..256).enumerate() {
             for column in 0..32 {
-                let expected = stamp_colour(stamp, column, row);
+                // Dove il ponte è trasparente si vede l'acqua della buca.
+                let expected = match stamp_colour(stamp, column, row) {
+                    0 => stamp_colour(water_stamp(x, 0), column, row),
+                    colour => colour,
+                };
                 let at = 32 * x + i32::try_from(column).unwrap();
                 assert_eq!(
                     colour_at(&planes, geometry, at, line),
@@ -174,4 +178,58 @@ fn given_a_drawing_off_the_planes_when_painting_it_then_nothing_outside_is_writt
     paint_stamp(&mut planes, geometry, 0, 0, stamp::<1>(&["...."], 0, false));
 
     assert!(planes.iter().all(|byte| *byte == 0));
+}
+
+/// Controlla che la casella `(x, y)` del livello mostri `stamp`, dalla riga `from` in giù.
+fn assert_tile(planes: &[u8], geometry: Geometry, (x, y): (i32, i32), stamp: Stamp, from: usize) {
+    let top = geometry.lines - 32 * usize::try_from(y + 1).unwrap();
+    for row in from..32 {
+        for column in 0..32 {
+            let at = 32 * x + i32::try_from(column).unwrap();
+            assert_eq!(
+                colour_at(planes, geometry, at, top + row),
+                stamp_colour(stamp, column, row),
+                "({x}, {y}), punto ({column}, {row})"
+            );
+        }
+    }
+}
+
+#[test]
+fn given_a_level_with_pits_when_painting_it_then_they_hold_water_and_the_bridges_pass_over_it() {
+    let level = Level::from_ascii("S........\n##..##==#\n##..##..#").unwrap();
+    let geometry = Geometry::of(&level);
+    let mut planes = vec![0; geometry.bytes()];
+
+    paint_level(&mut planes, geometry, &level);
+
+    for (x, y) in [(2, 1), (3, 1), (2, 0), (3, 0), (6, 0), (7, 0)] {
+        assert_tile(&planes, geometry, (x, y), water_stamp(x, 1 - y), 0);
+    }
+    // Sotto il ponte, che copre le righe in alto della sua casella, si vede l'acqua.
+    let bridge = tile_stamp(&level, 6, 1).unwrap();
+    for x in [6, 7] {
+        assert_tile(&planes, geometry, (x, 1), water_stamp(x, 0), 26);
+    }
+    let top = geometry.lines - 64;
+    assert_eq!(
+        colour_at(&planes, geometry, 32 * 6 + 20, top + 10),
+        stamp_colour(bridge, 20, 10)
+    );
+}
+
+#[test]
+fn given_every_level_when_filling_its_pits_then_no_food_and_no_bed_is_in_the_water() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/levels");
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let level = Level::from_ascii(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        for pit in level.pits() {
+            // I disegni dell'acqua sono due, in cima e sotto: una buca più profonda li ripeterebbe.
+            assert!(pit.top <= 1, "{}", path.display());
+            let wet = |x: i32, y: i32| (pit.left..pit.right).contains(&x) && y <= pit.top;
+            assert!(!level.foods().iter().any(|(tile, _)| wet(tile.x, tile.y)));
+            assert_eq!(crate::bed::tile(&level).filter(|(x, y)| wet(*x, *y)), None);
+        }
+    }
 }

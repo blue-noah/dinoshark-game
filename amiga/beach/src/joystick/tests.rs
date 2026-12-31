@@ -137,3 +137,11 @@ fn given_the_command_line_when_it_says_gioca_then_the_player_plays_alone() {
     assert!(!wants_play(b"\n"));
     assert!(!wants_play(b"giocattolo"));
 }
+
+#[test]
+fn given_the_command_line_when_it_says_facile_then_the_pits_are_closed() {
+    assert!(wants_easy(b"gioca facile\n"));
+    assert!(wants_play(b"gioca facile\n"));
+    assert!(!wants_easy(b"gioca\n"));
+    assert!(!wants_play(b"facile\n"));
+}

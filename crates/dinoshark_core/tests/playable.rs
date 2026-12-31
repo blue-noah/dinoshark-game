@@ -7,7 +7,7 @@ use std::collections::{BinaryHeap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use dinoshark_core::{Food, Horizontal, Intent, Level, Simulation, Tuning};
+use dinoshark_core::{Food, Horizontal, Intent, Level, Simulation, Tile, Tuning};
 use glam::Vec2;
 
 /// Quanti passi dura una mossa: un sesto di secondo.
@@ -165,6 +165,24 @@ fn levels() -> Vec<(PathBuf, Level)> {
 #[test]
 fn given_every_level_file_in_the_repository_when_playing_it_then_the_bed_can_be_reached() {
     for (path, level) in levels() {
+        assert!(
+            solve(level).is_some(),
+            "{}: il letto non si raggiunge",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn given_every_level_with_its_pits_bridged_when_playing_it_then_nobody_falls_and_the_bed_is_reached()
+ {
+    for (path, level) in levels() {
+        let level = level.bridge_pits();
+        for pit in level.pits() {
+            for x in pit.left..pit.right {
+                assert_eq!(level.tile(x, pit.top), Tile::Bridge, "{}", path.display());
+            }
+        }
         assert!(
             solve(level).is_some(),
             "{}: il letto non si raggiunge",

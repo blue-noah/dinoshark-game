@@ -40,6 +40,17 @@ pub struct Level {
     bed: Option<FixedVec2>,
 }
 
+/// Una buca: le colonne vicine senza terra sul fondo del livello.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pit {
+    /// La prima colonna.
+    pub left: i32,
+    /// La colonna dopo l'ultima, dove ricomincia la terra o finisce il livello.
+    pub right: i32,
+    /// La riga in cima, alla pari con la più bassa delle due sponde.
+    pub top: i32,
+}
+
 /// Perché un testo non descrive un livello valido.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LevelError {
@@ -240,6 +251,49 @@ impl Level {
             );
         }
         platform
+    }
+
+    /// Le buche del livello, da sinistra.
+    #[must_use]
+    pub fn pits(&self) -> Vec<Pit> {
+        let mut pits: Vec<Pit> = Vec::new();
+        for x in (0..self.width).filter(|x| !self.is_solid(*x, 0)) {
+            match pits.last_mut() {
+                Some(pit) if pit.right == x => pit.right += 1,
+                _ => pits.push(Pit {
+                    left: x,
+                    right: x + 1,
+                    top: 0,
+                }),
+            }
+        }
+        for pit in &mut pits {
+            // Le sponde hanno almeno una casella di terra, se no sarebbero buca anche loro.
+            pit.top = self.shore(pit.left - 1).min(self.shore(pit.right)) - 1;
+        }
+        pits
+    }
+
+    /// Quante caselle di terra ci sono una sull'altra nella colonna `x`, dal fondo.
+    fn shore(&self, x: i32) -> i32 {
+        let ground = (0..self.height).take_while(|y| self.is_solid(x, *y));
+        ground.fold(0, |rows, _| rows + 1)
+    }
+
+    /// Lo stesso livello con ogni buca chiusa da un ponte arcobaleno, alla pari con le sponde: nel
+    /// gioco più facile non si cade mai.
+    #[must_use]
+    pub fn bridge_pits(mut self) -> Self {
+        for pit in self.pits() {
+            for x in pit.left..pit.right {
+                if let Some(index) = self.index(IVec2::new(x, pit.top))
+                    && self.tiles[index] == Tile::Empty
+                {
+                    self.tiles[index] = Tile::Bridge;
+                }
+            }
+        }
+        self
     }
 
     /// La posizione nella griglia della casella `at`, se sta nel livello.
@@ -484,6 +538,35 @@ mod tests {
         );
         assert_eq!(level.tile(2, 2), Tile::Empty);
         assert_eq!(level.tile(1, 1), Tile::Empty);
+    }
+
+    #[test]
+    fn given_a_level_with_pits_when_looking_for_them_then_each_has_its_columns_and_its_lower_shore()
+    {
+        let level = Level::from_ascii("....#.\n.S..#.\n##..#.\n##..#.").unwrap();
+
+        let pit = |left, right, top| Pit { left, right, top };
+        // La seconda arriva al muro in fondo al livello, alto quanto il livello.
+        assert_eq!(level.pits(), [pit(2, 4, 1), pit(5, 6, 3)]);
+        let flat = Level::from_ascii("S..\n###").unwrap();
+        assert_eq!(flat.pits(), []);
+        // Una piattaforma sospesa non chiude la buca; vale la sponda più bassa.
+        let hanging = Level::from_ascii("..#..\n#....\n#.S..\n#...#").unwrap();
+        assert_eq!(hanging.pits(), [pit(1, 4, 0)]);
+    }
+
+    #[test]
+    fn given_a_level_with_pits_when_bridging_them_then_only_their_empty_top_becomes_a_bridge() {
+        let level = Level::from_ascii(".S......\n##..#=.#\n##..#..#").unwrap();
+
+        let bridged = level.clone().bridge_pits();
+
+        let drawn = Level::from_ascii(".S......\n##==#==#\n##..#..#").unwrap();
+        assert_eq!(bridged, drawn);
+        assert_eq!(bridged.clone().bridge_pits(), bridged);
+        let bed = Level::from_ascii("S....\n#.B.#").unwrap().bridge_pits();
+        assert_eq!(bed.tile(1, 0), Tile::Bridge);
+        assert_eq!(bed.tile(2, 0), Tile::Bed);
     }
 
     const PLATFORMS: &str = "\

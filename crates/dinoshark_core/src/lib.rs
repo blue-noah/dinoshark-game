@@ -24,7 +24,7 @@ pub use critter::{Critter, Species};
 pub use fixed::{Fixed, FixedVec2, TICKS_PER_SECOND};
 pub use food::{Food, Rainbow};
 pub use intent::{Horizontal, Intent};
-pub use level::{FOOD_SYMBOL, Level, LevelError, Tile};
+pub use level::{FOOD_SYMBOL, Level, LevelError, Pit, Tile};
 pub use progress::{DAYS_PER_WORLD, Progress, RAINBOW_WORLD, SaveError};
 pub use simulation::Simulation;
 pub use tally::Tally;
