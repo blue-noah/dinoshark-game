@@ -10,6 +10,18 @@ pub const FETCH_BYTES: usize = 48;
 /// I punti di un blocco letto, e il margine vuoto prima del livello nei bitplane.
 pub const BLOCK: i32 = 64;
 
+/// L'AGA sposta bitplane e sprite di un quarto di punto: da sinistra a destra le posizioni sullo
+/// schermo si contano in quarti (ADR 0067).
+pub const FINE: i32 = 4;
+
+/// Come [`screen_point`], ma con `x` in quarti di punto.
+#[must_use]
+pub fn fine_point(point: FixedVec2) -> (i32, i32) {
+    let fine = (i64::from(point.x.raw()) * i64::from(TILE * FINE)) >> 16;
+    let (_, y) = screen_point(point);
+    (i32::try_from(fine).unwrap_or(0), y)
+}
+
 /// Il punto dello schermo di un punto del livello, in caselle: `x` da sinistra nel livello, `y`
 /// dalla cima dello schermo. Il livello sta in fondo allo schermo.
 #[must_use]
@@ -23,12 +35,12 @@ fn pixels(coordinate: Fixed) -> i32 {
     i32::try_from((i64::from(coordinate.raw()) * i64::from(TILE)) >> 16).unwrap_or(0)
 }
 
-/// Il primo punto del livello sul bordo sinistro dello schermo: il dinoshark sta in mezzo, finché
-/// il livello non finisce.
+/// Il primo punto del livello sul bordo sinistro dello schermo, in quarti come `dinoshark_x`: il
+/// dinoshark sta in mezzo, finché il livello non finisce.
 #[must_use]
 pub fn camera(dinoshark_x: i32, level_width: i32) -> i32 {
     let last = (level_width * TILE - SCREEN_WIDTH).max(0);
-    (dinoshark_x - SCREEN_WIDTH / 2).clamp(0, last)
+    (dinoshark_x - FINE * SCREEN_WIDTH / 2).clamp(0, FINE * last)
 }
 
 /// Quanto il dinoshark deve stare sotto il bordo alto dello schermo, in punti.
@@ -55,20 +67,20 @@ pub fn lift(head: i32, room: i32) -> i32 {
 pub struct Fetch {
     /// Il primo byte letto di ogni riga: un multiplo di 8.
     pub offset: usize,
-    /// Il ritardo, da 0 a 63 punti.
+    /// Il ritardo in quarti di punto, da 0 a 63 punti e tre quarti.
     pub shift: u16,
 }
 
 impl Fetch {
-    /// La lettura che mette il punto `scroll` del livello sul bordo sinistro dello schermo.
+    /// La lettura che mette il punto `scroll` del livello, in quarti, sul bordo sinistro dello schermo.
     ///
     /// Si leggono sei blocchi da 64 punti a riga, uno prima del bordo, e il ritardo sposta
-    /// l'immagine a destra di 0–63 punti: con il blocco `block` e il ritardo `shift` il bordo mostra
+    /// l'immagine a destra di meno di 64 punti: con il blocco `block` e il ritardo `shift` il bordo mostra
     /// il punto `64 × block + 64 − shift` della riga. Nei piani il livello parte dal punto 64, dopo
     /// il margine vuoto, quindi il punto `scroll` del livello è il punto `scroll + 64` della riga.
     #[must_use]
     pub fn new(scroll: i32) -> Self {
-        let block = BLOCK.unsigned_abs();
+        let block = (BLOCK * FINE).unsigned_abs();
         let point = scroll.max(0).unsigned_abs() + block;
         let first = point.div_ceil(block) - 1;
         Self {
@@ -77,16 +89,17 @@ impl Fetch {
         }
     }
 
-    /// I bit di `BPLCON1` del ritardo per il primo playfield: `PF1H2–5` e `PF1H6–7`.
+    /// I bit di `BPLCON1` del ritardo per il primo playfield: `PF1H2–5`, `PF1H6–7` e, per i quarti di punto,
+    /// `PF1H0–1`.
     #[must_use]
     pub fn front(self) -> u16 {
-        self.shift & 0xF | (self.shift >> 4 & 3) << 10
+        self.shift >> 2 & 0xF | (self.shift >> 6 & 3) << 10 | (self.shift & 3) << 8
     }
 
-    /// I bit di `BPLCON1` del ritardo per il secondo playfield: `PF2H2–5` e `PF2H6–7`.
+    /// I bit di `BPLCON1` del ritardo per il secondo playfield: `PF2H2–5`, `PF2H6–7` e `PF2H0–1`.
     #[must_use]
     pub fn back(self) -> u16 {
-        (self.shift & 0xF) << 4 | (self.shift >> 4 & 3) << 14
+        (self.shift >> 2 & 0xF) << 4 | (self.shift >> 6 & 3) << 14 | (self.shift & 3) << 12
     }
 }
 
@@ -104,6 +117,12 @@ impl Pacer {
         let ticks = self.credit / 50;
         self.credit %= 50;
         ticks
+    }
+
+    /// A quanti quinti di passo dopo l'ultimo passo si è adesso, da 0 a 4 (vedi [`crate::motion`]).
+    #[must_use]
+    pub fn part(&self) -> i32 {
+        (self.credit / 10).cast_signed()
     }
 }
 

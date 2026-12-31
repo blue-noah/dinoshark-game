@@ -22,6 +22,7 @@ use crate::joystick::Keyboard;
 use crate::sound::Cue;
 use crate::sprite;
 use crate::title::{self, Layout, Shades, Step, Swaying, TWINKLE_ROWS, TWINKLES, Title};
+use crate::view::FINE;
 
 /// Come si esce dalla schermata.
 pub enum Exit {
@@ -233,7 +234,7 @@ impl Screen {
     fn place(&mut self, title: &Title) {
         let sprites = &mut self.sprites;
         let (pose, right, place) = title.dinoshark();
-        sprites.show(0, bank::dinoshark(pose, right), ROWS, place);
+        sprites.show(0, bank::dinoshark(pose, right), ROWS, fine(place));
         let (right, place) = title.crab();
         // Finché il suo disegno non c'è, il granchio non passa.
         let here = self.crab == bank::SPECIES_PARTS;
@@ -244,23 +245,28 @@ impl Screen {
         let frame = critter_frame(Species::Crab, place.0, right, title.frame);
         if here {
             let at = sprites.bank.critter(kind, frame, right);
-            sprites.show(2, at, CRITTER_ROWS, place);
+            sprites.show(2, at, CRITTER_ROWS, fine(place));
         } else {
             sprites.hide(2);
         }
         let (right, place) = title.boat();
         let at = self.boat + usize::from(!right) * BOAT_WORDS;
-        sprites.show(4, at, BOAT.len(), place);
+        sprites.show(4, at, BOAT.len(), fine(place));
         match title.twinkle() {
             Some((art, place)) => {
                 let at = self.twinkles + art * TWINKLE_WORDS;
-                sprites.show(6, at, TWINKLE_ROWS, place);
+                sprites.show(6, at, TWINKLE_ROWS, fine(place));
             }
             None => sprites.hide(6),
         }
         self.layout
             .point_sprites(self.copper.words(), sprites.pointers());
     }
+}
+
+/// Un punto dello schermo con `x` in quarti, come lo vogliono gli sprite.
+fn fine((x, y): (i32, i32)) -> (i32, i32) {
+    (FINE * x, y)
 }
 
 /// Scrive in `words`, dalla parola `at`, la coppia agganciata del disegno `art`.

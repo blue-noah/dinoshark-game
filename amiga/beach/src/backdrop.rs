@@ -6,7 +6,7 @@
 
 use crate::SCREEN_WIDTH;
 use crate::art::{BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, Band, MOST_LIFT};
-use crate::view::{BLOCK, Fetch};
+use crate::view::{BLOCK, FINE, Fetch};
 
 /// I bitplane dello sfondo.
 pub const PLANES: usize = 4;
@@ -55,11 +55,11 @@ pub fn paint_part(planes: &mut [u8], part: usize) {
 }
 
 /// Dove è arrivata la fascia `band` con il terreno scorso di `scroll` punti, dopo `frames` quadri:
-/// un punto dello sfondo, che si ripete ogni [`BACKGROUND_WIDTH`].
+/// un punto dello sfondo, che si ripete ogni [`BACKGROUND_WIDTH`]. Tutti in quarti di punto.
 #[must_use]
 pub fn scroll(band: Band, scroll: i32, frames: u32) -> i32 {
-    let width = i32::try_from(BACKGROUND_WIDTH).unwrap_or(1);
-    let frames = i64::from(frames);
+    let width = FINE * i32::try_from(BACKGROUND_WIDTH).unwrap_or(1);
+    let frames = i64::from(frames) * i64::from(FINE);
     let point = (i64::from(scroll) * i64::from(band.speed) + frames * i64::from(band.drift)) >> 8;
     i32::try_from(point.rem_euclid(i64::from(width))).unwrap_or(0)
 }
@@ -77,7 +77,7 @@ pub const fn drop(band: Band, lift: i32) -> usize {
     ((lift * band.rise) >> 8).unsigned_abs() as usize
 }
 
-/// Come leggere ogni fascia, dall'alto, con il terreno scorso di `ground` punti dopo `frames`
+/// Come leggere ogni fascia, dall'alto, con il terreno scorso di `ground` quarti di punto dopo `frames`
 /// quadri.
 #[must_use]
 pub fn fetches(ground: i32, frames: u32) -> [Fetch; BANDS.len()] {

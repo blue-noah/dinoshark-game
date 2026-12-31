@@ -14,7 +14,7 @@ use crate::art::Pose;
 use crate::art::effects as art;
 use crate::bed;
 use crate::sprite;
-use crate::view::screen_point;
+use crate::view::{FINE, screen_point};
 
 /// Le parole di tutti i quadri, solo quelle non vuote (vedi `art/effects/effects.py`).
 static DATA: &[u8] = include_bytes!("art/effects.bin");
@@ -124,7 +124,7 @@ pub fn dye(pair: &mut [u16], frame: usize, colour: Rainbow) {
     }
 }
 
-/// Un effetto da mostrare: il quadro, e l'angolo in alto a sinistra in punti del livello.
+/// Un effetto da mostrare: il quadro, e l'angolo in alto a sinistra nel livello, `x` in quarti di punto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scene {
     pub effect: Effect,
@@ -255,10 +255,10 @@ impl Effects {
         (frame < Effect::Burst.frames()).then_some((frame, colour))
     }
 
-    /// Gli effetti da mostrare di giorno, dal più importante, con il dinoshark in quel punto.
+    /// Gli effetti da mostrare di giorno, dal più importante, con i piedi del dinoshark in quel
+    /// punto, `x` in quarti.
     #[must_use]
-    pub fn day(&self, dinoshark: &Dinoshark) -> [Option<Scene>; 3] {
-        let (x, feet) = screen_point(dinoshark.position);
+    pub fn day(&self, (x, feet): (i32, i32)) -> [Option<Scene>; 3] {
         let bubble = self.bubble.map(|age| Scene {
             effect: Effect::Bubble,
             frame: if age < BUBBLE_FRAMES {
@@ -266,12 +266,12 @@ impl Effects {
             } else {
                 2
             },
-            place: (x + BUBBLE_CORNER.0, feet + BUBBLE_CORNER.1),
+            place: (x + FINE * BUBBLE_CORNER.0, feet + BUBBLE_CORNER.1),
         });
         let splash = self.splash.map(|(age, place)| Scene {
             effect: Effect::Splash,
             frame: step(age, SPLASH_PACE),
-            place,
+            place: (FINE * place.0, place.1),
         });
         // Nel quadro in cui nascono le stelline il loro disegno non è ancora pronto.
         let burst = self.burst.filter(|(age, ..)| *age > 0);
@@ -281,7 +281,7 @@ impl Effects {
                 effect: Effect::Burst,
                 frame: step(age, BURST_PACE),
                 place: (
-                    left + centre.0 - BURST_CENTRE.0,
+                    left + FINE * (centre.0 - BURST_CENTRE.0),
                     top + centre.1 - BURST_CENTRE.1,
                 ),
             }
@@ -331,19 +331,19 @@ const DREAMS: (i32, i32) = (-10, -20);
 /// La notte vista da vicino.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Night {
-    /// Salta nel letto: la posa, e l'angolo in alto a sinistra in punti del livello.
+    /// Salta nel letto: la posa, e l'angolo in alto a sinistra nel livello, `x` in quarti di punto.
     Hop(Pose, (i32, i32)),
     /// Dorme: lui, la cuffia e le zeta, che stanno davanti.
     Asleep(Scene, [Option<Scene>; 2]),
 }
 
 /// La nanna `night` quadri dopo la fine della giornata, nel letto della casella `tile`. Il dinoshark è
-/// arrivato con l'angolo del suo disegno in `from`.
+/// arrivato con l'angolo del suo disegno in `from`, `x` in quarti.
 #[must_use]
 pub fn night(night: u32, tile: (i32, i32), from: (i32, i32)) -> Night {
     let left = TILE * tile.0 + bed::LEFT;
     let top = crate::SCREEN_HEIGHT - TILE * tile.1 - bed::WIDTH;
-    let at = |(x, y): (i32, i32)| (left + x, top + y);
+    let at = |(x, y): (i32, i32)| (FINE * (left + x), top + y);
     let since = night.cast_signed();
     if night < HOP {
         let (to, whole) = (at(LANDING), HOP.cast_signed());

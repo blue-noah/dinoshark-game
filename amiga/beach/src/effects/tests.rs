@@ -3,6 +3,7 @@ use dinoshark_core::{Difficulty, Event, Horizontal, Intent, Tuning};
 use super::*;
 use crate::LEVEL;
 use crate::pilot::Pilot;
+use crate::view::fine_point;
 
 fn pair(effect: Effect) -> Vec<u16> {
     vec![0; 2 * sprite::words(effect.rows())]
@@ -64,6 +65,11 @@ fn given_a_colour_when_dyeing_the_stars_then_only_the_outline_and_the_heart_keep
     }
 }
 
+/// Dove sono i piedi del dinoshark, `x` in quarti di punto.
+fn feet(simulation: &Simulation) -> (i32, i32) {
+    fine_point(simulation.dinoshark().position)
+}
+
 fn day() -> Simulation {
     let difficulty = Difficulty::Normal;
     let level = difficulty.level(Level::from_ascii(LEVEL).unwrap());
@@ -81,7 +87,7 @@ fn given_a_meal_when_time_passes_then_every_frame_of_the_stars_is_dyed_before_it
     for _ in 0..40 {
         effects.step();
         ready.extend(effects.dyeing().map(|(frame, _)| frame));
-        let [_, _, burst] = effects.day(simulation.dinoshark());
+        let [_, _, burst] = effects.day(feet(&simulation));
         if let Some(burst) = burst {
             assert!(ready.contains(&burst.frame), "{}", burst.frame);
             shown.push(burst.frame);
@@ -110,7 +116,7 @@ fn given_a_fall_when_the_dinoshark_enters_the_water_then_it_splashes_sinks_and_c
             break;
         }
         effects.watch(simulation.dinoshark());
-        let [bubble, splash, _] = effects.day(simulation.dinoshark());
+        let [bubble, splash, _] = effects.day(feet(&simulation));
         assert_eq!(bubble, None);
         splashes += u32::from(splash.is_some() && !before);
         before = splash.is_some();
@@ -124,7 +130,7 @@ fn given_a_fall_when_the_dinoshark_enters_the_water_then_it_splashes_sinks_and_c
     assert!(hidden > 5, "{hidden}");
     assert!(effects.visible(&simulation));
     let mut frames = Vec::new();
-    while let [Some(bubble), ..] = effects.day(simulation.dinoshark()) {
+    while let [Some(bubble), ..] = effects.day(feet(&simulation)) {
         frames.push(bubble.frame);
         effects.step();
     }
@@ -132,7 +138,7 @@ fn given_a_fall_when_the_dinoshark_enters_the_water_then_it_splashes_sinks_and_c
     assert_eq!((frames[0], frames[43]), (0, 2));
 
     effects.reset();
-    assert_eq!(effects.day(simulation.dinoshark()), [None; 3]);
+    assert_eq!(effects.day(feet(&simulation)), [None; 3]);
 }
 
 #[test]
@@ -161,7 +167,7 @@ fn given_a_push_when_the_dinoshark_is_shielded_then_it_blinks_and_then_stays() {
 
 #[test]
 fn given_the_night_when_it_goes_on_then_the_dinoshark_hops_in_and_the_cap_and_the_dreams_follow() {
-    let from = (100, 192);
+    let from = (100 * FINE, 192);
     let Night::Hop(pose, start) = night(0, (5, 1), from) else {
         panic!("all'inizio salta");
     };
@@ -173,14 +179,14 @@ fn given_the_night_when_it_goes_on_then_the_dinoshark_hops_in_and_the_cap_and_th
     // L'angolo del letto: comincia 8 punti prima della sua casella e sale di una casella e mezza.
     let corner = (5 * TILE - 8, crate::SCREEN_HEIGHT - TILE - 48);
     let landing = (corner.0 + LANDING.0, corner.1 + LANDING.1);
-    assert!((end.0 - landing.0).abs() <= 4 && (end.1 - landing.1).abs() <= 8);
+    assert!((end.0 - FINE * landing.0).abs() <= 4 * FINE && (end.1 - landing.1).abs() <= 8);
 
     let mut lowest = i32::MAX;
     for time in HOP..400 {
         let Night::Asleep(asleep, [cap, dream]) = night(time, (5, 1), from) else {
             panic!("dorme");
         };
-        assert_eq!(asleep.place, (corner.0, corner.1 + 1));
+        assert_eq!(asleep.place, (FINE * corner.0, corner.1 + 1));
         assert_eq!(cap.is_some(), time >= CAP_FROM);
         assert_eq!(dream.is_some(), time >= DREAM_FROM);
         if let Some(cap) = cap {
@@ -211,13 +217,13 @@ fn given_the_beach_when_the_pilot_plays_a_day_then_every_effect_finds_a_free_pai
             }
         }
         effects.step();
-        let scenes = effects.day(simulation.dinoshark());
+        let scenes = effects.day(feet(&simulation));
         let scenes = scenes.iter().flatten().count();
-        let (x, _) = screen_point(simulation.dinoshark().position);
+        let (x, _) = feet(&simulation);
         let scroll = crate::view::camera(x, simulation.level().width());
         let critters = simulation.critters().iter().filter(|critter| {
-            let (x, _) = screen_point(critter.position);
-            (-16..crate::SCREEN_WIDTH + 16).contains(&(x - scroll))
+            let (x, _) = fine_point(critter.position);
+            (-16 * FINE..(crate::SCREEN_WIDTH + 16) * FINE).contains(&(x - scroll))
         });
         wanted += scenes;
         crowded += scenes.saturating_sub(3 - critters.count().min(3));
@@ -245,9 +251,9 @@ fn given_the_stars_when_the_dinoshark_runs_then_they_follow_it_a_little_and_then
         simulation.step(Intent::new(Horizontal::Right, false));
         effects.watch(simulation.dinoshark());
         effects.step();
-        let [_, _, burst] = effects.day(simulation.dinoshark());
+        let [_, _, burst] = effects.day(feet(&simulation));
         let burst = burst.unwrap();
-        let (x, _) = screen_point(simulation.dinoshark().position);
+        let (x, _) = feet(&simulation);
         offsets.push(burst.place.0 - x);
         places.push(burst.place.0);
     }

@@ -23,13 +23,14 @@ use crate::gallery::{DINOSHARK_WIDTH, ROWS};
 use crate::joystick::{Keyboard, Launch, Stick};
 use crate::light;
 use crate::machine;
+use crate::motion::Motion;
 use crate::pantry::{Change, Table};
 use crate::pilot::Pilot;
 use crate::planes::Geometry;
 use crate::scoreboard::{self, Board, Evening, Item, Task};
 use crate::sound::Cue;
 use crate::sprite;
-use crate::view::{self, Fetch, Pacer, camera, screen_point};
+use crate::view::{self, FINE, Fetch, Pacer, camera, fine_point};
 use crate::{LEVEL, TILE};
 use crate::{bed, pantry};
 
@@ -253,7 +254,7 @@ impl Sprites {
     }
 
     /// Mostra nella coppia che comincia dallo sprite `first` il quadro che comincia alla parola `at`
-    /// della serie, alto `rows` righe, con l'angolo in alto a sinistra nel punto `place`.
+    /// della serie, alto `rows` righe, con l'angolo in alto a sinistra nel punto `place`, `x` in quarti.
     fn show(&mut self, first: usize, at: usize, rows: usize, place: (i32, i32)) {
         let length = sprite::words(rows);
         for piece in 0..2 {
@@ -264,7 +265,7 @@ impl Sprites {
     }
 
     /// Mostra un effetto nella coppia che comincia dallo sprite `first`, con lo schermo spostato di
-    /// `scroll` punti e sceso di `lift` righe.
+    /// `scroll` quarti di punto e sceso di `lift` righe.
     fn play(&mut self, first: usize, scene: Scene, (scroll, lift): (i32, i32)) {
         let at = self.bank.effect(scene.effect, scene.frame);
         let place = (scene.place.0 - scroll, scene.place.1 + lift);
@@ -567,7 +568,14 @@ fn play_days(
     day.background = background.address;
     day.list = copper.address;
     day.board_planes = board_planes;
-    day.draw(&mut copper, &mut layout, geometry, &planes, &mut sprites, 1);
+    day.draw(
+        &mut copper,
+        &mut layout,
+        geometry,
+        &planes,
+        &mut sprites,
+        (1, 0),
+    );
 
     // Si cambia lista sotto lo schermo, così l'ultimo quadro di quella di prima resta intero.
     while beam_line() < BELOW_SCREEN {}
@@ -622,6 +630,7 @@ struct Day {
     /// I disegni dei cibi.
     larder: Larder,
     pacer: Pacer,
+    motion: Motion,
     /// I cibi mangiati, che nei bitplane non ci sono più o stanno sparendo.
     erased: alloc::vec::Vec<bool>,
     table: Table,
@@ -674,8 +683,13 @@ impl Day {
         let (level, difficulty) = (stage.level.clone(), stage.difficulty);
         let erased = vec![false; level.foods().len()];
         let effects = Effects::new(&level);
+        // Prima della giornata: l'arena è una pila, e la giornata si rifà ogni mattina.
+        let mut motion = Motion::new(level.critters().len());
+        let simulation = Simulation::new(level.clone(), difficulty.tuning());
+        motion.remember(&simulation);
         Self {
-            simulation: Some(Simulation::new(level.clone(), difficulty.tuning())),
+            simulation: Some(simulation),
+            motion,
             level,
             difficulty,
             pilot: Pilot::default(),
@@ -756,11 +770,13 @@ impl Day {
                 self.lost += extra;
             }
             before = Some(now);
+            // Quello che si disegna adesso è fermo a questo punto tra gli ultimi due passi.
+            let part = self.pacer.part();
             let ticks = self.pacer.ticks();
             if self.evening.is_some() {
                 self.draw_board(copper, layout, sprites);
             } else {
-                self.draw(copper, layout, geometry, planes, sprites, ticks);
+                self.draw(copper, layout, geometry, planes, sprites, (ticks, part));
             }
             // Il joystick si legge una volta per quadro, la tastiera mentre si aspetta: dal primo
             // tocco gioca il giocatore. Prima il dinoshark aspetta, poi parte il pilota.
@@ -770,9 +786,11 @@ impl Day {
                 break;
             }
             let sleeping = if self.dawn.is_some() {
+                self.rest();
                 self.dawn(copper, layout, geometry, planes);
                 true
             } else if self.evening.is_some() {
+                self.rest();
                 self.watch_board(stick.fire || stick.up)
             } else {
                 self.live(ticks, stick, geometry, planes, sprites);
@@ -793,6 +811,13 @@ impl Day {
             }
         }
         busiest
+    }
+
+    /// Il gioco è fermo: chi si muoveva resta dov'è arrivato.
+    fn rest(&mut self) {
+        if let Some(simulation) = &self.simulation {
+            self.motion.remember(simulation);
+        }
     }
 
     /// I passi della giornata in un quadro, e quello che cambiano nel livello.
@@ -818,6 +843,7 @@ impl Day {
             } else {
                 self.pilot.intent(simulation)
             };
+            self.motion.remember(simulation);
             let events = simulation.step(intent);
             for event in events {
                 match event {
@@ -1000,6 +1026,7 @@ impl Day {
     /// qui sta giocando qualcuno.
     fn wake(&mut self) {
         self.pacer = Pacer::default();
+        self.rest();
         self.facing_right = true;
         self.gait = Gait::default();
         self.effects.reset();
@@ -1027,7 +1054,7 @@ impl Day {
         ) else {
             return;
         };
-        let (x, _) = screen_point(simulation.dinoshark().position);
+        let (x, _) = fine_point(simulation.dinoshark().position);
         let scroll = camera(x, self.level.width());
         copper::aim(
             copper.words(),
@@ -1051,6 +1078,7 @@ impl Day {
             } else {
                 Pose::Breathe
             };
+            let place = (FINE * place.0, place.1);
             sprites.show(0, bank::dinoshark(pose, true), ROWS, place);
         }
         let mut slots = SPRITES.into_iter();
@@ -1067,13 +1095,15 @@ impl Day {
             };
             let frame = usize::try_from(self.frames / 6).unwrap_or(0);
             let at = sprites.bank.critter(kind, frame, true);
-            sprites.show(slot, at, CRITTER_ROWS, (entry.x, entry.y + hop));
+            let place = (FINE * entry.x, entry.y + hop);
+            sprites.show(slot, at, CRITTER_ROWS, place);
         }
         copper::point_sprites(copper.words(), layout, sprites.pointers());
     }
 
     /// Mette lo schermo dove guarda la telecamera e gli sprite dove sono il dinoshark, gli animaletti
-    /// e gli effetti. In questo quadro la giornata farà `ticks` passi.
+    /// e gli effetti. In questo quadro la giornata farà `ticks` passi, e si
+    /// mostra il punto a `part` quinti dell'ultimo.
     fn draw(
         &mut self,
         copper: &mut Memory,
@@ -1081,7 +1111,7 @@ impl Day {
         geometry: Geometry,
         planes: &Memory,
         sprites: &mut Sprites,
-        ticks: u32,
+        (ticks, part): (u32, i32),
     ) {
         let Some(simulation) = &self.simulation else {
             return;
@@ -1091,7 +1121,7 @@ impl Day {
         if speed != 0 {
             self.facing_right = speed > 0;
         }
-        let (x, feet) = screen_point(dinoshark.position);
+        let (x, feet) = fine_point(self.motion.dinoshark(simulation, part));
         let scroll = camera(x, self.level.width());
         // Lo schermo sale quando il dinoshark arriva in alto: tutto scende di `lift` righe.
         let lift = view::lift(feet - SPRITE_ROWS, geometry.room());
@@ -1110,7 +1140,7 @@ impl Day {
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata.
         let pose = self.gait.pose(dinoshark);
-        let half = i32::try_from(DINOSHARK_WIDTH / 2).unwrap_or(0);
+        let half = FINE * i32::try_from(DINOSHARK_WIDTH / 2).unwrap_or(0);
         let corner = (x - half, feet - SPRITE_ROWS);
         let night = bed::tile(&self.level)
             .filter(|_| self.night > 0)
@@ -1119,16 +1149,17 @@ impl Day {
         // Ogni animaletto, centrato su `x`, poggia l'ultima riga del suo disegno sulla riga sopra
         // `feet`.
         let time = self.frames;
-        let shown = simulation.critters().iter().filter_map(|critter| {
-            let (x, feet) = screen_point(critter.position);
+        let critters = simulation.critters().iter().enumerate();
+        let shown = critters.filter_map(|(index, critter)| {
+            let (x, feet) = fine_point(self.motion.critter(index, critter.position, part));
             let (width, height) = (
-                i32::try_from(CRITTER_WIDTH).unwrap_or(0),
+                FINE * i32::try_from(CRITTER_WIDTH).unwrap_or(0),
                 i32::try_from(CRITTER_ROWS).unwrap_or(0),
             );
             let facing_right = critter.direction >= 0;
-            let frame = critter_frame(critter.species, x, facing_right, time);
+            let frame = critter_frame(critter.species, x / FINE, facing_right, time);
             let (x, feet) = (x - scroll, feet + lift);
-            (-width / 2..crate::SCREEN_WIDTH + width / 2)
+            (-width / 2..FINE * crate::SCREEN_WIDTH + width / 2)
                 .contains(&x)
                 .then_some(Shown {
                     kind: Kind {
@@ -1143,7 +1174,7 @@ impl Day {
         });
         let slots = cast(shown);
         let visible = self.effects.visible(simulation);
-        let day: [Option<Scene>; 3] = self.effects.day(dinoshark);
+        let day: [Option<Scene>; 3] = self.effects.day((x, feet));
         let moment = light::moment(simulation.day_progress(), self.night);
         // Con due passi di gioco nello stesso quadro la luce aspetta il prossimo: insieme sull'A1200 di
         // serie prendono quasi tutto il tempo.
@@ -1255,10 +1286,10 @@ impl Day {
         };
         let level = &self.level;
         let larder = self.larder.pantry();
-        let (x, _) = screen_point(simulation.dinoshark().position);
+        let (x, _) = fine_point(simulation.dinoshark().position);
         let scroll = camera(x, level.width());
         if let (Some(tile), Some(frame)) = (bed::tile(level), bed::turn(self.frames)) {
-            let left = TILE * tile.0 + bed::LEFT - scroll;
+            let left = TILE * tile.0 + bed::LEFT - scroll / FINE;
             if (-bed::WIDTH..crate::SCREEN_WIDTH).contains(&left) {
                 bed::make(planes.bytes(), geometry, tile, frame);
             }
@@ -1267,7 +1298,7 @@ impl Day {
             let Some(frame) = pantry::turn(index, self.frames) else {
                 continue;
             };
-            let left = TILE * tile.x - scroll;
+            let left = TILE * tile.x - scroll / FINE;
             if !self.erased[index] && (-TILE..crate::SCREEN_WIDTH).contains(&left) {
                 let place = (tile.x, tile.y);
                 pantry::serve(planes.bytes(), geometry, larder, place, (*food, frame));

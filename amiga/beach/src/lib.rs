@@ -37,6 +37,7 @@ pub mod ink;
 pub mod joystick;
 pub mod light;
 pub mod machine;
+pub mod motion;
 pub mod pantry;
 pub mod pilot;
 pub mod planes;

@@ -16,7 +16,7 @@ pub struct Kind {
 }
 
 /// Un animaletto da mostrare: il suo tipo, il quadro della sua animazione, l'angolo in alto a
-/// sinistra sullo schermo e il verso.
+/// sinistra sullo schermo, `x` in quarti di punto, e il verso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shown {
     pub kind: Kind,

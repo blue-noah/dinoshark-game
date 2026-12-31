@@ -68,3 +68,4 @@
 | [0064](0064-audio-amiga.md) | Musica e suoni sull'Amiga: una sola onda, suonata dal vivo da Paula |
 | [0065](0065-effetti-della-spiaggia-amiga.md) | Gli effetti della spiaggia sull'Amiga: mangiare, cadere in acqua, andare a letto |
 | [0066](0066-dati-dal-disco-amiga.md) | Sull'Amiga si legge dal disco quello che serve, quando serve |
+| [0067](0067-movimento-regolare-amiga.md) | Sull'Amiga il movimento è regolare, a quarti di punto |

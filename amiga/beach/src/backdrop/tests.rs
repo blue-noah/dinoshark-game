@@ -54,9 +54,9 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
         drift: 512,
         haze: 0,
     };
-    assert_eq!(scroll(windy, 0, 10), 20);
+    assert_eq!(scroll(windy, 0, 10), 20 * FINE);
     // Si ripete ogni 512 punti, anche all'indietro.
-    assert_eq!(scroll(windy, 0, 400), 800 - 512);
+    assert_eq!(scroll(windy, 0, 400), (800 - 512) * FINE);
     let back = Band {
         line: 0,
         row: 0,
@@ -65,7 +65,7 @@ fn given_a_band_when_scrolling_then_it_moves_at_its_speed_with_its_wind_and_wrap
         drift: -256,
         haze: 0,
     };
-    assert_eq!(scroll(back, 0, 1), 511);
+    assert_eq!(scroll(back, 0, 1), 511 * FINE);
     assert_eq!(fetches(0, 0).len(), BANDS.len());
 }
 

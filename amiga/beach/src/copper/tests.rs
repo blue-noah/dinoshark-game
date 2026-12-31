@@ -167,7 +167,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
     // Il livello è alto 9 caselle, una più dello schermo, che sale di 10 righe delle 32 possibili.
     let geometry = Geometry::new(72, 9);
     let (mut words, mut layout) = build(geometry, [0; 8]);
-    let front = Fetch::new(37);
+    let front = Fetch::new(4 * 37);
     let back = backdrop::fetches(300, 7);
 
     aim(
@@ -205,7 +205,7 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
 fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scroll_and_colours() {
     let geometry = Geometry::new(72, 9);
     let (mut words, mut layout) = build(geometry, [0; 8]);
-    let front = Fetch::new(500);
+    let front = Fetch::new(4 * 500);
     let back = backdrop::fetches(500, 1234);
     let moment = MOMENTS[30];
     light(&mut words, &layout, moment);
