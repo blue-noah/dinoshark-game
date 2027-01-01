@@ -15140,7 +15140,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_C3C7,
         light: 0xFF_EDF8,
         disc: 0xFF_E8C4,
-        rim: 0xEB_CDD6,
+        rim: 0xFF_B86A,
         star: 0x8F_A1D7,
     },
     Moment {
@@ -15149,7 +15149,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_C8CC,
         light: 0xFF_EFF9,
         disc: 0xFF_E9C5,
-        rim: 0xE7_CED7,
+        rim: 0xFF_B968,
         star: 0x8A_A1D7,
     },
     Moment {
@@ -15158,7 +15158,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFD_CDD1,
         light: 0xFF_F1F9,
         disc: 0xFF_EAC6,
-        rim: 0xE3_D0D8,
+        rim: 0xFF_BA67,
         star: 0x84_A1D6,
     },
     Moment {
@@ -15167,7 +15167,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xF8_D2D6,
         light: 0xFF_F3FA,
         disc: 0xFF_EBC6,
-        rim: 0xDF_D1D8,
+        rim: 0xFF_BB65,
         star: 0x7E_A1D6,
     },
     Moment {
@@ -15176,7 +15176,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xF2_D6DB,
         light: 0xFF_F5FB,
         disc: 0xFF_ECC7,
-        rim: 0xDB_D3D9,
+        rim: 0xFF_BC63,
         star: 0x77_A0D6,
     },
     Moment {
@@ -15185,7 +15185,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xEB_DBE0,
         light: 0xFF_F7FC,
         disc: 0xFF_EEC8,
-        rim: 0xD7_D4DA,
+        rim: 0xFF_BD61,
         star: 0x71_A0D6,
     },
     Moment {
@@ -15194,7 +15194,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xE5_E0E5,
         light: 0xFF_F8FC,
         disc: 0xFF_EFC9,
-        rim: 0xD2_D6DA,
+        rim: 0xFF_BE60,
         star: 0x6A_A0D6,
     },
     Moment {
@@ -15203,7 +15203,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xDE_E4EA,
         light: 0xFF_FAFD,
         disc: 0xFF_F0CA,
-        rim: 0xCE_D7DB,
+        rim: 0xFF_BF5E,
         star: 0x63_9FD5,
     },
     Moment {
@@ -15212,7 +15212,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xD7_E9EF,
         light: 0xFF_FCFE,
         disc: 0xFF_F1CB,
-        rim: 0xCA_D9DB,
+        rim: 0xFF_C05C,
         star: 0x5B_9FD5,
     },
     Moment {
@@ -15221,7 +15221,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xCF_EDF4,
         light: 0xFF_FEFF,
         disc: 0xFF_F2CC,
-        rim: 0xC5_DADC,
+        rim: 0xFF_C15A,
         star: 0x53_9ED5,
     },
     Moment {
@@ -15230,7 +15230,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xCC_EFF4,
         light: 0xFF_FFFE,
         disc: 0xFF_F3CD,
-        rim: 0xC3_DBDD,
+        rim: 0xFF_C258,
         star: 0x4E_9ED5,
     },
     Moment {
@@ -15239,7 +15239,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xD2_EEED,
         light: 0xFF_FEFB,
         disc: 0xFF_F4CE,
-        rim: 0xC3_DCDD,
+        rim: 0xFF_C356,
         star: 0x50_9ED4,
     },
     Moment {
@@ -15248,7 +15248,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xD7_EDE5,
         light: 0xFF_FDF7,
         disc: 0xFF_F5CF,
-        rim: 0xC4_DDDD,
+        rim: 0xFF_C454,
         star: 0x52_9DD3,
     },
     Moment {
@@ -15257,7 +15257,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xDC_ECDE,
         light: 0xFF_FDF4,
         disc: 0xFF_F6D0,
-        rim: 0xC4_DDDD,
+        rim: 0xFF_C552,
         star: 0x54_9DD3,
     },
     Moment {
@@ -15266,7 +15266,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xE1_EBD6,
         light: 0xFF_FCF1,
         disc: 0xFF_F7D1,
-        rim: 0xC5_DEDD,
+        rim: 0xFF_C650,
         star: 0x56_9CD2,
     },
     Moment {
@@ -15275,7 +15275,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xE6_E9CE,
         light: 0xFF_FBEE,
         disc: 0xFF_F8D2,
-        rim: 0xC5_DFDE,
+        rim: 0xFE_C74D,
         star: 0x58_9CD2,
     },
     Moment {
@@ -15284,7 +15284,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xEA_E8C7,
         light: 0xFF_FBEA,
         disc: 0xFF_F9D3,
-        rim: 0xC6_E0DE,
+        rim: 0xFE_C84B,
         star: 0x5A_9CD1,
     },
     Moment {
@@ -15293,7 +15293,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xEF_E7BF,
         light: 0xFF_FAE7,
         disc: 0xFF_F3C9,
-        rim: 0xC8_DDD9,
+        rim: 0xFF_C248,
         star: 0x5C_9BD0,
     },
     Moment {
@@ -15302,7 +15302,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xF4_E5B7,
         light: 0xFF_F9E4,
         disc: 0xFF_EDBF,
-        rim: 0xCB_DAD4,
+        rim: 0xFF_BC46,
         star: 0x5D_9BD0,
     },
     Moment {
@@ -15311,7 +15311,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xF8_E4AE,
         light: 0xFF_F8E1,
         disc: 0xFF_E7B4,
-        rim: 0xCD_D8CF,
+        rim: 0xFF_B543,
         star: 0x5F_9ACF,
     },
     Moment {
@@ -15320,7 +15320,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFD_E2A6,
         light: 0xFF_F8DD,
         disc: 0xFF_E1AA,
-        rim: 0xD0_D5CA,
+        rim: 0xFF_AF40,
         star: 0x61_9ACF,
     },
     Moment {
@@ -15329,7 +15329,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_DF9D,
         light: 0xFF_F6D9,
         disc: 0xFF_DA9F,
-        rim: 0xD3_D1C3,
+        rim: 0xFF_A83E,
         star: 0x64_98CC,
     },
     Moment {
@@ -15338,7 +15338,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_D994,
         light: 0xFF_F1D2,
         disc: 0xFF_D494,
-        rim: 0xDB_C9B7,
+        rim: 0xFF_A23B,
         star: 0x6C_90C3,
     },
     Moment {
@@ -15347,7 +15347,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_D28B,
         light: 0xFF_EBCB,
         disc: 0xFF_CE89,
-        rim: 0xE2_C0AB,
+        rim: 0xFF_9B38,
         star: 0x73_88BB,
     },
     Moment {
@@ -15356,7 +15356,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_CB82,
         light: 0xFF_E6C3,
         disc: 0xFF_C77E,
-        rim: 0xE8_B79E,
+        rim: 0xFF_9436,
         star: 0x79_80B2,
     },
     Moment {
@@ -15365,7 +15365,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_C479,
         light: 0xFF_E0BC,
         disc: 0xFF_C172,
-        rim: 0xEE_AE92,
+        rim: 0xFF_8D33,
         star: 0x7E_78A9,
     },
     Moment {
@@ -15374,7 +15374,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_BD6F,
         light: 0xFF_DBB5,
         disc: 0xFF_BA65,
-        rim: 0xF3_A485,
+        rim: 0xFF_8630,
         star: 0x82_6FA0,
     },
     Moment {
@@ -15383,7 +15383,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_B665,
         light: 0xFF_D5AD,
         disc: 0xFF_B458,
-        rim: 0xF8_9A78,
+        rim: 0xFF_7F2D,
         star: 0x86_6798,
     },
     Moment {
@@ -15392,7 +15392,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_AF5A,
         light: 0xFF_D0A6,
         disc: 0xFF_A654,
-        rim: 0xFA_8D6E,
+        rim: 0xFA_742F,
         star: 0x88_5E8F,
     },
     Moment {
@@ -15401,7 +15401,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFF_A158,
         light: 0xFF_C5A5,
         disc: 0xFF_9752,
-        rim: 0xEE_7F6F,
+        rim: 0xF3_6731,
         star: 0x7D_5488,
     },
     Moment {
@@ -15410,7 +15410,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xFA_9158,
         light: 0xFB_BAA4,
         disc: 0xFF_8750,
-        rim: 0xDF_7270,
+        rim: 0xEC_5A32,
         star: 0x6F_4A81,
     },
     Moment {
@@ -15419,7 +15419,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xF0_8157,
         light: 0xF0_AEA3,
         disc: 0xFF_774E,
-        rim: 0xD1_6571,
+        rim: 0xE5_4C33,
         star: 0x62_407A,
     },
     Moment {
@@ -15428,7 +15428,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xE5_7255,
         light: 0xE6_A3A2,
         disc: 0xFE_674C,
-        rim: 0xC3_5871,
+        rim: 0xDE_3D34,
         star: 0x55_3673,
     },
     Moment {
@@ -15437,7 +15437,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xCC_6A5A,
         light: 0xD5_9DA2,
         disc: 0xFE_674C,
-        rim: 0xBA_566D,
+        rim: 0xDE_3D34,
         star: 0x4B_316A,
     },
     Moment {
@@ -15446,7 +15446,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0xB4_625C,
         light: 0xC5_97A2,
         disc: 0xFE_674C,
-        rim: 0xB2_5368,
+        rim: 0xDE_3D34,
         star: 0x42_2D61,
     },
     Moment {
@@ -15455,7 +15455,7 @@ pub const MOMENTS: [Moment; 41] = [
         horizon: 0x9D_5A5E,
         light: 0xB4_91A1,
         disc: 0xFE_674C,
-        rim: 0xA9_5164,
+        rim: 0xDE_3D34,
         star: 0x38_2858,
     },
     Moment {

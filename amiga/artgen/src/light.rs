@@ -79,12 +79,32 @@ pub struct Heaven {
 
 /// Il sole del gioco, `SUN`: bianco caldo di giorno, arancione e poi rosso quando tramonta.
 fn sun(progress: f32) -> Oklab {
-    let keys = [
-        (0.0, oklch(0.95, 0.06, 70.0)),
-        (0.5, oklch(0.98, 0.05, 95.0)),
-        (0.85, oklch(0.85, 0.16, 60.0)),
-        (1.0, oklch(0.7, 0.19, 32.0)),
-    ];
+    along(
+        [
+            (0.0, oklch(0.95, 0.06, 70.0)),
+            (0.5, oklch(0.98, 0.05, 95.0)),
+            (0.85, oklch(0.85, 0.16, 60.0)),
+            (1.0, oklch(0.7, 0.19, 32.0)),
+        ],
+        progress,
+    )
+}
+
+/// I raggi del sole: la stessa luce, più carica, così si staccano dal cielo e dal disco.
+fn rays(progress: f32) -> Oklab {
+    along(
+        [
+            (0.0, oklch(0.84, 0.13, 65.0)),
+            (0.5, oklch(0.86, 0.15, 85.0)),
+            (0.85, oklch(0.73, 0.18, 48.0)),
+            (1.0, oklch(0.6, 0.2, 28.0)),
+        ],
+        progress,
+    )
+}
+
+/// Il colore di `keys` con la giornata a `progress`.
+fn along(keys: [(f32, Oklab); 4], progress: f32) -> Oklab {
     let next = keys
         .iter()
         .position(|(at, _)| *at > progress)
@@ -113,10 +133,10 @@ pub fn heavens() -> Vec<Heaven> {
             let night = index.saturating_sub(DAY_STEPS);
             if night < MOONRISE {
                 #[allow(clippy::cast_precision_loss)]
-                let disc = sun(index.min(DAY_STEPS) as f32 / DAY_STEPS as f32);
+                let progress = index.min(DAY_STEPS) as f32 / DAY_STEPS as f32;
                 return Heaven {
-                    disc,
-                    rim: mix(disc, moment.middle, 0.5),
+                    disc: sun(progress),
+                    rim: rays(progress),
                     star: behind,
                 };
             }

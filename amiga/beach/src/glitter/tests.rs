@@ -95,7 +95,12 @@ fn read(words: &[u16], layout: &Layout) -> Vec<Read> {
 fn sunset(lift: i32) -> (Vec<u16>, Layout) {
     let geometry = Geometry::new(72, 9);
     let (mut words, mut layout) = build(geometry, [0; 8]);
-    copper::light(&mut words, &layout, MOMENTS[28]);
+    copper::light(
+        &mut words,
+        &layout,
+        &mut copper::Shades::default(),
+        MOMENTS[28],
+    );
     climb(&mut words, &mut layout, lift);
     (words, layout)
 }
