@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 208">
 <!-- Generato da tools/beach_layers.py: non modificarlo a mano. -->
 <defs>
-<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="1227" x2="1254" y1="0" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9e2e4"/></linearGradient>
-<linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="38" y2="46"><stop offset="0" stop-color="#f3ede8"/><stop offset="0.35" stop-color="#e7dedb"/><stop offset="0.36" stop-color="#cf7d7b"/><stop offset="1" stop-color="#b56a72"/></linearGradient>
+
 </defs>
 <path d="M72.7 21.8Q76.7 19.3 80.7 21.6Q84 23.2 87.3 21.5Q83.7 24.7 80.7 23.1Q76.7 20.7 72.7 21.8Z" fill="#3b93a8" fill-opacity="0.35"/><path d="M72.7 21.8Q76.7 18.5 80.7 20.9Q84 22.5 87.3 21.5Q83.7 23.6 80.7 22Q76.7 19.6 72.7 21.8Z" fill="#f2fff6" fill-opacity="0.6"/>
 <path d="M239.8 22.2Q243.8 19.7 247.8 22.1Q251.1 23.7 254.4 21.9Q250.7 25.1 247.8 23.5Q243.8 21.2 239.8 22.2Z" fill="#3b93a8" fill-opacity="0.35"/><path d="M239.8 22.2Q243.8 19 247.8 21.3Q251.1 22.9 254.4 21.9Q250.7 24 247.8 22.4Q243.8 20.1 239.8 22.2Z" fill="#f2fff6" fill-opacity="0.6"/>
@@ -77,13 +76,4 @@
 <path d="M1262.2 186.3Q1278.6 176.2 1295 185.7Q1308.5 192.3 1321.9 185.1Q1307 198.3 1295 191.7Q1278.6 182.2 1262.2 186.3Z" fill="#3b93a8" fill-opacity="0.35"/><path d="M1262.2 186.3Q1278.6 173.2 1295 182.8Q1308.5 189.3 1321.9 185.1Q1307 193.8 1295 187.2Q1278.6 177.7 1262.2 186.3Z" fill="#f2fff6" fill-opacity="0.6"/>
 <path d="M1522.1 177.8Q1540.5 166.5 1558.8 177.2Q1573.8 184.5 1588.8 176.5Q1572.1 191.2 1558.8 183.8Q1540.5 173.2 1522.1 177.8Z" fill="#3b93a8" fill-opacity="0.35"/><path d="M1522.1 177.8Q1540.5 163.2 1558.8 173.8Q1573.8 181.2 1588.8 176.5Q1572.1 186.2 1558.8 178.8Q1540.5 168.2 1522.1 177.8Z" fill="#f2fff6" fill-opacity="0.6"/>
 <path d="M1856.5 183.2Q1870.7 174.4 1884.9 182.7Q1896.5 188.4 1908.2 182.2Q1895.3 193.6 1884.9 187.9Q1870.7 179.6 1856.5 183.2Z" fill="#3b93a8" fill-opacity="0.35"/><path d="M1856.5 183.2Q1870.7 171.9 1884.9 180.1Q1896.5 185.8 1908.2 182.2Q1895.3 189.7 1884.9 184Q1870.7 175.7 1856.5 183.2Z" fill="#f2fff6" fill-opacity="0.6"/>
-<ellipse cx="1240" cy="50" rx="24" ry="2.6" fill="#e9fbf2" fill-opacity="0.4"/>
-<path d="M1228 48L1240 60L1253 48Z" fill="#f4fff6" fill-opacity="0.22"/>
-<path d="M1240 40L1240 7" fill="none" stroke="#8d8a94" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M1241.4 9Q1253 24 1255 36.5Q1248 38 1241.4 36.5Z" fill="url(#g0)"/>
-<path d="M1238.6 12Q1229 26 1228 36.5Q1234 37.6 1238.6 36.5Z" fill="#f1e9e6"/>
-<path d="M1241.6 26Q1248 27 1253 26" fill="none" stroke="#d9d0d6" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M1240 7L1233 9.4L1240 11.4Z" fill="#df7d79"/>
-<path d="M1222 38Q1240 40.4 1261 37Q1257 46 1251 47H1229Q1224 46 1222 38Z" fill="url(#g1)"/>
-<path d="M1210 48.4Q1226 45.2 1240 47.4Q1252 45.2 1264 48Q1240 50.4 1210 48.4Z" fill="#ffffff" fill-opacity="0.8"/>
 </svg>

@@ -14,6 +14,8 @@ use super::shine;
 use super::{Phase, TitleScreen};
 use crate::anim::{Frame, STRIDE_TILES, pose};
 use crate::art::Art;
+use crate::drawing::PIXELS_PER_UNIT;
+use crate::living::{Plant, Soil, drawn, plant};
 use crate::palette::TITLE_VEIL;
 use crate::touch::{SafeArea, Screen};
 use crate::view::{DINOSHARK_SIZE, VIEW_HEIGHT};
@@ -117,6 +119,22 @@ impl Piece {
         )
     }
 
+    /// La pianta a pezzi di una palma o di una felce, e il suo foglio: si muovono da sé.
+    fn plant(self, title: &TitleArt) -> Option<(Plant, Handle<Image>)> {
+        let (pieces, sheet, scale) = match self {
+            Self::Palm(_) => (drawn::TITLE_PALM, &title.palm, PALM_SIZE / 288.0),
+            Self::Fern(side) => (drawn::TITLE_FERN, &title.fern, fern_width(side) / 330.0),
+            _ => return None,
+        };
+        let plant = Plant {
+            pieces,
+            at: Vec2::ZERO,
+            scale,
+            flipped: self.flipped(),
+        };
+        Some((plant, sheet.clone()))
+    }
+
     fn image(self, title: &TitleArt, art: &Art) -> Handle<Image> {
         match self {
             Self::Sky => title.sky.clone(),
@@ -133,13 +151,12 @@ impl Piece {
             Self::LogoCloud(_) => title.logo_cloud.clone(),
             Self::Shadow => art.shadow.clone(),
             Self::Dinoshark => art.frame(Frame::Stand),
-            Self::Palm(_) => title.palm.clone(),
-            Self::Fern(_) => title.fern.clone(),
             Self::Letter(layer, index) => title.letters[index][layer as usize].clone(),
             Self::Start => title.start.clone(),
             Self::Word => title.words[Difficulty::default().index()].clone(),
             Self::Arrow(_) => title.arrow.clone(),
-            Self::Veil => Handle::default(),
+            // Il velo è una tinta sola; palme e felci sono a pezzi.
+            Self::Veil | Self::Palm(_) | Self::Fern(_) => Handle::default(),
         }
     }
 }
@@ -171,6 +188,8 @@ const LETTER_HEIGHT: f32 = 138.0;
 const OVERLAP: f32 = 17.0;
 const LOGO_WIDTH: f32 = 790.0;
 const LOGO_Y: f32 = 2.5;
+/// Quanto è grande la chioma di palma, in caselle: il suo disegno ha il centro in mezzo.
+const PALM_SIZE: f32 = 5.0;
 /// Un po' schiacciato, perché la cima stia nello schermo.
 const RAINBOW_HEIGHT: f32 = 235.0;
 /// Quant'è largo il titolo: al massimo queste caselle, o questa parte dello schermo.
@@ -234,6 +253,14 @@ pub fn letter_x(index: usize) -> f32 {
 /// Un'onda tra -1 e 1 che ricomincia ogni `period` secondi, sfasata di `phase` giri.
 fn wave(seconds: f32, period: f32, phase: f32) -> f32 {
     (TAU * (seconds / period + phase)).sin()
+}
+
+/// Quanto è largo il cespuglio di felci, in caselle: a destra è più piccolo.
+fn fern_width(side: Side) -> f32 {
+    match side {
+        Side::Left => 4.4,
+        Side::Right => 3.9,
+    }
 }
 
 /// La freccia sotto il punto dello schermo, se ce n'è una.
@@ -438,19 +465,16 @@ pub fn look(piece: Piece, title: &TitleScreen, seconds: f32, stage: Stage) -> Lo
             still(at.x, at.y, size.x, size.y)
         }
         Piece::Palm(side) => Look {
-            turn: side.sign() * -0.02 + 0.035 * wave(seconds, 4.7, 0.3 * side.sign()),
+            turn: side.sign() * -0.02 + 0.008 * wave(seconds, 4.7, 0.3 * side.sign()),
             ..match side {
-                Side::Left => still(-half - 0.1, 0.3, 5.0, 5.0),
-                Side::Right => still(half + 0.1, -1.4, 5.0, 5.0),
+                Side::Left => still(-half - 0.1, 0.3, PALM_SIZE, PALM_SIZE),
+                Side::Right => still(half + 0.1, -1.4, PALM_SIZE, PALM_SIZE),
             }
         },
         Piece::Fern(side) => {
-            let width = match side {
-                Side::Left => 4.4,
-                Side::Right => 3.9,
-            };
+            let width = fern_width(side);
             Look {
-                turn: 0.022 * wave(seconds, 3.6, 0.35 * side.sign()),
+                turn: 0.006 * wave(seconds, 3.6, 0.35 * side.sign()),
                 ..still(
                     side.sign() * (half + 0.5 - width / 2.0),
                     -5.3,
@@ -522,6 +546,28 @@ pub(super) fn spawn_scene(
         .id();
     let band = meshes.add(shine::band());
     for (index, piece) in Piece::all().into_iter().enumerate() {
+        let z = index as f32 * 0.1;
+        if let Some((each, sheet)) = piece.plant(&title) {
+            let ground = commands
+                .spawn((
+                    piece,
+                    Transform::from_xyz(0.0, 0.0, z),
+                    Visibility::Hidden,
+                    ChildOf(root),
+                ))
+                .id();
+            let soil = Soil {
+                ground,
+                sheet,
+                density: PIXELS_PER_UNIT,
+                unit: 1.0,
+                z: 0.0,
+                // Le raffiche arrivano da sinistra, e i due lati non si muovono insieme.
+                x: if each.flipped { 400.0 } else { -250.0 },
+            };
+            plant(&mut commands, &each, &soil, || ());
+            continue;
+        }
         let image = piece.image(&title, &art);
         let entity = commands
             .spawn((
@@ -537,7 +583,7 @@ pub(super) fn spawn_scene(
                     ..default()
                 },
                 piece.anchor(),
-                Transform::from_xyz(0.0, 0.0, index as f32 * 0.1),
+                Transform::from_xyz(0.0, 0.0, z),
                 ChildOf(root),
             ))
             .id();
@@ -606,6 +652,29 @@ pub(super) fn animate(
             }
             _ => {}
         }
+    }
+}
+
+/// Palme e felci non hanno uno sprite solo: qui va al suo posto la pianta, i pezzi si muovono da sé.
+pub(super) fn settle_plants(
+    time: Res<Time>,
+    title: Res<TitleScreen>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    safe: Res<SafeArea>,
+    mut plants: Query<(&Piece, &mut Visibility, &mut Transform), Without<Sprite>>,
+) {
+    let stage = Stage::new(&Screen::new(window.size(), *safe));
+    let seconds = time.elapsed_secs();
+    for (piece, mut visibility, mut transform) in &mut plants {
+        let look = look(*piece, &title, seconds, stage);
+        transform.translation.x = look.at.x;
+        transform.translation.y = look.at.y;
+        transform.rotation = Quat::from_rotation_z(look.turn);
+        *visibility = if title.shows_scene() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
     }
 }
 

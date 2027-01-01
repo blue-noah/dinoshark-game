@@ -61,8 +61,6 @@ fn given_the_drawings_when_placing_them_then_none_is_squashed_but_the_rainbow_an
         (Piece::LogoCloud(Side::Left), "logo_cloud"),
         (Piece::Drifter(0), "small_cloud"),
         (Piece::Boat, "boat"),
-        (Piece::Palm(Side::Left), "palm"),
-        (Piece::Fern(Side::Right), "fern"),
         (Piece::Hills, "hills"),
         (Piece::Sea, "sea"),
         (Piece::Ground, "ground"),

@@ -90,8 +90,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     handles.extend(living.grounds.into_iter().flatten());
     handles.extend(living.layers.into_iter().flatten());
     handles.extend(living.ornaments.into_iter().flatten());
-    handles.extend(living.trunks);
-    handles.extend(living.crowns);
+    handles.extend(living.groves.into_iter().flatten());
     handles.extend(living.foods.into_iter().flat_map(|food| food.frames));
     for critter in living.critters {
         handles.extend(critter.calm);
@@ -124,10 +123,12 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        60 + Place::ALL.len() * (16 * 2 + 2)
+        60 + Place::ALL.len() * (16 * 2)
             + Place::ALL
                 .iter()
-                .map(|place| place.layers().len() + place.ornaments().len())
+                .map(|place| {
+                    place.layers().len() + place.ornaments().len() + place.groves().len()
+                })
                 .sum::<usize>()
             + BED_FRAMES
             + FOOD_FRAMES * Food::ALL.len()
