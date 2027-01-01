@@ -1228,6 +1228,7 @@ impl Day {
                 lift: 0,
                 background: self.background,
                 back,
+                ground: false,
                 water: false,
             },
         );
@@ -1311,6 +1312,7 @@ impl Day {
             self.light(copper, layout, moment);
         }
         let waves = self.on(Feature::Water).then_some(self.frames);
+        self.pool.show_earth(copper.words(), layout, self.view.0);
         self.pool.show(copper.words(), layout, self.view, waves);
     }
 
@@ -1348,6 +1350,7 @@ impl Day {
             lift,
             background: self.background,
             back: backdrop::fetches(scroll, self.wind),
+            ground: true,
             water: self.pool.in_view(scroll),
         };
         let sky = self.sky(simulation);

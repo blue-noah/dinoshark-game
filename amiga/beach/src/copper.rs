@@ -104,9 +104,9 @@ impl Layout {
     }
 }
 
-/// Le parole di una riga dell'acqua: l'attesa e otto `MOVE`; e la riga dell'acqua prima della quale il
+/// Le parole di una riga dell'acqua e della terra: l'attesa e dieci `MOVE`; e la riga dell'acqua prima della quale il
 /// contatore delle righe ricomincia da 0.
-const POOL_STEP: usize = 2 + 8 * 2;
+const POOL_STEP: usize = 2 + 10 * 2;
 #[allow(clippy::cast_sign_loss)]
 const POOL_WRAP: usize = (256 - TOP) as usize - pool::FIRST;
 /// Le righe in cui si può vedere il cielo: più giù lo coprono le dune.
@@ -321,7 +321,9 @@ pub struct Aim {
     /// I bitplane dello sfondo, in Chip, e come leggere ogni sua fascia.
     pub background: u32,
     pub back: [Fetch; BANDS.len()],
-    /// Se davanti c'è il livello, con l'acqua delle buche: se no i suoi colori non si toccano.
+    /// Se davanti c'è il livello, con l'acqua e la terra: se no i suoi colori non si toccano.
+    pub ground: bool,
+    /// Se si vede una buca: l'acqua fuori dallo schermo non si anima.
     pub water: bool,
 }
 
@@ -331,8 +333,8 @@ pub struct Aim {
 pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim) {
     words[layout.scroll] = aim.front.front() | aim.back[0].back();
     words[layout.modulo] = front_modulo(geometry);
-    // Senza acqua la lista finisce prima.
-    words[layout.pool] = if aim.water { POOL_WAIT } else { END[0] };
+    // Senza il livello la lista finisce prima.
+    words[layout.pool] = if aim.ground { POOL_WAIT } else { END[0] };
     let mut point = |plane: usize, address: u32| {
         let at = layout.planes + 4 * plane;
         words[at] = high(address);
@@ -468,7 +470,7 @@ impl List {
         self.0.extend([row << 8 | 0x07, 0xFFFE]);
     }
 
-    /// Le righe dell'acqua delle buche: in ognuna il blu, i raggi e uno dei tre riflessi, a turno,
+    /// Le righe dell'acqua delle buche: in ognuna il blu, i raggi, uno dei tre riflessi, a turno, e la terra,
     /// prima le metà alte e poi le basse. I colori li scrive [`pool::Pool`].
     fn pool(&mut self, layout: &mut Layout) {
         layout.pool = self.0.len();
@@ -477,7 +479,7 @@ impl List {
                 self.0.extend(WRAP);
             }
             self.wait(pool::FIRST + row);
-            let pens = [pool::WATER, pool::RAY, pool::GLINTS[row % 3]];
+            let pens = [pool::WATER, pool::RAY, pool::GLINTS[row % 3], pool::EARTH];
             for control in [self.1 | LOCT, self.1] {
                 for pen in pens {
                     let offset = u16::try_from(2 * pen).unwrap_or(0);

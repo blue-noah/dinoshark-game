@@ -26,6 +26,46 @@ fn shown(moment: usize, lift: i32) -> (Vec<u16>, Layout) {
     (words, layout)
 }
 
+/// La terra scritta nella lista con la luce di `moment` e lo schermo salito di `lift`.
+fn soil(words: &[u16], layout: &Layout) -> Vec<u32> {
+    (0..LINES)
+        .map(|row| written(words, layout, row, TO_EARTH / 2))
+        .collect()
+}
+
+#[test]
+fn given_the_ground_when_going_down_then_it_starts_as_the_platforms_and_gets_darker() {
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let mut pool = Pool::new(&beach());
+    pool.light(&MOMENTS, 16);
+    for _ in 0..2 {
+        pool.show_earth(&mut words, &layout, 0);
+    }
+    let plain = tint(SCENERY_COLORS[EARTH - 1], MOMENTS[16].light);
+    let still = soil(&words, &layout);
+    assert_eq!(still[0], plain);
+    assert!(still.is_sorted_by(|above, below| above >> 16 >= below >> 16));
+    assert!(still[LINES - 1] >> 16 < plain >> 16);
+
+    // Se lo schermo sale la terra scende con il livello, in due quadri.
+    for _ in 0..2 {
+        pool.show_earth(&mut words, &layout, 32);
+    }
+    let risen = soil(&words, &layout);
+    assert!(risen[..28].iter().all(|colour| *colour == plain));
+    assert_eq!(risen[32..], still[..LINES - 32]);
+
+    // Poi non si scrive più, finché non cambia la luce.
+    words.fill(0);
+    pool.show_earth(&mut words, &layout, 32);
+    assert!(words.iter().all(|word| *word == 0));
+    for _ in 0..3 {
+        pool.light(&MOMENTS, 30);
+    }
+    pool.show_earth(&mut words, &layout, 32);
+    assert!(words.iter().any(|word| *word != 0));
+}
+
 #[test]
 fn given_the_list_when_finding_a_line_of_water_then_its_three_colours_are_there() {
     let (words, layout) = shown(0, 0);
@@ -97,6 +137,7 @@ fn given_a_new_light_when_changing_a_bit_at_a_time_then_it_ends_as_if_done_at_on
     assert_eq!(slow.moment, Some(30));
     assert_eq!(slow.shades, fast.shades);
     assert_eq!(slow.glints, fast.glints);
+    assert_eq!(slow.soil, fast.soil);
 }
 
 #[test]

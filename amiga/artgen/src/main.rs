@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, background, colours_const, creatures, declared_colours, dinoshark,
+    Colour, SUPERSAMPLE, background, colours_const, creatures, declared_colours, dinoshark, dither,
     drawing_const, ground, light, nearest, parse_pam, reduce, rows,
 };
 use dinoshark_core::Food;
@@ -368,6 +368,8 @@ const MOST_LIFT: usize = TILE;
 /// il fondo dello schermo. La metà del cielo è a 6/10 della strada fino all'orizzonte, come nel gioco.
 const HORIZON_LINE: usize = 155;
 const MIDDLE_LINE: usize = 93;
+/// I colori con meno punti di questi non prendono un posto della tavolozza.
+const RARE: u64 = 20;
 /// Una fascia più corta di queste righe va con quella sopra.
 const SHORTEST_BAND: usize = 6;
 
@@ -424,7 +426,8 @@ fn padded(pens: &[usize], palette: Vec<Colour>) -> Vec<Colour> {
 /// in `out`.
 fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
     let tile = f32::from(u16::try_from(TILE).unwrap_or(32));
-    let planes = beach_planes(&Path::new(PIXELLAB).join("beach"))?;
+    let mut planes = beach_planes(&Path::new(PIXELLAB).join("beach"))?;
+    mix_tones(&mut planes)?;
     let noon = light::daylight(0.3, 0.0);
     let composite = background::compose(&planes, BACKGROUND_WIDTH, SCREEN_LINES, 0, |line| {
         sky(noon, line)
@@ -471,8 +474,8 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
         let points = [composite.rows(line..end), behind.rows(end..end + more)].concat();
         let row = indices.len() / BACKGROUND_WIDTH;
         let pens = free_pens(index);
-        let palette =
-            background::quantize(&tally(points.iter().flatten().map(|(c, _)| *c)), pens.len());
+        let counts = tally(points.iter().flatten().map(|(c, _)| *c));
+        let palette = background::quantize(&dither::common(counts, RARE), pens.len());
         indices.extend(
             points
                 .iter()
@@ -568,6 +571,22 @@ fn beach_planes(folder: &Path) -> Result<Vec<background::Plane>, String> {
             })
         })
         .collect()
+}
+
+/// Le tinte piatte dei piani si sfumano mescolando i punti (ADR 0078).
+fn mix_tones(planes: &mut [background::Plane]) -> Result<(), String> {
+    let [clouds, islands, sea, dunes] = planes else {
+        return Err("i piani della spiaggia sono quattro".into());
+    };
+    let water = dither::base_colours(&sea.image);
+    let colours: Vec<Colour> = water.values().copied().chain([0x45_A3B1]).collect();
+    dither::clouds(&mut clouds.image);
+    dither::clouds(&mut islands.image);
+    dither::hills(&mut islands.image);
+    dither::sea(&mut sea.image, &water);
+    dither::sand(&mut dunes.image, &colours);
+    dither::sea(&mut dunes.image, &water);
+    Ok(())
 }
 
 /// Il colore come lo scrive Rust: `0xRR_GGBB`.
