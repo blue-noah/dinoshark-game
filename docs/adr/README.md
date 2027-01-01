@@ -78,3 +78,4 @@
 | [0074](0074-impostazioni-amiga.md) | Su Amiga una pagina di impostazioni dice che cosa si muove e quanto costa |
 | [0076](0076-msx2-con-il-v9968.md) | Dinoshark per MSX2++, con il V9968 e il core in Rust |
 | [0077](0077-colori-del-v9968.md) | Più colori su MSX2++: toni sfumati al posto delle tinte piatte |
+| [0078](0078-dithering-e-copper-su-amiga.md) | Toni sfumati su Amiga: dithering nello sfondo, copper nella terra |
