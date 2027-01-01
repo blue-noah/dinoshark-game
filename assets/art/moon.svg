@@ -1,13 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Una falce di luna sorridente, con un alone leggero. -->
+  <!-- La falce di luna che dorme, ridisegnata da amiga/art/pixellab/moon/moon.png: un punto vale 3 unità (ADR 0085). -->
   <defs>
     <radialGradient id="halo">
-      <stop offset="0.35" stop-color="#fff6d8" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#fff6d8" stop-opacity="0.32"/>
       <stop offset="1" stop-color="#fff6d8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="body" gradientUnits="userSpaceOnUse" cx="50" cy="56" r="52">
+      <stop offset="0" stop-color="#fffbe8"/>
+      <stop offset="0.65" stop-color="#fff1c6"/>
+      <stop offset="1" stop-color="#f3d797"/>
     </radialGradient>
   </defs>
   <circle cx="64" cy="64" r="64" fill="url(#halo)"/>
-  <path d="M78 24 A42 42 0 1 0 98 92 A34 34 0 1 1 78 24 Z" fill="#fff3c4" stroke="#e8d38f" stroke-width="3" stroke-linejoin="round"/>
-  <circle cx="52" cy="58" r="3.5" fill="#8a7a4a"/>
-  <path d="M46 76 Q54 84 64 80" fill="none" stroke="#8a7a4a" stroke-width="3" stroke-linecap="round"/>
+  <!-- La guancia rotonda e il nasino interrompono il bordo interno della falce. -->
+  <path d="M79 25 A42 42 0 1 0 102.5 80.8 C91 86 80 82 74 73 C79 71 79.5 64 73 62.5 C64 50 68 34 79 25 Z" fill="url(#body)" stroke="#dcb674" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="none" stroke="#a87c43" stroke-width="3.6" stroke-linecap="round">
+    <path d="M38 59 Q46.5 69 55 59"/>
+    <path d="M50 80 Q58.5 89 67 80"/>
+  </g>
+  <ellipse cx="37" cy="75" rx="5.6" ry="4" fill="#f6a77c" opacity="0.6"/>
 </svg>

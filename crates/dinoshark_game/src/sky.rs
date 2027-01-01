@@ -19,7 +19,7 @@ pub const SKY_ROWS: u32 = 64;
 const SKY_WIDTH: f32 = 64.0;
 const SKY_Z: f32 = -900.0;
 const SUN_SIZE: f32 = 3.2;
-const MOON_SIZE: f32 = 1.6;
+const MOON_SIZE: f32 = 2.4;
 const STAR_SIZE: f32 = 0.22;
 /// Il riflesso sul mare: stretto e lungo fino alla spiaggia.
 const GLITTER_SIZE: Vec2 = Vec2::new(1.8, 3.2);

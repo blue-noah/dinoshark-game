@@ -1,13 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <!-- La bolla che salva il dinoshark dalla buca: trasparente al centro, con il riflesso. -->
+  <!-- La bolla che salva il dinoshark dalla buca: contorno scuro, vetro azzurro in luce e lilla in ombra, con due
+       riflessi, come quella di amiga/art/effects/effects.py (ADR 0085). -->
   <defs>
-    <radialGradient id="soap" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0.6" stop-color="#bfe6f5" stop-opacity="0.15"/>
-      <stop offset="0.92" stop-color="#d9c6f5" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="#e8f8ff" stop-opacity="0.9"/>
+    <radialGradient id="soap">
+      <stop offset="0.55" stop-color="#d6f1fb" stop-opacity="0.08"/>
+      <stop offset="0.85" stop-color="#bfe6f5" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#d9c6f5" stop-opacity="0.6"/>
     </radialGradient>
+    <linearGradient id="glass" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#a9def0"/>
+      <stop offset="1" stop-color="#a98fd0"/>
+    </linearGradient>
   </defs>
-  <circle cx="96" cy="96" r="88" fill="url(#soap)" stroke="#e8f8ff" stroke-width="6"/>
-  <path d="M44 70 Q54 44 80 32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
-  <circle cx="134" cy="134" r="8" fill="#ffffff"/>
+  <circle cx="96" cy="96" r="90" fill="url(#soap)" stroke="#2b2c4a" stroke-width="4"/>
+  <circle cx="96" cy="96" r="84.5" fill="none" stroke="url(#glass)" stroke-width="7"/>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round">
+    <path d="M37 75 Q46 48 71 35" stroke-width="11"/>
+    <path d="M85 30 L87 29.5" stroke-width="10"/>
+    <path d="M132 153 Q147 143 154 128" stroke-width="6" opacity="0.8"/>
+  </g>
 </svg>

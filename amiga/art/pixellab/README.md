@@ -53,3 +53,7 @@ bosco PixelLab non è riuscito a dividerlo. L'Amiga non li usa ancora.
 
 In `title/` (ADR 0063): `logo.png`, `backdrop.png` e `start.png` sono come sono usciti, il 31 dicembre
 2026. Dei tre `title.py` usa solo il fondale, e disegna da sé le lettere: ne fa i bitplane e le tabelle in `beach/src/art/`; `picture.png` è l'anteprima.
+
+## Il sole, la luna e gli effetti
+
+In `sun/` (ADR 0084), `moon/` ed `effects/` (ADR 0085), ognuno con il suo README.

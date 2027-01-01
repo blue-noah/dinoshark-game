@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- La stellina di quando mangia, da quella di PixelLab dell'Amiga (ADR 0085). È bianca: il gioco le dà il colore del
+       cibo, e il contorno scuro la stacca dal cielo. -->
+  <g stroke-linejoin="round">
+    <path d="M32.0 11.0 L39.3 23.9 L53.9 26.9 L43.9 37.9 L45.5 52.6 L32.0 46.5 L18.5 52.6 L20.1 37.9 L10.1 26.9 L24.7 23.9 Z" fill="#3b3a52" stroke="#3b3a52" stroke-width="15"/>
+    <path d="M32.0 11.0 L39.3 23.9 L53.9 26.9 L43.9 37.9 L45.5 52.6 L32.0 46.5 L18.5 52.6 L20.1 37.9 L10.1 26.9 L24.7 23.9 Z" fill="#ffffff" stroke="#ffffff" stroke-width="7"/>
+  </g>
+</svg>

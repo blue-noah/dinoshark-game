@@ -61,6 +61,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.sun,
         art.moon,
         art.star,
+        art.spark,
         art.puff,
         art.glitter,
     ];
@@ -112,7 +113,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        43 + Place::ALL.len() * (16 * 2 + 2)
+        44 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len() + place.ornaments().len())

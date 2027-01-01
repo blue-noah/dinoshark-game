@@ -1278,20 +1278,7 @@ impl Day {
                 water: false,
             },
         );
-        let sky = self.sky();
-        show_heaven(&mut self.heaven, self.background, sky, &back, 0);
-        let power = glitter::power(sky, moonlight(self.dawn, self.moment));
-        let pace = if self.on(Feature::Glitter) {
-            Pace::All
-        } else {
-            Pace::Turns
-        };
-        self.glitter
-            .show(copper.words(), layout, (sky, power), self.frames, pace);
-        // Dietro al riepilogo l'acqua torna del colore del mattino.
-        if self.dawn.is_some() {
-            self.pool.light(&MOMENTS, 0);
-        }
+        // Gli sprite con i bitplane, prima che il chipset li legga: chi dormiva non resta sopra i cartelli.
         sprites.restore();
         for first in (0..8).step_by(2) {
             sprites.hide(first);
@@ -1324,6 +1311,20 @@ impl Day {
             sprites.show(slot, at, CRITTER_ROWS, place);
         }
         copper::point_sprites(copper.words(), layout, sprites.pointers());
+        let sky = self.sky();
+        show_heaven(&mut self.heaven, self.background, sky, &back, 0);
+        let power = glitter::power(sky, moonlight(self.dawn, self.moment));
+        let pace = if self.on(Feature::Glitter) {
+            Pace::All
+        } else {
+            Pace::Turns
+        };
+        self.glitter
+            .show(copper.words(), layout, (sky, power), self.frames, pace);
+        // Dietro al riepilogo l'acqua torna del colore del mattino.
+        if self.dawn.is_some() {
+            self.pool.light(&MOMENTS, 0);
+        }
     }
 
     /// Mette sullo schermo il quadro già calcolato: scorrimento e sprite insieme, prima che il chipset

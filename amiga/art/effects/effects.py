@@ -1,7 +1,12 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["pillow"]
+# ///
 """Gli effetti della spiaggia sull'Amiga: stelline, spruzzi, bolla, e il dinoshark che dorme (ADR 0065).
 
 Scrive beach/src/art/effects.rs ed effects.bin, con i colori degli sprite, e con --sheet FILE li mostra ingranditi.
-Si lancia da amiga/: python3 art/effects/effects.py [--sheet FILE]
+Stelline, corona d'acqua, cuffia e zeta vengono da PixelLab, in art/pixellab/effects (ADR 0085).
+Si lancia da amiga/: uv run art/effects/effects.py [--sheet FILE]
 """
 import math
 import re
@@ -9,13 +14,36 @@ import subprocess
 import sys
 from pathlib import Path
 
-INK, WHITE, NAVY, SKIN, PINK, RED, MAROON, YELLOW, SHADE, PALE = "1", "3", "4", "5", "6", "7", "8", "a", "d", "e"
+from PIL import Image
+
+INK, WHITE, NAVY, SKIN, RED, MAROON, LILAC, SHADE = "1", "3", "4", "5", "7", "8", "d", "e"
 DRAWINGS = Path("beach/src/art/drawings.rs").read_text()
 
 
 def drawing(name):
     body = re.search(r"\b" + name + r"\b[^=]*= \[(.*?)\];", DRAWINGS, re.S)[1]
     return [list(row) for row in re.findall(r'"([^"]*)"', body)]
+
+
+PIXELLAB = Path("art/pixellab/effects")
+# I colori chiesti a PixelLab, e quelli degli sprite: il giallo delle stelline è quello che si tinge.
+TONES = {
+    (0x32, 0x2C, 0x43): INK, (0xFF, 0xFF, 0xFF): WHITE, (0x34, 0x54, 0x87): NAVY, (0x98, 0xCA, 0xD6): SKIN,
+    (0xD8, 0x32, 0x4A): RED, (0x7A, 0x20, 0x48): MAROON, (0xDD, 0xD8, 0xE8): SHADE, (0xFF, 0xD2, 0x3F): "m",
+}  # fmt: skip
+
+
+def picture(name):
+    """Il disegno `name` di PixelLab, tagliato intorno, ogni punto nel colore più vicino."""
+    image = Image.open(PIXELLAB / f"original-{name}.png").convert("RGBA")
+    image = image.crop(image.getbbox())
+
+    def tone(point):
+        if point[3] < 128:
+            return "."
+        return TONES[min(TONES, key=lambda known: sum((a - b) ** 2 for a, b in zip(known, point)))]
+
+    return [[tone(image.getpixel((x, y))) for x in range(image.width)] for y in range(image.height)]
 
 
 def blank(width, rows):
@@ -34,18 +62,6 @@ def stamp(art, left, top, rows):
                 dot(art, left + x, top + y, colour)
 
 
-def outlined(rows):
-    """Il disegno `rows` con il contorno scuro tutto intorno, un punto più grande per lato."""
-    art = blank(len(rows[0]) + 2, len(rows) + 2)
-    points = [(x + 1, y + 1, c) for y, row in enumerate(rows) for x, c in enumerate(row) if c != "."]
-    for x, y, _ in points:
-        for side, down in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
-            dot(art, x + side, y + down, INK)
-    for x, y, colour in points:
-        dot(art, x, y, colour)
-    return art
-
-
 def around(centre, radius, count, start=90):
     """`count` punti in cerchio, il primo verso l'alto."""
     x, y = centre
@@ -55,8 +71,9 @@ def around(centre, radius, count, start=90):
 
 # --- le stelline di quando mangia: `m` prende il colore del cibo -------------------------------
 STARS = [
-    ["....1....", "...1m1...", "...1m1...", ".111m111.", "1mm333mm1", ".111m111.", "...1m1...", "...1m1...", "....1...."],
-    ["...1...", "..1m1..", ".11m11.", "1mm3mm1", ".11m11.", "..1m1..", "...1..."],
+    picture("stella-0"),
+    # La stellina 15, con il cuore bianco in mezzo.
+    ["....11....", "...1mm1...", ".111mm111.", "1mmm33mmm1", "1mm3333mm1", "11mm33mm11", ".1mmmmmm1.", ".1mm11mm1.", ".111..111."],
     ["..m..", "..m..", "mm3mm", "..m..", "..m.."],
     [".m.", "m3m", ".m."],
 ]
@@ -64,11 +81,11 @@ STARS = [
 
 def burst():
     frames = []
-    for star, radius, fall in ((0, 7, 0), (0, 12, 0), (1, 15, 1), (2, 17, 2), (3, 18, 4)):
+    for star, radius, fall in ((1, 9, 0), (0, 14, 0), (1, 16, 1), (2, 18, 2), (3, 19, 4)):
         art = blank(48, 48)
         for x, y in around((24, 22), radius, 6):
-            half = len(STARS[star]) // 2
-            stamp(art, x - half, y - half + fall, STARS[star])
+            shape = STARS[star]
+            stamp(art, x - len(shape[0]) // 2, y - len(shape) // 2 + fall, shape)
         frames.append(art)
     return frames
 
@@ -77,39 +94,40 @@ def burst():
 DROPS = [["..1..", ".151.", "15351", "15551", ".111."], [".1.", "151", "151", ".1."], ["5", "5"]]
 
 
+def crown(frame):
+    """Un quadro della corona di PixelLab, senza la riga nera su cui poggia e con le goccioline chiare."""
+    rows = picture(f"splash-{frame}")[:-1]
+    art = blank(64, 40)
+    stamp(art, 32 - len(rows[0]) // 2, 38 - len(rows), rows)
+    left = {(x, y) for y in range(40) for x in range(64) if art[y][x] != "."}
+    while left:
+        # I puntini scuri rimasti soli diventano gocce.
+        piece, edge = set(), {left.pop()}
+        while edge:
+            x, y = edge.pop()
+            piece.add((x, y))
+            near = {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & left
+            left -= near
+            edge |= near
+        if all(art[y][x] in (INK, NAVY) for x, y in piece):
+            for x, y in piece:
+                art[y][x] = WHITE if len(piece) > 2 else SKIN
+    return art
+
+
 def splash():
-    frames = []
-    # Per ogni quadro: mezza larghezza e altezza della corona, e le gocce (da dove, quanto in alto).
-    steps = [
-        (7, 9, []),
-        (11, 15, [(-13, 14, 1), (13, 14, 1), (0, 20, 0)]),
-        (14, 11, [(-18, 19, 0), (18, 19, 0), (-7, 24, 1), (7, 24, 1)]),
-        (17, 5, [(-22, 15, 1), (22, 15, 1), (-10, 19, 0), (10, 19, 0)]),
-        (20, 2, [(-24, 6, 2), (24, 6, 2), (-13, 9, 1), (13, 9, 1)]),
-    ]
-    for half, height, drops in steps:
-        art = blank(64, 32)
-        top = {}
+    frames = [crown(frame) for frame in range(5)] + [blank(64, 40)]
+    # Alla base, al posto della riga nera, la schiuma: si allarga, e alla fine resta solo lei.
+    for art, half in zip(frames, (19, 21, 23, 25, 26, 27)):
         for x in range(-half, half + 1):
-            # Bassa in mezzo, alta verso i lati, e lì ricade in fretta: è una corona vista di fronte.
-            side = abs(x) / half
-            lip = 0.4 + 0.6 * (side / 0.72) ** 2 if side < 0.72 else max(0, 1 - ((side - 0.72) / 0.28) ** 1.6)
-            wave = (2 if height > 6 else 0.7) * math.cos(x * math.pi / 3) * (1 - side)
-            top[x] = max(0, round(height * lip + wave))
-        for x, rise in top.items():
-            for up in range(rise + 1):
-                near = min(top.get(x - 1, 0), top.get(x + 1, 0))
-                if (up == rise or up > near) and height > 6:
-                    colour = INK if up > 1 else WHITE
-                elif up >= rise - 2 or up < 2:
-                    colour = WHITE
-                else:
-                    colour = SKIN
-                dot(art, 32 + x, 31 - up, colour)
-        for x, up, kind in drops:
-            shape = DROPS[kind]
-            stamp(art, 32 + x - len(shape[0]) // 2, 31 - up - len(shape) // 2, shape)
-        frames.append(art)
+            dot(art, 32 + x, 39, WHITE)
+            if abs(x) < half - 2:
+                dot(art, 32 + x, 38, WHITE)
+    for x in range(-22, 23):
+        if math.cos(x * math.pi / 9) < 0.1:
+            dot(frames[-1], 32 + x, 37, WHITE)
+    for x, up in ((-25, 6), (25, 6), (-13, 9), (13, 9)):
+        stamp(frames[-1], 32 + x, 39 - up, DROPS[2])
     return frames
 
 
@@ -124,22 +142,28 @@ def bubble():
                 if out(0.5) > 1:
                     continue
                 turn = math.degrees(math.atan2(23.5 - y, x - 23.5)) % 360
+                # Il contorno scuro degli altri disegni, poi il vetro: azzurro in luce, lilla in ombra.
                 if out(-0.5) > 1:
-                    art[y][x] = SKIN if turn < 200 else NAVY
+                    art[y][x] = INK
                 elif out(-1.5) > 1:
-                    art[y][x] = WHITE if turn < 190 else SKIN
+                    art[y][x] = SKIN if turn < 215 else LILAC
+                elif out(-2.5) > 1 and 20 < turn < 200:
+                    art[y][x] = WHITE
         # Il riflesso: un arco spesso in alto a sinistra.
         for turn in range(118, 156):
             for deep in (5, 6):
                 a = math.radians(turn)
                 dot(art, round(23.5 + (wide - deep) * math.cos(a)), round(23.5 - (tall - deep) * math.sin(a)), WHITE)
+        # E uno piccolo in basso a destra, dal lato opposto.
+        for turn in range(308, 328):
+            a = math.radians(turn)
+            dot(art, round(23.5 + (wide - 4) * math.cos(a)), round(23.5 - (tall - 4) * math.sin(a)), SHADE)
         frames.append(art)
-    # Scoppia: resta qualche tratto di vetro che si allontana.
+    # Scoppia: gocce tutto intorno, grandi e piccole.
     pop = blank(48, 48)
-    for turn in range(0, 360, 45):
-        a = math.radians(turn + 22)
-        for far, colour in ((19, WHITE), (20, WHITE), (21, SKIN), (22, SKIN), (23, SKIN)):
-            dot(pop, round(23.5 + far * math.cos(a)), round(23.5 - far * math.sin(a)), colour)
+    for index, (x, y) in enumerate(around((23.5, 23.5), 20, 8, 67)):
+        shape = DROPS[1 - index % 2]
+        stamp(pop, x - len(shape[0]) // 2, y - len(shape) // 2, shape)
     frames.append(pop)
     return frames
 
@@ -180,19 +204,8 @@ def asleep():
     return frames
 
 
-CAP = [
-    "......111111.....",
-    "....1177777711...",
-    "...177777777771..",
-    "..18777777777771.",
-    "..18717777777771.",
-    ".11811eeeeeeeeee1",
-    "1333113333333333e",
-    "13331.1111111111.",
-    "1ee1.............",
-    ".11..............",
-]
-ZEDS = [["33333", "...3.", "..3..", ".3...", "33333"], ["3333", "..3.", ".3..", "3333"]]
+CAP = picture("cuffia-46")
+ZEDS = [picture("stella-46"), picture("stella-37")]
 
 
 def nightcap():
@@ -203,12 +216,12 @@ def nightcap():
 
 def dream():
     frames = []
-    for big, small in ((None, (12, 21)), ((13, 14), None), ((17, 8), (12, 21)), ((22, 1), (14, 15))):
+    for big, small in ((None, (12, 18)), ((13, 12), None), ((18, 5), (9, 18)), ((23, 0), (13, 14))):
         art = blank(48, 28)
         if big:
-            stamp(art, *big, outlined(ZEDS[0]))
+            stamp(art, *big, ZEDS[0])
         if small:
-            stamp(art, *small, outlined(ZEDS[1]))
+            stamp(art, *small, ZEDS[1])
         frames.append(art)
     return frames
 
@@ -269,8 +282,6 @@ def rust():
 
 
 def sheet(path):
-    from PIL import Image
-
     def palette(name):
         body = re.search(name + r"[^=]*= \[(.*?)\];", DRAWINGS, re.S)[1]
         return [None] + [int(x.replace("_", ""), 16) for x in re.findall(r"0x[0-9A-F_]+", body)]
@@ -285,7 +296,7 @@ def sheet(path):
                     if 0 <= left + x < image.width and 0 <= top + y < image.height:
                         image.putpixel((left + x, top + y), (v >> 16, v >> 8 & 255, v & 255))
 
-    page = Image.new("RGB", (5 * 66, 6 * 52), (112, 190, 214))
+    page = Image.new("RGB", (6 * 66, 6 * 52), (112, 190, 214))
     for line, (name, _, frames) in enumerate(EFFECTS):
         for column, frame in enumerate(frames):
             left, top = column * 66 + 1, line * 52 + 2

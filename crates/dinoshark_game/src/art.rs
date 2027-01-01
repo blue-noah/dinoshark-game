@@ -61,6 +61,8 @@ pub struct Art {
     pub sun: Handle<Image>,
     pub moon: Handle<Image>,
     pub star: Handle<Image>,
+    /// La stellina a cinque punte di quando mangia.
+    pub spark: Handle<Image>,
     /// Uno sbuffo di sabbia tondo.
     pub puff: Handle<Image>,
     pub glitter: Handle<Image>,
@@ -395,6 +397,7 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         sun: plain("art/sun.svg"),
         moon: plain("art/moon.svg"),
         star: plain("art/star.svg"),
+        spark: plain("art/spark.svg"),
         puff: plain("art/puff.svg"),
         glitter: plain("art/glitter.svg"),
         // La terra e lo sfondo si caricano con il posto, i cibi e gli animaletti con il livello.

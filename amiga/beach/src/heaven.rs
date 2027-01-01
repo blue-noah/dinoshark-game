@@ -42,9 +42,9 @@ const ARC: i32 = 112;
 /// Di quante righe il sole, già a metà sull'orizzonte, scende ancora all'inizio della notte: una a quadro.
 const SET: u32 = 20;
 /// L'angolo in alto a sinistra della luna sullo schermo.
-const MOON_PLACE: (i32, i32) = (84, 26);
+const MOON_PLACE: (i32, i32) = (82, 24);
 /// Il punto dello schermo sotto al centro della luna.
-pub const MOON_X: i32 = MOON_PLACE.0 + 10;
+pub const MOON_X: i32 = MOON_PLACE.0 + 12;
 /// Le stelle sullo schermo: lontane tra loro e dalla luna, e mai sotto la fascia delle nuvole.
 const STARS: [(i32, i32); 22] = [
     (14, 18),
