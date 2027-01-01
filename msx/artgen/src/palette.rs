@@ -4,7 +4,7 @@
 //! [`SKY`] colori; lo sfondo e la terra hanno i colori dei disegni, tinti dalla luce come sull'Amiga (ADR
 //! 0034). Cambiare ora del giorno è mandare al VDP un'altra tavolozza: i punti non si toccano.
 
-use dinoshark_amiga_beach::art::{HORIZON_LINE, MOMENTS, Moment, SCENERY_COLORS, SPRITE_COLORS};
+use dinoshark_amiga_beach::art::{HORIZON_LINE, MOMENTS, Moment, SCENERY_COLORS};
 use dinoshark_amiga_beach::light::{DAY_STEPS, hazy, mix, sky, tint};
 
 use crate::shade::tone;
@@ -17,12 +17,17 @@ pub const STARS_FIRST: u8 = SKY_FIRST + SKY;
 pub const STARS: u8 = 8;
 /// I colori dello sfondo, nell'ordine in cui si incontrano.
 pub const PICTURE_FIRST: u8 = STARS_FIRST + STARS;
-/// I gruppi da 16 degli sprite, gli ultimi: le scritte, che la luce non tinge, il sole e la luna, lo
-/// scenario, che è anche la terra dello schermo, e le creature.
+/// I gruppi da 16 degli sprite, gli ultimi: il dinoshark, i cibi in due gruppi, le scritte, che la luce non
+/// tinge, il sole e la luna con gli animaletti demoniaci, lo scenario, che è anche l'erba e i ponti dello
+/// schermo, e gli animaletti buoni.
+pub const DINOSHARK: u8 = 9;
+pub const FOODS: [u8; 2] = [10, 11];
 pub const SIGNS: u8 = 12;
 pub const HEAVEN: u8 = 13;
 pub const SCENERY: u8 = 14;
 pub const CREATURES: u8 = 15;
+/// Il primo posto libero nel gruppo del sole e della luna.
+pub const DEMONS_FIRST: u8 = 3;
 
 /// Il gradino del cielo nel punto `(x, line)` del livello: tra un gradino e l'altro i punti si mescolano.
 #[must_use]
@@ -36,9 +41,10 @@ fn sky_colour(moment: Moment, step: u8) -> u32 {
     sky(moment, i32::from(step) * HORIZON_LINE / i32::from(SKY - 1))
 }
 
-/// Le tavolozze in costruzione: i colori dello sfondo con la loro foschia.
+/// Le tavolozze in costruzione: i colori dello sfondo con la loro foschia, e quelli dei gruppi degli sprite che
+/// la luce tinge.
 #[derive(Default)]
-pub struct Picture(Vec<(u32, u32)>);
+pub struct Picture(Vec<(u32, u32)>, Vec<(u8, u8, Vec<u32>)>);
 
 impl Picture {
     /// Il posto del colore `colour` di un piano velato di `haze`.
@@ -57,8 +63,13 @@ impl Picture {
             });
         u8::try_from(index + usize::from(PICTURE_FIRST))
             .ok()
-            .filter(|place| *place < SIGNS << 4)
+            .filter(|place| *place < DINOSHARK << 4)
             .ok_or_else(|| "lo sfondo ha troppi colori".into())
+    }
+
+    /// Dà al gruppo di sprite `set` i colori `colours`, dal posto `first`.
+    pub fn sprites(&mut self, set: u8, first: u8, colours: Vec<u32>) {
+        self.1.push((set, first, colours));
     }
 
     #[must_use]
@@ -87,15 +98,20 @@ impl Picture {
         for (place, (colour, haze)) in self.0.iter().enumerate() {
             out[place + usize::from(PICTURE_FIRST)] = tint(*colour, hazy(moment, *haze));
         }
-        let set = |out: &mut [u32; 256], set: u8, colours: &[u32]| {
-            let first = usize::from(set) * 16 + 1;
+        let set = |out: &mut [u32; 256], set: u8, first: u8, colours: &[u32]| {
+            let first = usize::from(set * 16 + first);
             out[first..first + colours.len()].copy_from_slice(colours);
         };
-        let lit = |colours: [u32; 15]| colours.map(|colour| tint(colour, moment.light));
-        set(&mut out, SIGNS, &SCENERY_COLORS);
-        set(&mut out, HEAVEN, &[moment.rim, moment.disc]);
-        set(&mut out, SCENERY, &lit(SCENERY_COLORS));
-        set(&mut out, CREATURES, &lit(SPRITE_COLORS));
+        let lit = |colours: &[u32]| -> Vec<u32> {
+            let colours = colours.iter();
+            colours.map(|colour| tint(*colour, moment.light)).collect()
+        };
+        set(&mut out, SIGNS, 1, &SCENERY_COLORS);
+        set(&mut out, HEAVEN, 1, &[moment.rim, moment.disc]);
+        set(&mut out, SCENERY, 1, &lit(&SCENERY_COLORS));
+        for (group, first, colours) in &self.1 {
+            set(&mut out, *group, *first, &lit(colours));
+        }
         out
     }
 }

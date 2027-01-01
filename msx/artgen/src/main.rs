@@ -15,6 +15,7 @@ use dinoshark_core::{Difficulty, Food, Level, Species, Tile};
 use dinoshark_msx_artgen::cells::{Backdrop, Cells, map};
 use dinoshark_msx_artgen::palette::{self, Picture};
 use dinoshark_msx_artgen::sheet::{Cut, Sheet};
+use dinoshark_msx_artgen::tones;
 
 const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../amiga/art/pixellab");
 const TITLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art");
@@ -28,6 +29,9 @@ const BANK: usize = 0x4000;
 const CRITTER_STEP: usize = 2;
 const FOOD_STEP: usize = 4;
 const BED_STEP: usize = 4;
+/// I toni di una tinta: gli animaletti sono tre per gruppo di colori, e ne hanno meno.
+const TONES: usize = 5;
+const CRITTER_TONES: usize = 3;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -98,7 +102,7 @@ fn generate(folder: &Path) -> Result<(), String> {
         cells.len(),
         picture.len()
     );
-    sprites(&level, &mut rom)?;
+    sprites(&level, &mut picture, &mut rom)?;
     rom.add(
         "CELLS",
         "Le caselle: una pagina intera, e la lunghezza 0 vale 65536.",
@@ -180,14 +184,18 @@ fn codes<'a>(rows: impl IntoIterator<Item = &'a &'static str>) -> Vec<Vec<u8>> {
     clippy::too_many_lines,
     reason = "un elenco, un gruppo di disegni dopo l'altro"
 )]
-fn sprites(level: &Level, rom: &mut Rom) -> Result<(), String> {
+fn sprites(level: &Level, picture: &mut Picture, rom: &mut Rom) -> Result<(), String> {
     let mut sheet = Sheet::default();
     let mut groups: Vec<(&str, &str, Vec<Vec<Cut>>)> = Vec::new();
 
-    let poses = Pose::ALL
+    let poses: Vec<_> = Pose::ALL.iter().map(|pose| codes(pose.drawing())).collect();
+    let poses = tones::paint(&poses, &SPRITE_COLORS, TONES);
+    let colours = tones::palette(&poses, tones::SET);
+    let poses = poses
         .iter()
-        .map(|pose| sheet.cut(&codes(pose.drawing())))
+        .map(|pose| sheet.cut(&tones::codes(pose, &colours, 1)))
         .collect();
+    picture.sprites(palette::DINOSHARK, 1, colours);
     groups.push(("DINOSHARK", "Le pose del dinoshark.", poses));
 
     let mut species: Vec<Species> = level
@@ -200,14 +208,32 @@ fn sprites(level: &Level, rom: &mut Rom) -> Result<(), String> {
     let mut critters = Vec::new();
     for kind in &species {
         for demonic in [false, true] {
-            critters.extend(
-                critter(*kind, demonic)
-                    .iter()
-                    .step_by(CRITTER_STEP)
-                    .map(|rows| sheet.cut(&codes(*rows))),
-            );
+            let drawings = critter(*kind, demonic);
+            let frames = drawings.iter().step_by(CRITTER_STEP);
+            let frames: Vec<_> = frames.map(|rows| codes(*rows)).collect();
+            critters.push(tones::paint(&frames, &SPRITE_COLORS, CRITTER_TONES));
         }
     }
+    // I buoni e i demoniaci, che si alternano, hanno un gruppo di colori ciascuno.
+    let mut looks = Vec::new();
+    for (demonic, group, first) in [
+        (0, palette::CREATURES, 1),
+        (1, palette::HEAVEN, palette::DEMONS_FIRST),
+    ] {
+        let mine = critters.iter().skip(demonic).step_by(2).flatten();
+        let colours = tones::palette(mine, tones::SET + 1 - usize::from(first));
+        picture.sprites(group, first, colours.clone());
+        looks.push((colours, usize::from(first)));
+    }
+    let critters = critters
+        .iter()
+        .zip(looks.iter().cycle())
+        .flat_map(|(frames, (colours, first))| {
+            let codes = |frame| tones::codes(frame, colours, *first);
+            frames.iter().map(codes)
+        })
+        .map(|codes| sheet.cut(&codes))
+        .collect();
     groups.push((
         "CRITTERS",
         "I quadri degli animaletti: specie per specie, prima i normali e poi i demoniaci.",
@@ -217,10 +243,37 @@ fn sprites(level: &Level, rom: &mut Rom) -> Result<(), String> {
     let mut foods: Vec<Food> = level.foods().iter().map(|(_, food)| *food).collect();
     foods.sort_by_key(|food| food.index());
     foods.dedup();
-    let meals = foods
+    let meals: Vec<_> = foods
         .iter()
-        .flat_map(|food| FOODS[food.index()].iter().step_by(FOOD_STEP));
-    let meals = meals.map(|rows| sheet.cut(&codes(*rows))).collect();
+        .map(|food| {
+            let frames = FOODS[food.index()].iter().step_by(FOOD_STEP);
+            let frames: Vec<_> = frames.map(|rows| codes(*rows)).collect();
+            tones::paint(&frames, &SCENERY_COLORS, TONES)
+        })
+        .collect();
+    let (colours, places) = tones::split(&meals);
+    let looks: Vec<String> = places
+        .iter()
+        .flat_map(|place| vec![palette::FOODS[*place].to_string(); 8 / FOOD_STEP])
+        .collect();
+    let _ = writeln!(
+        rom.source,
+        "/// Il gruppo di colori di ogni quadro dei cibi.\npub static FOOD_LOOKS: [u8; {}] = [{}];",
+        looks.len(),
+        looks.join(", ")
+    );
+    let meals = meals
+        .iter()
+        .zip(&places)
+        .flat_map(|(meal, place)| {
+            meal.iter()
+                .map(|frame| tones::codes(frame, &colours[*place], 1))
+        })
+        .map(|codes| sheet.cut(&codes))
+        .collect();
+    for (set, colours) in palette::FOODS.into_iter().zip(colours) {
+        picture.sprites(set, 1, colours);
+    }
     groups.push(("FOODS", "I quadri dei cibi del livello.", meals));
     let beds = BED
         .iter()
