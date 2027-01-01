@@ -1,7 +1,7 @@
 """Ricompone gli strati di PixelLab nei quattro piani dello sfondo dell'Amiga (ADR 0050).
 
-`python3 planes.py`, da questa cartella, con Pillow: legge `original-layer-*.png` e scrive
-`clouds.png`, `islands.png`, `sea.png` e `dunes.png`, grandi 512 x 256.
+`python3 planes.py`, da questa cartella, con Pillow: legge `original-layer-*.png` e le isole `original-{volcano,hills,meadow}.png` (ADR 0091), e scrive
+`clouds.png`, `islands.png`, `islands-msx.png`, `sea.png` e `dunes.png`, grandi 512 x 256.
 """
 from PIL import Image
 import os
@@ -12,20 +12,57 @@ new=lambda:Image.new('RGBA',(W,256))
 def lay(dst,src,y0,y1,dy):
     dst.alpha_composite(src.crop((0,y0,W,y1)),(0,y0+dy))
 clouds=new(); lay(clouds,L[1],52,93,DY-34)
-far=L[1].copy(); f=far.load()
-# la collina dietro il nuvolone aveva preso il rosa della sua ombra
-for y in range(100,216):
+# Le isole stanno davanti al cielo e dietro al nuvolone, con la riva sull'orizzonte: il punto a sinistra di
+# ognuna, e se va specchiata. Nella fascia ci stanno 13 colori, e sei sono del nuvolone: ogni punto prende il
+# più vicino di questi, e la riva, la cascata e il faro usano le creme della nuvola (ADR 0091).
+SHORE=155
+ISLES=(('meadow',15),('volcano',168),('hills',350))
+CREAM,LIT,ROSE=(0xf7,0xee,0xd9),(0xff,0xff,0xf6),(0xd0,0x7c,0x7e)
+# dove finisce il faro del prato, da sinistra e dall'alto
+MAST=(23,21)
+LAND=((0x45,0x72,0x56),(0x6a,0x96,0x5b),(0x91,0xb4,0x69),(0xc0,0xd7,0x7b),(0xe4,0xa2,0xa2),ROSE,(0x84,0x66,0x50),(0xe9,0xc9,0x8f),CREAM,LIT)
+# le rocce sotto il faro restano di terra, il suo rosso e quello del vulcano sono lo stesso
+ROCK,PAINT,DUST,TOWER=(0xb8,0x8d,0x6c),(0xa4,0x4b,0x47),(0xe0,0xda,0xce),(112,122)
+def lab(c):
+    r,g,b=(pow(v/255,2.2) for v in c)
+    l,m,t=(pow(k,1/3) for k in (.4122*r+.5363*g+.0515*b,.2119*r+.6807*g+.1074*b,.0883*r+.2817*g+.6300*b))
+    return (.2105*l+.7936*m-.0041*t,1.978*l-2.4286*m+.4506*t,.0259*l+.7828*m-.8087*t)
+def tone(c):
+    a=lab(c); return min(LAND,key=lambda k:sum((x-y)**2 for x,y in zip(a,lab(k))))
+def isle(name,mast=False):
+    im=Image.open(D+f'original-{name}.png').convert('RGBA'); im=im.crop(im.getbbox()); k=im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r,g,b,a=k[x,y]
+            # un faro solo in tutto il fondale: dove ce n'è già uno, quello del prato si toglie
+            if name=='meadow' and not mast and x<MAST[0] and y<MAST[1]: a=0
+            # puntini chiari rimasti sul bordo delle colline
+            if (r,g,b)==DUST and not TOWER[0]<=x<TOWER[1]: a=0
+            if (r,g,b)==ROCK: r,g,b=LAND[7]
+            if (r,g,b)==PAINT: r,g,b=ROSE
+            if name=='hills' and y<16 and tone((r,g,b)) in (CREAM,LIT): r,g,b=LAND[3]
+            k[x,y]=tone((r,g,b))+(255,) if a>127 else (0,0,0,0)
+    return im
+islands=new()
+for name,left in ISLES:
+    im=isle(name); islands.alpha_composite(im,(left,SHORE-im.height))
+# Sull'MSX lo sfondo si ripete ogni 256 punti, contati da `START` di msx/artgen/src/cells.rs: lì ci stanno il
+# prato, specchiato e con il suo faro, e il vulcano, che continua dall'altra parte.
+SPAN,START=256,491
+turn=Image.new('RGBA',(SPAN,256))
+for im,left in ((isle('meadow',True).transpose(Image.Transpose.FLIP_LEFT_RIGHT),78),(isle('volcano'),205)):
+    for x in (left,left-SPAN):
+        whole=Image.new('RGBA',(SPAN,256)); whole.paste(im,(x,SHORE-im.height)); turn.alpha_composite(whole)
+small=new()
+for x in range(W): small.paste(turn.crop(((x-START)%SPAN,0,(x-START)%SPAN+1,256)),(x,0))
+# il nuvolone, con due toni d'ombra invece di tre
+cloud=new(); lay(cloud,L[2],60,133,DY); c=cloud.load()
+for y in range(256):
     for x in range(W):
-        r,g,b,a=f[x,y]
-        if a and r>g+4: f[x,y]=(0xaf,0xcd,0xc6,255)
-islands=new(); lay(islands,far,100,128,DY+5); lay(islands,L[2],60,133,DY)
-# un punto scuro isolato sul nuvolone
-p=islands.load()
-for y in range(1,255):
-    for x in range(1,W-1):
-        r,g,b,a=p[x,y]
-        if a and r+g+b<300 and y<130:
-            p[x,y]=p[x+1,y+1] if p[x+1,y+1][3] else (0,0,0,0); print('ripulito',x,y)
+        r,g,b,a=c[x,y]
+        if not a or not 40<=x<177 or y>=142 or r<0xcd or r<=g: c[x,y]=(0,0,0,0)
+        elif (r,g,b)==(0xcd,0xbd,0xc7): c[x,y]=(0xd3,0xcc,0xd6,255)
+islands.alpha_composite(cloud); small.alpha_composite(cloud)
 sea=new(); lay(sea,L[2],133,173,DY)
 # il mare continua sotto le dune
 last=L[2].crop((0,165,W,173))
@@ -68,18 +105,7 @@ dunes=new(); dunes.paste(sea.crop((0,CREST,W,256)),(0,CREST))
 sea.paste((0,0,0,0),(0,CREST+MORE,W,256))
 lay(dunes,n,140,216,DY)
 dunes.paste((0xed,0xbf,0x73,255),(0,216+DY,W,256))
-# Un filo di contrasto dove un piano finisce sull'altro (ADR 0069): i piani si staccano senza toccare
-# il resto. Per restare in 15 colori per fascia le due creme delle
-# conchiglie diventano una.
-NEAR,EDGE,FAR,LIT=(0x9b,0xb5,0xb6),(0x86,0xa5,0xab),{(0xae,0xcc,0xc6),(0xaf,0xcd,0xc6)},(0xca,0xdd,0xd1)
-RED=(0xdf,0x76,0x77)
-i=islands.load(); before=islands.copy().load()
-at=lambda x,y: before[x,y][:3] if before[x,y][3] else None
-for y in range(118,153):
-    for x in range(W):
-        here,above,under=at(x,y),at(x,y-1),at(x,y+1)
-        if here==NEAR and above not in (NEAR,RED): i[x,y]=EDGE+(255,)
-        elif here in FAR and (above is None or under==NEAR): i[x,y]=LIT+(255,)
+# Per restare in 15 colori per fascia le due creme delle conchiglie diventano una.
 FOAM,WATER=(0xf4,0xeb,0xd8),(0x5a,0xb7,0xc1)
 BEACH={(0xed,0xbf,0x73),(0xf5,0xd9,0x9a),(0xf1,0xc8,0x7f)}
 d=dunes.load()
@@ -102,4 +128,4 @@ for x in range(W):
         tone=next((t for end,t in RAMP if far<end),None)
         if tone is None: d[x,y]=sand
         elif tone!=WATER or d[x,y][:3] in BEACH: d[x,y]=tone+(255,)
-for name,im in (('clouds',clouds),('islands',islands),('sea',sea),('dunes',dunes)): im.save(D+name+'.png')
+for name,im in (('clouds',clouds),('islands',islands),('islands-msx',small),('sea',sea),('dunes',dunes)): im.save(D+name+'.png')

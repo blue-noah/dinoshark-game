@@ -20,8 +20,9 @@ use dinoshark_msx_artgen::tones;
 
 const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../amiga/art/pixellab");
 const TITLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art");
-/// I quattro piani della spiaggia, dal più lontano, nell'ordine delle fasce dell'Amiga.
-const PLANES: [&str; 4] = ["clouds", "islands", "sea", "dunes"];
+/// I quattro piani della spiaggia, dal più lontano, nell'ordine delle fasce dell'Amiga. Le isole sono composte
+/// apposta per uno sfondo largo la metà (ADR 0091).
+const PLANES: [&str; 4] = ["clouds", "islands-msx", "sea", "dunes"];
 /// Il primo banco dei dati nella ROM, e la misura di un banco.
 const FIRST_BANK: usize = 4;
 const BANK: usize = 0x4000;

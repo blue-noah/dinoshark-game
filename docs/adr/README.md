@@ -92,3 +92,4 @@
 | [0088](0088-terra-dagli-angoli-tondi.md) | La terra dagli angoli tondi, con qualcosa di sepolto |
 | [0089](0089-riepilogo-della-sera-ridisegnato.md) | Il riepilogo della sera nello stile degli altri disegni |
 | [0090](0090-isole-con-le-casette.md) | Sulla mappa ogni mondo è la casetta di un frutto |
+| [0091](0091-orizzonte-con-il-vulcano.md) | Un orizzonte di isole vere, con il vulcano, su Amiga e MSX |

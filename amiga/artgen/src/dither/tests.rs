@@ -71,13 +71,7 @@ fn given_the_sea_when_mixing_it_then_the_waves_stay_and_each_colour_is_pure_on_i
 }
 
 #[test]
-fn given_hills_and_sand_when_going_down_then_the_far_colour_takes_over() {
-    let (near, far) = HILLS[0];
-    let mut slope = image(4, 200, |_, y| (y > 100).then_some(near));
-    hills(&mut slope);
-    assert_eq!(colour(&slope, 1, 110), Some(near));
-    assert_eq!(colour(&slope, 1, 199), Some(far));
-
+fn given_sand_when_going_down_then_the_warm_colour_takes_over() {
     let mut dune = image(64, 60, |_, y| Some(if y < 20 { WHITE } else { SAND }));
     sand(&mut dune, &[WHITE]);
     assert_eq!(colour(&dune, 0, 20), Some(SAND));
