@@ -72,7 +72,7 @@ fn given_the_game_when_v_or_the_icon_is_pressed_then_the_sound_goes_off_and_on()
     let screen = Screen::new(Vec2::new(800.0, 400.0), SafeArea::default());
     assert!(!muted(&app));
 
-    press(&mut app, window, SOUND_KEY);
+    press(&mut app, window, KeyCode::KeyV);
     assert!(muted(&app));
     touch(&mut app, window, screen.sound_button());
     assert!(!muted(&app));
@@ -99,7 +99,7 @@ fn given_the_icon_when_drawing_it_then_it_sits_top_right_faint_in_the_game_and_s
     assert!(at.x > 8.0 && at.y > 3.0, "{at}");
     assert!((on.color.alpha() - IDLE_ALPHA).abs() < 1e-6);
 
-    press(&mut app, window, SOUND_KEY);
+    press(&mut app, window, KeyCode::KeyV);
     app.insert_resource(TitleScreen::opening());
     app.update();
 

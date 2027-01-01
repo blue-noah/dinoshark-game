@@ -4,16 +4,16 @@
 
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use dinoshark_controls::Action;
 use dinoshark_core::Settings;
 
 use crate::art::Art;
-use crate::map::{MapInput, TOGGLE_KEYS};
+use crate::keys::pressed;
+use crate::map::MapInput;
 use crate::title::TitleScreen;
 use crate::touch::{IDLE_ALPHA, SOUND_BUTTON_SIZE, SafeArea, Screen};
 use crate::view::spawn_camera;
 
-/// Il tasto che spegne e accende il suono: lontano da quelli per camminare, S compresa.
-pub const SOUND_KEY: KeyCode = KeyCode::KeyV;
 /// Sopra la schermata iniziale, la cornice e la mappa.
 const SWITCH_Z: f32 = 610.0;
 
@@ -61,8 +61,8 @@ fn flip_switch(
 ) {
     let screen = input.screen();
     let taps = input.presses().taps;
-    if keys.just_pressed(SOUND_KEY)
-        || (title.is_up() && keys.any_just_pressed(TOGGLE_KEYS))
+    if pressed(&keys, Action::Sound)
+        || (title.is_up() && pressed(&keys, Action::TitleSound))
         || taps.iter().any(|tap| screen.on_sound_button(*tap))
     {
         preferences.0.muted = !preferences.0.muted;

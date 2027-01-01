@@ -9,14 +9,17 @@ use bevy::ecs::system::SystemParam;
 use bevy::input::touch::Touch;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use dinoshark_controls::Action;
 use dinoshark_core::{Horizontal, Intent, Progress, RAINBOW_WORLD, Rainbow, Tally};
 
 use crate::anim::Frame;
 use crate::art::Art;
 use crate::day::{Journey, Paused, PlayerIntent, Totals, WorldChosen};
 use crate::input::read_player_intent;
+use crate::keys::pressed;
 use crate::numbers::{ICON_RATIO, Number, TotalsLine, WriteNumbers};
 use crate::palette::VEIL;
+use crate::quit::{Question, asking};
 use crate::title::{TitleScreen, up};
 use crate::touch::{IDLE_ALPHA, MAP_BUTTON_SIZE, SafeArea, Screen, TouchControls};
 use crate::view::{DINOSHARK_SIZE, spawn_camera};
@@ -31,7 +34,6 @@ const MARGIN: f32 = 0.1;
 pub const DOTS_BETWEEN: u32 = 3;
 /// Davanti a tutto, anche ai comandi touch.
 const MAP_Z: f32 = 600.0;
-pub(crate) const TOGGLE_KEYS: [KeyCode; 1] = [KeyCode::KeyM];
 const TOGGLE_BUTTONS: [GamepadButton; 2] = [GamepadButton::Start, GamepadButton::Select];
 
 /// La mappa: se è aperta e su quale isola sta il dinoshark.
@@ -295,12 +297,12 @@ impl MapInput<'_, '_> {
             .cursor_position()
             .filter(|_| self.mouse.just_pressed(MouseButton::Left));
         Presses {
-            toggle: self.keys.any_just_pressed(TOGGLE_KEYS)
+            toggle: pressed(&self.keys, Action::OpenMap)
                 || self
                     .gamepads
                     .iter()
                     .any(|gamepad| gamepad.any_just_pressed(TOGGLE_BUTTONS)),
-            close: self.keys.just_pressed(KeyCode::Escape),
+            close: pressed(&self.keys, Action::CloseMap),
             taps: self
                 .touches
                 .iter_just_pressed()
@@ -319,10 +321,11 @@ impl Plugin for WorldMapPlugin {
         app.init_resource::<WorldMap>()
             .init_resource::<Totals>()
             .init_resource::<TitleScreen>()
+            .init_resource::<Question>()
             .add_systems(Startup, spawn_map.after(spawn_camera))
             .add_systems(
                 PreUpdate,
-                (use_map.run_if(not(up)), hold_world)
+                (use_map.run_if(not(up)).run_if(not(asking)), hold_world)
                     .chain()
                     .after(read_player_intent)
                     .run_if(resource_exists::<Touches>),
@@ -426,15 +429,16 @@ pub(crate) fn use_map(
     map.set_if_neq(next);
 }
 
-/// Con la mappa aperta, o nella schermata iniziale, la giornata si ferma e i comandi touch si
+/// Con la mappa aperta, nella schermata iniziale, o mentre si chiede se uscire, la giornata si ferma e i comandi touch si
 /// spengono.
 pub(crate) fn hold_world(
     map: Res<WorldMap>,
     title: Res<TitleScreen>,
+    question: Res<Question>,
     mut paused: ResMut<Paused>,
     mut controls: ResMut<TouchControls>,
 ) {
-    let held = map.open || title.is_up();
+    let held = map.open || title.is_up() || question.0;
     paused.set_if_neq(Paused(held));
     if held && !controls.held_off {
         controls.held_off = true;

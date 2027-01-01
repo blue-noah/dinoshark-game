@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 bevy.workspace = true
 dinoshark_core.workspace = true
+dinoshark_controls.workspace = true
 dinoshark_tune.workspace = true
 png.workspace = true
 serde.workspace = true

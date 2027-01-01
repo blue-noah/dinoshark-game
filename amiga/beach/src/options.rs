@@ -317,6 +317,26 @@ impl Page {
     }
 }
 
+/// Disegna in `planes`, che arriva vuoto, la domanda prima di uscire (ADR 0092).
+pub fn paint_question(planes: &mut [u8]) {
+    let mut canvas = Canvas(planes);
+    canvas.rounded(QUESTION_AT, QUESTION_SIZE, PANEL);
+    let left = (SCREEN_WIDTH as usize - 3 * length(QUESTION_TEXT)) / 2;
+    canvas.text(QUESTION_TEXT, (left + 2, 94), 3, INK);
+    canvas.text(QUESTION_TEXT, (left, 92), 3, GOLD);
+    for (key, word, x, pen) in ANSWERS {
+        canvas.rounded((x, 138), (22, 22), pen);
+        canvas.text(key, (x + (22 - 2 * length(key)) / 2, 142), 2, INK);
+        canvas.text(word, (x + 30, 142), 2, PAPER);
+    }
+}
+
+const QUESTION_TEXT: &str = "QUIT?";
+const QUESTION_AT: (usize, usize) = (48, 74);
+const QUESTION_SIZE: (usize, usize) = (224, 104);
+/// Il tasto, la parola, dove comincia e il colore.
+const ANSWERS: [(&str, &str, usize, u8); 2] = [("Y", "YES", 72, GREEN), ("N", "NO", 184, DIM)];
+
 /// I posti della tavolozza. Lo zero è il cielo, che il copper cambia scendendo.
 const PANEL: u8 = 1;
 const BAND: u8 = 2;
@@ -421,6 +441,7 @@ static DIGITS: [Glyph; 10] = [
 ];
 static COMMA: Glyph = glyph(".. .. .. .. .. ## .#");
 static PERCENT: Glyph = glyph("##..## ##.##. ...##. ..##.. .##... .##.## ##..##");
+static QUESTION: Glyph = glyph(".###. ##.## ...## ..##. ..#.. ..... ..#..");
 static ARROW: Glyph = glyph("#... ##.. ###. #### ###. ##.. #...");
 static SPACE: Glyph = glyph("... ... ... ... ... ... ...");
 
@@ -431,6 +452,7 @@ fn letter(byte: u8) -> &'static Glyph {
         b',' => &COMMA,
         b'%' => &PERCENT,
         b'>' => &ARROW,
+        b'?' => &QUESTION,
         _ => &SPACE,
     }
 }

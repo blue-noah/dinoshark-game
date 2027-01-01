@@ -9,9 +9,9 @@ use bevy::sprite::Anchor;
 use bevy::window::PrimaryWindow;
 use dinoshark_core::{Difficulty, Horizontal};
 
-use super::TitleScreen;
 use super::art::{LETTERS, Layer, TitleArt};
 use super::shine;
+use super::{Phase, TitleScreen};
 use crate::anim::{Frame, STRIDE_TILES, pose};
 use crate::art::Art;
 use crate::palette::TITLE_VEIL;
@@ -565,7 +565,7 @@ pub(super) fn clear_scene(
         for root in &root {
             commands.entity(root).despawn();
         }
-    } else if !title.shows_scene() {
+    } else if matches!(title.phase, Phase::Leaving(_)) && !title.shows_scene() {
         for (entity, piece) in &pieces {
             if *piece != Piece::Veil {
                 commands.entity(entity).despawn();
@@ -591,7 +591,9 @@ pub(super) fn animate(
         transform.translation.y = look.at.y;
         transform.rotation = Quat::from_rotation_z(look.turn);
         sprite.custom_size = Some(look.size);
-        sprite.color.set_alpha(look.alpha);
+        // Tornando dal gioco i pezzi aspettano che il velo lo abbia coperto.
+        let seen = *piece == Piece::Veil || title.shows_scene();
+        sprite.color.set_alpha(if seen { look.alpha } else { 0.0 });
         match piece {
             Piece::Dinoshark => {
                 let walk = walk(seconds, stage);

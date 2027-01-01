@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "dinoshark_controls"
+version = "0.1.0"
+
+[[package]]
 name = "dinoshark_core"
 version = "0.1.0"
 dependencies = [
@@ -13,6 +17,7 @@ dependencies = [
 name = "dinoshark_msx"
 version = "0.1.0"
 dependencies = [
+ "dinoshark_controls",
  "dinoshark_core",
 ]
 

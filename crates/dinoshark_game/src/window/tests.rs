@@ -27,7 +27,7 @@ fn mode(app: &App, window: Entity) -> WindowMode {
 
 #[test]
 fn given_a_fullscreen_window_when_f11_is_pressed_then_it_becomes_a_window() {
-    let (mut app, window) = app_with_window(FULLSCREEN, Some(FULLSCREEN_KEY));
+    let (mut app, window) = app_with_window(FULLSCREEN, Some(KeyCode::F11));
 
     app.update();
 
@@ -41,29 +41,4 @@ fn given_a_fullscreen_window_when_another_key_is_pressed_then_it_stays_fullscree
     app.update();
 
     assert_eq!(mode(&app, window), FULLSCREEN);
-}
-
-fn exits(app: &mut App) -> Vec<AppExit> {
-    app.world_mut()
-        .resource_mut::<Messages<AppExit>>()
-        .drain()
-        .collect()
-}
-
-#[test]
-fn given_the_game_when_q_is_pressed_then_it_closes() {
-    let (mut app, _) = app_with_window(FULLSCREEN, Some(QUIT_KEY));
-
-    app.update();
-
-    assert_eq!(exits(&mut app), vec![AppExit::Success]);
-}
-
-#[test]
-fn given_the_game_when_another_key_is_pressed_then_it_keeps_running() {
-    let (mut app, _) = app_with_window(FULLSCREEN, Some(KeyCode::Space));
-
-    app.update();
-
-    assert_eq!(exits(&mut app), vec![]);
 }

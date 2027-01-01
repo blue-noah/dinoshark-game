@@ -22,6 +22,9 @@ SHAPES = {
     "L": ("M0 0V76H38", 38, "M-6 12V2Q-5 -5 1 -6"),
     "E": ("M40 0H0V76H40M0 38H31", 40, "M-6 12V2Q-5 -5 2 -6H12"),
     "M": ("M0 76V0L29 46L58 0V76", 58, "M-6 12V2Q-5 -5 1 -6"),
+    "Q": ("M27 0C63 0 63 76 27 76C-9 76 -9 0 27 0ZM34 54L54 80", 56, ""),
+    "U": ("M0 0V50C0 85 45 85 45 50V0", 45, ""),
+    "?": ("M2 18C4 -7 46 -7 46 18C46 38 24 34 24 52M24 75V76", 46, ""),
 }
 # I buchi delle lettere: li riempie l'inchiostro, perché dentro non resti una scheggia di alone.
 HOLES = {
@@ -111,15 +114,16 @@ def start(note):
     return sheet
 
 
-def word(text):
-    """Una parola piccola per chi sa leggere: crema con il bordo scuro."""
+def word(text, key=None):
+    """Una parola piccola per chi sa leggere: crema con il bordo scuro. Con `key` davanti c'è il tasto."""
 
     def draw(note):
         gap, body = 27, 17
-        width = sum(SHAPES[char][1] for char in text) + gap * (len(text) - 1) + 44
+        start = 110 if key else 0
+        width = start + sum(SHAPES[char][1] for char in text) + gap * (len(text) - 1) + 44
         sheet = Sheet((0, 0, width, 122), note)
         cream = sheet.linear(-8, 84, (0, "#ffffff"), (0.55, "#fff3d6"), (1, "#ffd99a"))
-        x, places = 22, []
+        x, places = start + 22, []
         for char in text:
             places.append((SHAPES[char][0], x))
             x += SHAPES[char][1] + gap
@@ -128,6 +132,12 @@ def word(text):
                 sheet.add(f'<g transform="translate({num(left)} {22 + down})">{stroke(d, INK, body + 16)}</g>')
         for d, left in places:
             sheet.add(f'<g transform="translate({num(left)} 22)">{stroke(d, cream, body)}</g>')
+        if key:
+            d, wide, _ = SHAPES[key]
+            left = num(53 - wide * 0.3)
+            sheet.add(f'<rect x="4" y="13" width="98" height="103" rx="26" fill="{INK}"/>',
+                      f'<rect x="12" y="21" width="82" height="78" rx="19" fill="{cream}"/>',
+                      f'<g transform="translate({left} 37) scale(0.6)">{stroke(d, INK, 20)}</g>')
         return sheet
 
     return draw

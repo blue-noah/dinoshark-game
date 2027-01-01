@@ -57,5 +57,5 @@ In Chrome su un Mac, a 1440×900 con schermo 2x, la schermata va a 60 fotogrammi
 
 - Nel browser la musica comincia al primo tocco o tasto, perché prima l'audio è bloccato: chi comincia
   subito sente solo la fanfara.
-- Cambiare la difficoltà vuol dire riaprire il gioco: non c'è un modo per tornare al titolo.
+- Cambiare la difficoltà voleva dire riaprire il gioco: poi è arrivato Esc, nell'[ADR 0092](0092-esc-torna-al-titolo.md).
 - Una lingua nuova non chiede traduzioni.

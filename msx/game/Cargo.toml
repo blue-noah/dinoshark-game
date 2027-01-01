@@ -21,6 +21,7 @@ core-check = []
 crate-type = ["staticlib"]
 
 [dependencies]
+dinoshark_controls = { path = "../../crates/dinoshark_controls" }
 dinoshark_core = { path = "../../crates/dinoshark_core" }
 
 [lints.rust]
