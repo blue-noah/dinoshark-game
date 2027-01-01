@@ -77,3 +77,4 @@
 | [0073](0073-stack-e-animaletti-amiga.md) | Su Amiga lo stack è nostro e si vedono gli animaletti più vicini |
 | [0074](0074-impostazioni-amiga.md) | Su Amiga una pagina di impostazioni dice che cosa si muove e quanto costa |
 | [0076](0076-msx2-con-il-v9968.md) | Dinoshark per MSX2++, con il V9968 e il core in Rust |
+| [0077](0077-colori-del-v9968.md) | Più colori su MSX2++: toni sfumati al posto delle tinte piatte |

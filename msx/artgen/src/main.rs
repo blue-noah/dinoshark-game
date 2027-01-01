@@ -9,10 +9,10 @@ use std::process::{Command, ExitCode};
 use dinoshark_amiga_artgen::{Image, parse_pam};
 use dinoshark_amiga_beach::LEVEL;
 use dinoshark_amiga_beach::art::{
-    BANDS, BED, FOODS, MOMENTS, Pose, SCENERY_COLORS, SPRITE_COLORS, board, critter, heaven, symbol,
+    BED, FOODS, MOMENTS, Pose, SCENERY_COLORS, SPRITE_COLORS, board, critter, heaven, symbol,
 };
 use dinoshark_core::{Difficulty, Food, Level, Species, Tile};
-use dinoshark_msx_artgen::cells::{Backdrop, Cells, Plane, map};
+use dinoshark_msx_artgen::cells::{Backdrop, Cells, map};
 use dinoshark_msx_artgen::palette::{self, Picture};
 use dinoshark_msx_artgen::sheet::{Cut, Sheet};
 
@@ -74,17 +74,9 @@ fn generate(folder: &Path) -> Result<(), String> {
     let mut picture = Picture::default();
     let level = Level::from_ascii(LEVEL).map_err(|error| format!("{error:?}"))?;
 
-    let planes: Vec<Plane> = PLANES
-        .iter()
-        .zip(BANDS)
-        .map(|(name, band)| {
-            Ok(Plane {
-                image: read_png(&format!("{PIXELLAB}/beach/{name}.png"))?,
-                haze: band.haze,
-            })
-        })
-        .collect::<Result<_, String>>()?;
-    let backdrop = Backdrop::new(&planes, &mut picture)?;
+    let [clouds, islands, sea, dunes] =
+        PLANES.map(|name| read_png(&format!("{PIXELLAB}/beach/{name}.png")));
+    let backdrop = Backdrop::new([clouds?, islands?, sea?, dunes?], &mut picture)?;
     let mut cells = Cells::default();
     for difficulty in Difficulty::ALL {
         let level = difficulty.level(level.clone());
