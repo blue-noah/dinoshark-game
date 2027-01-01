@@ -197,7 +197,7 @@ const PICTURE_SHARE: f32 = 0.26;
 const TOTAL_SHARE: f32 = 0.24;
 const PADDING_SHARE: f32 = 0.07;
 /// Quanto il sole sporge dal cartello: fino al sorriso.
-const SUN_OUT: f32 = 0.6;
+const SUN_OUT: f32 = 0.72;
 
 impl Layout {
     /// I cartelli più grandi che stanno nello schermo sicuro, lontano dal pulsante della mappa.

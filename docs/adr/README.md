@@ -90,3 +90,4 @@
 | [0086](0086-cielo-che-vive.md) | Il sole gira e fa l'occhiolino, la luna respira |
 | [0087](0087-musica-del-giorno.md) | La musica del giorno, in sottofondo, e i suoni che la coprono |
 | [0088](0088-terra-dagli-angoli-tondi.md) | La terra dagli angoli tondi, con qualcosa di sepolto |
+| [0089](0089-riepilogo-della-sera-ridisegnato.md) | Il riepilogo della sera nello stile degli altri disegni |
