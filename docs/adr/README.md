@@ -83,3 +83,4 @@
 | [0079](0079-toni-dei-personaggi-msx.md) | Su MSX2++ i personaggi e i cibi hanno più toni |
 | [0080](0080-ponte-arcobaleno-da-pixellab.md) | Il ponte arcobaleno e le nuvolette ridisegnati, da PixelLab |
 | [0081](0081-amiga-e-msx-nel-browser.md) | Le versioni per Amiga e MSX si giocano nel browser, con emulatori già pronti |
+| [0082](0082-riva-sfumata.md) | La riva della spiaggia è un passaggio, non un contorno |
