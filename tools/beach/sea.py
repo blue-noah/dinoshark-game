@@ -2,6 +2,8 @@
 
 import random
 
+from rig import around, roams, sways
+
 from .kit import WIDTH, Profile, Sheet, num, oval, points, shape, stroke
 
 # Le fasce del quadro, dall'orizzonte in giù: dove cominciano e il loro colore.
@@ -118,5 +120,27 @@ def sea_waves(note):
             if abs(x - 1240) < 70 and y < 60:
                 continue
             sheet.around(x - grown, x + grown, crest(x, top, grown))
-    boat(sheet, 1240, 46)
     return sheet
+
+
+# Dove naviga la barchetta, sul piano delle onde.
+BOAT = (1240, 46)
+
+
+def living(rig):
+    """La barchetta che beccheggia e due gabbiani lontani."""
+    rig.kind("BOAT")
+    rig.piece(rig.drawn(boat, 0, 0), (-31, -41, 25, 15), (0, 4), sways(0.055, 0.17, 0, 0.05))
+    for index in range(2):
+        rig.kind(f"GULLS_{index}")
+        for bird in range(3 - index):
+            x, y, size = (bird - 1) * 46, -(bird % 2) * 15 - 3 * bird, 1 - 0.16 * bird
+            phase = 0.31 * bird + 0.17 * index
+            body = rig.piece(oval(x, y, 3.4 * size, 1.7 * size, "#eef2f8") + oval(x, y + 0.7 * size, 2.4 * size, 0.8 * size, "#b9c6d6"),
+                             around([(x, y)], 4), (x, y), roams(70, 7, 31, phase))
+            for side in (-1, 1):
+                at = lambda *pairs: points([(x + side * dx * size, y + dy * size) for dx, dy in pairs])
+                wing = (shape(f"M{at((0, -1.2))}Q{at((6, -7), (11, -5))}Q{at((16, -4.4), (20, 0))}Q{at((14, -2.4), (10, -2))}Q{at((5, -2), (0, 1))}Z", "#9aa8c0")
+                        + shape(f"M{at((13.5, -4.2))}Q{at((17, -3.4), (20, 0))}Q{at((16, -2.2), (13, -2.1))}Z", "#56647f"))
+                rig.piece(wing, around([(x, y), (x + side * 20 * size, y - 7 * size)], 2), (x, y),
+                          sways(0.3, 0.62 + 0.07 * bird, phase + (0.5 if side < 0 else 0)), body)

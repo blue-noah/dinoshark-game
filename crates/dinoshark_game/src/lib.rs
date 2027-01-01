@@ -23,6 +23,7 @@ pub mod ground;
 pub mod input;
 pub mod keys;
 pub mod level_asset;
+pub mod living;
 pub mod map;
 pub mod numbers;
 pub mod ornament;
@@ -42,7 +43,6 @@ pub mod svg_asset;
 pub mod swallow;
 pub mod title;
 pub mod touch;
-pub mod trees;
 pub mod view;
 pub mod water;
 pub mod weather;
@@ -81,7 +81,7 @@ impl Plugin for GamePlugin {
             shadow::ShadowPlugin,
             frame::FramePlugin,
             swallow::SwallowPlugin,
-            (trees::TreesPlugin, ornament::OrnamentPlugin),
+            (living::LivingPlugin, ornament::OrnamentPlugin),
             weather::WeatherPlugin,
             (
                 feedback::FeedbackPlugin,

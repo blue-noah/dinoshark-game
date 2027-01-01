@@ -11,6 +11,7 @@ use super::*;
 use crate::day::{DayPlugin, Paused};
 use crate::drawing::DrawingPlugin;
 use crate::input::InputPlugin;
+use crate::living::{Living, drawn};
 use crate::map::{WorldMap, WorldMapPlugin};
 use crate::sound::{Music, SoundPlugin};
 use crate::sound_switch::{Preferences, SoundIcon, SoundSwitchPlugin};
@@ -282,6 +283,9 @@ fn given_the_title_when_the_drawings_arrive_then_the_scene_shows_with_its_music_
     }
     assert_eq!(count::<Piece>(&mut app), Piece::all().len());
     assert_eq!(count::<Shine>(&mut app), art::LETTERS + 1);
+    assert_eq!(plants(&mut app), [Visibility::Inherited; 4]);
+    let pieces = 2 * (drawn::TITLE_PALM.len() + drawn::TITLE_FERN.len());
+    assert_eq!(count::<Living>(&mut app), pieces);
     assert_eq!(count::<Music>(&mut app), 1);
     assert!(app.world().resource::<Paused>().0);
 }
@@ -341,6 +345,15 @@ fn given_the_game_when_asking_for_the_title_then_the_veil_covers_it_before_the_s
     assert!(title.shows_scene());
 }
 
+/// Se si vedono le due palme e le due felci, che non hanno uno sprite solo.
+fn plants(app: &mut App) -> Vec<Visibility> {
+    app.world_mut()
+        .query_filtered::<&Visibility, (With<Piece>, Without<Sprite>)>()
+        .iter(app.world())
+        .copied()
+        .collect()
+}
+
 /// Si comincia dal titolo, e si aspetta che se ne vada.
 fn start_playing(app: &mut App, window: Entity) {
     press(app, window, KeyCode::Space);
@@ -367,6 +380,7 @@ fn given_the_game_when_escape_is_pressed_then_the_title_comes_back_and_starts_ag
         .filter(|(piece, sprite)| **piece != Piece::Veil && sprite.color.alpha() > 0.0)
         .count();
     assert_eq!(seen, 0, "sotto il velo si vede ancora il gioco");
+    assert_eq!(plants(&mut app), [Visibility::Hidden; 4]);
     key(&mut app, window, KeyCode::Escape, ButtonState::Released);
     wait_for_scene(&mut app);
 

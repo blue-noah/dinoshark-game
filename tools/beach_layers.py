@@ -9,7 +9,7 @@ giornata la mette il gioco. Rilanciarlo dopo aver cambiato un disegno: `python3 
 
 from pathlib import Path
 
-from beach import palms, sand, sea, sky
+from beach import sand, sea, sky
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "art"
 NOTE = "Generato da tools/beach_layers.py: non modificarlo a mano."
@@ -24,8 +24,6 @@ DRAWINGS = {
     "beach/dunes_back": sand.dunes_back,
     "beach/dunes": sand.dunes,
     "beach/front": sand.front,
-    "beach/palm_trunk": palms.trunk,
-    "beach/palm_crown": palms.crown,
 }
 
 if __name__ == "__main__":

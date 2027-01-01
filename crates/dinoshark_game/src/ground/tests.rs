@@ -31,7 +31,7 @@ fn given_a_day_when_it_then_the_drawings_of_the_next_place_are_loaded_the_next_p
         sand.path().unwrap().to_string(),
         "art/ground/beach/ground_05_b.svg"
     );
-    let dunes = Place::Beach.grove().layer;
+    let dunes = 7;
     assert_eq!(
         art.layer(Place::Beach, dunes).path().unwrap().to_string(),
         "art/beach/dunes_back.svg"
@@ -58,10 +58,10 @@ fn given_a_day_when_it_then_the_drawings_of_the_next_place_are_loaded_the_next_p
     let art = app.world().resource::<Art>();
     assert!(art.has_places(&[Place::Forest]));
     assert_eq!(art.layer(Place::Beach, 0), Handle::default());
-    assert_eq!(art.crown(Place::Beach), Handle::default());
+    assert_eq!(art.grove(Place::Beach, 0), Handle::default());
     assert_eq!(
-        art.crown(Place::Forest).path().unwrap().to_string(),
-        "art/forest/tree_crown.svg"
+        art.grove(Place::Forest, 1).path().unwrap().to_string(),
+        "art/living/oak.svg"
     );
     assert_eq!(
         art.ornament(Place::Forest, 0).path().unwrap().to_string(),

@@ -97,11 +97,6 @@
 <path d="M1218.2 126.4C1216.1 121.6 1239.5 113.8 1258.1 110.6C1276.6 107.3 1304.3 107.1 1329.5 106.9C1354.7 106.7 1388 106.9 1409.3 109.4C1430.6 111.8 1453 116.9 1457.6 121.6C1462.1 126.2 1452.7 133.8 1436.6 137.4C1420.5 141.1 1388.7 143.1 1361 143.5C1333.3 143.9 1294.5 142.7 1270.7 139.9C1246.9 137 1220.3 131.3 1218.2 126.4Z" fill="#5f9f5f"/>
 <path d="M1224 126C1222 122 1244.3 115.7 1262 113C1279.7 110.3 1306 110.2 1330 110C1354 109.8 1385.7 110 1406 112C1426.3 114 1447.7 118.2 1452 122C1456.3 125.8 1447.3 132 1432 135C1416.7 138 1386.3 139.7 1360 140C1333.7 140.3 1296.7 139.3 1274 137C1251.3 134.7 1226 130 1224 126Z" fill="url(#g14)"/>
 <path d="M1240 123C1235 121.5 1262.3 115.8 1280 114C1297.7 112.2 1326 112 1346 112C1366 112 1394.3 112.5 1400 114C1405.7 115.5 1395 119.5 1380 121C1365 122.5 1333.3 122.7 1310 123C1286.7 123.3 1245 124.5 1240 123Z" fill="#6fae92" fill-opacity="0.5"/>
-<path d="M1260 129H1300" fill="none" stroke="#f2fffb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
-<path d="M1306 126H1358" fill="none" stroke="#f2fffb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
-<path d="M1366 130H1402" fill="none" stroke="#f2fffb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
-<path d="M1342 135H1374" fill="none" stroke="#f2fffb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
-<path d="M1404 124H1428" fill="none" stroke="#f2fffb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75"/>
 <ellipse cx="1498" cy="105" rx="56" ry="5" fill="#4f8a55" fill-opacity="0.35"/>
 <path d="M1512 64L1512 40 1523 40 1523 64Z" fill="#a2705a"/>
 <path d="M1510 41L1510 36 1525 36 1525 41Z" fill="#8a5b4c"/>
@@ -131,9 +126,6 @@
 <ellipse cx="1458" cy="104.5" rx="4.5" ry="2.8" fill="#82b965"/>
 <ellipse cx="1528" cy="104.5" rx="7" ry="4.3" fill="#6aa45c"/>
 <ellipse cx="1538" cy="104.5" rx="5" ry="3.1" fill="#82b965"/>
-<ellipse cx="1520" cy="30" rx="4.4" ry="3.8" fill="#ffffff" fill-opacity="0.6"/>
-<ellipse cx="1524" cy="22" rx="6" ry="5.2" fill="#ffffff" fill-opacity="0.42"/>
-<ellipse cx="1531" cy="13" rx="8" ry="7" fill="#ffffff" fill-opacity="0.26"/>
 <use href="#tree2" transform="translate(-0.8 127.9) scale(-1.071 1.071)"/>
 <g transform="translate(2048 0)"><use href="#tree2" transform="translate(-0.8 127.9) scale(-1.071 1.071)"/></g>
 <use href="#tree3" transform="translate(63.8 130.9) scale(-0.935 0.935)"/>

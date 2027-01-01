@@ -4,9 +4,9 @@
 use bevy::prelude::*;
 use dinoshark_core::{Food, Progress, Rainbow};
 
+use crate::living::{Grove, drawn};
 use crate::ornament::{FOREST_ORNAMENTS, Ornament, SNOW_ORNAMENTS};
 use crate::parallax::{BEACH, FOREST, Layer, SNOW};
-use crate::trees::{BEACH_GROVE, FOREST_GROVE, Grove, SNOW_GROVE};
 use crate::weather::Weather;
 
 /// Quanti livelli ha ogni posto: uno per giornata di un mondo.
@@ -131,13 +131,13 @@ impl Place {
         }
     }
 
-    /// Gli alberi che ondeggiano sul piano di dietro.
+    /// Alberi, erba e quant'altro vive nello sfondo.
     #[must_use]
-    pub fn grove(self) -> &'static Grove {
+    pub fn groves(self) -> &'static [Grove] {
         match self {
-            Self::Beach => &BEACH_GROVE,
-            Self::Forest => &FOREST_GROVE,
-            Self::Snow => &SNOW_GROVE,
+            Self::Beach => drawn::BEACH,
+            Self::Forest => drawn::FOREST,
+            Self::Snow => drawn::SNOW,
         }
     }
 

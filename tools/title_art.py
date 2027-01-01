@@ -39,8 +39,6 @@ DRAWINGS = {
     "waves": scenery.waves,
     "boat": scenery.boat,
     "ground": scenery.ground,
-    "palm": scenery.palm,
-    "fern": scenery.fern,
     "sparkle": scenery.sparkle,
 }
 

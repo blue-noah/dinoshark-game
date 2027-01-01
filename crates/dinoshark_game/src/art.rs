@@ -27,9 +27,8 @@ pub struct Art {
     pub nightcap: Handle<Image>,
     pub shadow: Handle<Image>,
     pub frame_corner: Handle<Image>,
-    /// I tronchi e le chiome degli alberi, nello stesso ordine di [`Place::ALL`].
-    pub trunks: Vec<Handle<Image>>,
-    pub crowns: Vec<Handle<Image>>,
+    /// I fogli di alberi, erba e quant'altro vive nello sfondo, nell'ordine di [`Place::groves`].
+    pub groves: Vec<Vec<Handle<Image>>>,
     /// I particolari dello sfondo di ogni posto, nell'ordine di [`Place::ornaments`].
     pub ornaments: Vec<Vec<Handle<Image>>>,
     pub leaf: Handle<Image>,
@@ -254,16 +253,14 @@ impl Art {
         self.grounds.resize(count, Vec::new());
         self.layers.resize(count, Vec::new());
         self.ornaments.resize(count, Vec::new());
-        self.trunks.resize(count, Handle::default());
-        self.crowns.resize(count, Handle::default());
+        self.groves.resize(count, Vec::new());
         for place in Place::ALL {
             let index = place.index();
             if !wanted.contains(&place) {
                 self.grounds[index].clear();
                 self.layers[index].clear();
                 self.ornaments[index].clear();
-                self.trunks[index] = Handle::default();
-                self.crowns[index] = Handle::default();
+                self.groves[index].clear();
             } else if self.grounds[index].is_empty() {
                 // Le luci della terra sono già nel disegno: niente volume calcolato.
                 self.grounds[index] = (0..GROUND_VARIANTS)
@@ -286,9 +283,11 @@ impl Art {
                     .iter()
                     .map(|ornament| on_layer(ornament.path, ornament.layer))
                     .collect();
-                let grove = place.grove();
-                self.trunks[index] = on_layer(grove.trunk_path, grove.layer);
-                self.crowns[index] = on_layer(grove.crown_path, grove.layer);
+                self.groves[index] = place
+                    .groves()
+                    .iter()
+                    .map(|grove| on_layer(grove.sheet, grove.layer))
+                    .collect();
             }
         }
     }
@@ -311,16 +310,10 @@ impl Art {
         self.beds.get(frame).cloned().unwrap_or_default()
     }
 
-    /// Il tronco degli alberi del posto.
+    /// Il foglio `index` di quello che vive nello sfondo del posto.
     #[must_use]
-    pub fn trunk(&self, place: Place) -> Handle<Image> {
-        self.trunks.get(place.index()).cloned().unwrap_or_default()
-    }
-
-    /// La chioma degli alberi del posto.
-    #[must_use]
-    pub fn crown(&self, place: Place) -> Handle<Image> {
-        self.crowns.get(place.index()).cloned().unwrap_or_default()
+    pub fn grove(&self, place: Place, index: usize) -> Handle<Image> {
+        pick(&self.groves, place, index)
     }
 }
 
@@ -447,8 +440,7 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         grounds: Vec::new(),
         layers: Vec::new(),
         ornaments: Vec::new(),
-        trunks: Vec::new(),
-        crowns: Vec::new(),
+        groves: Vec::new(),
         foods: Vec::new(),
         critters: Vec::new(),
     }

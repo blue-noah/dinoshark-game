@@ -5,6 +5,8 @@ import random
 
 from beach.kit import WIDTH, Profile, Sheet, blade, blob, cubic, oval, points, shape, spline, stroke
 
+from rig import around, glimmers, roams, flaps, sways
+
 from . import things
 from .things import CLEARING, POND, put, ridge, row, symbol
 
@@ -154,8 +156,6 @@ def treeline(note):
               shape(blob(lake), water),
               shape(blob([(x - 100, y - 1), (x - 60, y - 10), (x + 6, y - 12), (x + 60, y - 10), (x + 40, y - 3),
                           (x - 30, y - 1)]), "#6fae92", ' fill-opacity="0.5"'))
-    for dx, dy, half in [(-60, 5, 20), (-8, 2, 26), (44, 6, 18), (18, 11, 16), (76, 0, 12)]:
-        sheet.add(stroke(f"M{x + dx - half} {y + dy}H{x + dx + half}", "#f2fffb", 1.5, 0.75))
     things.cabin(sheet, False)
     # Gli alberelli davanti, i cespugli ai loro piedi.
     for x in row(dice, 0, WIDTH, 74):
@@ -180,6 +180,24 @@ def tuft(x, y, size, seed, tones=GRASS, lean=0.0):
               -tall * size * dice.uniform(0.88, 1.1), size * 0.17, side * size * 0.08, tones[min(index // 2, 2)])
         for index, (side, tall) in enumerate(fan)
     )
+
+
+def living_tuft(rig, x, y, size, seed, tones=GRASS, lean=0.0):
+    """Lo stesso ciuffo, un filo per pezzo."""
+    dice = random.Random(seed)
+    fan = [(-0.9, 0.5), (0.9, 0.52), (-0.5, 0.8), (0.5, 0.78), (0.05, 1.0)]
+    for index, (side, tall) in enumerate(fan):
+        root = (x + side * size * 0.14, y)
+        dx = (side * 0.6 + lean + dice.uniform(-0.08, 0.08)) * size
+        dy = -tall * size * dice.uniform(0.88, 1.1)
+        bend = side * size * 0.08
+        # Il filo e la sua nervatura chiara.
+        markup = blade(*root, dx, dy, size * 0.17, bend, tones[min(index // 2, 2)]) + stroke(
+            f"M{points([(root[0] + dx * 0.12, root[1] + dy * 0.12)])}"
+            f"Q{points([(root[0] + dx * 0.5, root[1] + dy * 0.5), (root[0] + dx * 0.8, root[1] + dy * 0.8)])}",
+            "#d3eaa0", size * 0.018, 0.35)
+        rig.piece(markup, around([root, (root[0] + dx, root[1] + dy)], size * 0.14 + 1), root,
+                  sways(0.07 + 0.07 * tall, dice.uniform(0.45, 0.7), dice.random(), 0.14 + 0.18 * tall))
 
 
 def flower(x, y, r, petal, heart="#f7c04a"):
@@ -230,8 +248,6 @@ def meadow_back(note):
         y = BACK(x) + 6
         shade = sheet.radial((0, "#4a8c55", 0.75), (0.6, "#559657", 0.5), (1, "#5f9f55", 0))
         sheet.add(oval(x + 8, y + 5, 150 * size, 17 * size, shade))
-    for x, size in [(90, 17), (430, 20), (560, 16), (900, 19), (1060, 16), (1430, 20), (1540, 16), (1880, 19)]:
-        sheet.add(tuft(x, BACK(x) + 10, size, x))
     for x, r in [(330, 8), (820, 10), (842, 6), (1450, 9), (1890, 10), (1908, 6)]:
         sheet.add(mushroom(sheet, x, BACK(x) + 12 + r, r))
     dice = random.Random(8)
@@ -239,6 +255,23 @@ def meadow_back(note):
         x = dice.uniform(10, WIDTH - 10)
         sheet.add(flower(x, BACK(x) + dice.uniform(9, 34), dice.uniform(2.4, 3.4), ("#ffffff", "#fff0c2", "#f6bccb")[index % 3]))
     return sheet
+
+
+# I ciuffi dei due prati e del primo piano: dove stanno e quanto sono grandi (e quanto pendono).
+BACK_TUFTS = [(90, 17), (430, 20), (560, 16), (900, 19), (1060, 16), (1430, 20), (1540, 16), (1880, 19)]
+FRONT_TUFTS = [(60, 30), (330, 26), (610, 30), (930, 26), (1180, 30), (1470, 26), (1760, 30), (1960, 24)]
+NEAR_TUFTS = [(150, 78, -0.1), (205, 54, 0.2), (690, 70, 0.1), (1130, 80, 0.06), (1076, 52, -0.2), (1650, 74, -0.08),
+              (1706, 50, 0.2)]
+DEEP = ("#2f6650", "#3c7a58", "#4d8d5d")
+PETALS = ("#ffffff", "#fbe79a", "#f3b3c6", "#d5c2f0")
+
+
+def flowers():
+    """I fiori del prato davanti: uno su tre dondola, gli altri sono nel disegno del piano."""
+    dice = random.Random(9)
+    for _ in range(64):
+        x = dice.uniform(12, WIDTH - 12)
+        yield x, FRONT(x) + dice.uniform(12, 150), dice.uniform(3.4, 5)
 
 
 def meadow(note):
@@ -251,37 +284,18 @@ def meadow(note):
         sheet.add(shape(step.area(BOTTOM), sheet.linear(base - 14, base + 60, (0, tone, 0.85), (1, tone, 0.2))),
                   stroke(step.path(0.8), edge, 1.8, 0.45))
     blades(sheet, FRONT, (8, 210), 4, 520, "#b4e08c", "#5c9f4f")
-    for x, size in [(60, 30), (330, 26), (610, 30), (930, 26), (1180, 30), (1470, 26), (1760, 30), (1960, 24)]:
-        sheet.around(x - size, x + size, tuft(x, FRONT(x) + 8, size, x + 1))
-    dice = random.Random(9)
-    for index in range(64):
-        x = dice.uniform(12, WIDTH - 12)
-        sheet.add(flower(x, FRONT(x) + dice.uniform(12, 150), dice.uniform(3.4, 5), ("#ffffff", "#fbe79a", "#f3b3c6", "#d5c2f0")[index % 4]))
+    for index, (x, y, r) in enumerate(flowers()):
+        if index % 3:
+            sheet.add(flower(x, y, r, PETALS[index % 4]))
     for x, r in [(420, 11), (446, 7), (1000, 9), (1330, 11), (1306, 7), (1640, 10), (1860, 8)]:
         sheet.add(mushroom(sheet, x, FRONT(x) + 20 + r, r))
     return sheet
 
 
-def front(note):
-    """Il primo piano, sfocato e in ombra: erba e felci che passano davanti alla terra."""
-    sheet = Sheet((0, 0, WIDTH, 96), note)
-    deep = ("#2f6650", "#3c7a58", "#4d8d5d")
-    for x, size, lean in [(150, 78, -0.1), (205, 54, 0.2), (690, 70, 0.1), (1130, 80, 0.06), (1076, 52, -0.2),
-                          (1650, 74, -0.08), (1706, 50, 0.2)]:
-        sheet.add(tuft(x, 98, size, x, deep, lean), tuft(x + size * 0.2, 100, size * 0.7, x + 7, deep, lean))
-    return sheet
-
-
-def oak_trunk(note):
-    """Il tronco della quercia, che in alto si apre nei rami; la base è al centro del bordo in basso."""
-    sheet = Sheet((-72, -200, 144, 200), note)
+def oak_trunk(sheet):
+    """Il tronco della quercia, con la base in (0, 0); i rami sono pezzi a parte."""
     bark = sheet.linear(0, 0, (0, "#c08c64"), (0.4, "#aa7657"), (1, "#7f5650"), x0=-22, x1=24)
     dark, light = "#805850", "#d5a77a"
-    # I rami stanno dietro: finiscono dentro la chioma.
-    for curve, width in [([(-4, -96), (-14, -126), (-34, -138), (-56, -156)], 15), ([(5, -92), (16, -124), (34, -134), (58, -150)], 15),
-                         ([(0, -100), (-4, -132), (4, -160), (0, -190)], 17)]:
-        d = f"M{points(curve[:1])}C{points(curve[1:])}"
-        sheet.add(stroke(d, dark, width), stroke(d, "#a37254", width - 4))
     body = ("M-44 0C-26 -5 -20 -16 -17 -36C-14 -60 -16 -82 -22 -112L-6 -122L2 -108L10 -122L25 -110C17 -82 14 -60 17 -36"
             "C20 -16 27 -5 46 0C34 2 24 -1 16 -5C12 0 6 2 1 -3C-6 2 -14 1 -18 -4C-26 1 -34 2 -44 0Z")
     sheet.add(shape(body, dark, f' stroke="{dark}" stroke-width="2.4" stroke-linejoin="round"'), shape(body, bark))
@@ -293,33 +307,119 @@ def oak_trunk(note):
     ]:
         sheet.add(stroke(d, tone, width, 0.75))
     sheet.add(oval(1, -52, 4.6, 6.6, "#76504c"), oval(1.8, -51, 2.8, 4.6, "#5f4146"))
-    for x, size in [(-34, 15), (-20, 11), (24, 12), (38, 15)]:
-        sheet.add(tuft(x, 0, size, int(x) + 50))
-    return sheet
 
 
-def oak_crown(note):
-    """La chioma della quercia, attorno al centro: nuvole di foglie, le più chiare davanti in alto."""
-    sheet = Sheet((-168, -140, 336, 280), note)
+# I tre rami: la curva e quanto sono grossi.
+LIMBS = [([(-4, -96), (-14, -126), (-34, -138), (-56, -156)], 15), ([(5, -92), (16, -124), (34, -134), (58, -150)], 15),
+         ([(0, -100), (-4, -132), (4, -160), (0, -190)], 17)]
+# Le nuvole di foglie attorno al centro della chioma, dall'ombra in basso alla luce in alto: ogni fila
+# ha i suoi verdi.
+CANOPY = [
+    (("#2f6a52", "#3b7b58", "#48895a", "#5a9a5c"),
+     [(-70, 56, 44), (-24, 72, 44), (28, 74, 42), (74, 56, 44), (0, 34, 60), (-104, 34, 40), (106, 36, 40)]),
+    (("#38765a", "#479058", "#5fa25a", "#80b963"),
+     [(-118, 4, 40), (120, 8, 38), (-84, 26, 36), (-46, 46, 34), (4, 54, 34), (50, 46, 34), (88, 28, 36)]),
+    (OAK_LEAVES,
+     [(-104, -34, 40), (106, -30, 40), (-66, -4, 38), (-22, 14, 36), (28, 16, 36), (70, -2, 38), (0, -20, 40)]),
+    (("#45865a", "#5f9f5c", "#86bd63", "#b2d977"),
+     [(-72, -64, 40), (76, -62, 40), (-34, -40, 34), (38, -38, 34), (-30, -90, 38), (28, -92, 38), (0, -66, 34)]),
+]
+CANOPY_Y = -196
+
+
+def leaf(x, y, angle, size, fill, rib):
+    """Una foglia sola, attaccata in (x, y) e rivolta verso `angle`, con la nervatura."""
+    dx, dy = size * math.cos(angle), size * math.sin(angle)
+    wide = lambda share, side: (x + dx * share - dy * 0.36 * side, y + dy * share + dx * 0.36 * side)
+    tip = (x + dx, y + dy)
+    return (shape(f"M{points([(x, y)])}C{points([wide(0.2, 1), wide(0.7, 1), tip])}"
+                  f"C{points([wide(0.7, -1), wide(0.2, -1), (x, y)])}Z", fill)
+            + stroke(f"M{points([(x, y)])}L{points([(x + dx * 0.8, y + dy * 0.8)])}", rib, 1.1, 0.8))
+
+
+def living_oak(rig):
+    """La quercia: il tronco fermo, tre rami che si piegano, e sui rami le nuvole di foglie e le foglie sole."""
+    rig.kind("OAK")
     dice = random.Random(77)
-    # Dall'ombra in basso alla luce in alto: ogni fila ha le sue foglie.
-    deep = ("#2f6a52", "#3b7b58", "#48895a", "#5a9a5c")
-    low = ("#38765a", "#479058", "#5fa25a", "#80b963")
-    high = ("#45865a", "#5f9f5c", "#86bd63", "#b2d977")
-    rows = [
-        (deep, [(-70, 56, 44), (-24, 72, 44), (28, 74, 42), (74, 56, 44), (0, 34, 60), (-104, 34, 40), (106, 36, 40)]),
-        (low, [(-118, 4, 40), (120, 8, 38), (-84, 26, 36), (-46, 46, 34), (4, 54, 34), (50, 46, 34), (88, 28, 36)]),
-        (OAK_LEAVES, [(-104, -34, 40), (106, -30, 40), (-66, -4, 38), (-22, 14, 36), (28, 16, 36), (70, -2, 38), (0, -20, 40)]),
-        (high, [(-72, -64, 40), (76, -62, 40), (-34, -40, 34), (38, -38, 34), (-30, -90, 38), (28, -92, 38), (0, -66, 34)]),
-    ]
-    index = 0
-    for tones, clumps in rows:
-        for x, y, r in clumps:
-            index += 1
-            sheet.add(leafy(x + dice.uniform(-5, 5), y + dice.uniform(-4, 4), r * dice.uniform(0.92, 1.08), tones, 200 + index, 9))
-    # Qualche ramo che si intravede.
-    for curve in ([(-30, 66), (-44, 48), (-62, 42), (-76, 30)], [(28, 62), (48, 44), (60, 40), (80, 22)]):
-        sheet.add(stroke(f"M{points(curve[:1])}C{points(curve[1:])}", "#7f5650", 4.5, 0.75))
-        (x, y), _ = cubic(curve, 0.55)
-        sheet.add(leafy(x, y - 6, 15, OAK_LEAVES, int(x) + 300, 3))
+    limbs = []
+    for index, (curve, width) in enumerate(LIMBS):
+        d = f"M{points(curve[:1])}C{points(curve[1:])}"
+        wood = stroke(d, "#805850", width) + stroke(d, "#a37254", width - 4) + stroke(
+            f"M{points([(curve[0][0] - 3, curve[0][1])])}C{points([(px - 3, py) for px, py in curve[1:]])}", "#d5a77a", 1.8, 0.6)
+        limbs.append(rig.piece(wood, around(curve, width / 2 + 4), curve[0], sways(0.022, 0.21 + 0.03 * index, index * 0.37, 0.03)))
+    rig.piece(rig.drawn(oak_trunk), (-47, -124, 49, 5), (0, 0))
+    seed = 200
+    for row, (tones, clumps) in enumerate(CANOPY):
+        for cx, cy, r in clumps:
+            seed += 1
+            x, y = cx + dice.uniform(-5, 5), cy + CANOPY_Y + dice.uniform(-4, 4)
+            r *= dice.uniform(0.92, 1.08)
+            limb = limbs[0 if x < -24 else 1 if x > 24 else 2]
+            # Il perno è il rametto: verso il centro della chioma.
+            twig = (x * 0.45, y + (CANOPY_Y + 40 - y) * 0.5)
+            phase = dice.random()
+            clump = rig.piece(leafy(x, y, r, tones, seed, 9), around([(x, y)], r * 1.14), twig,
+                              sways(0.052 + 0.012 * row, dice.uniform(0.3, 0.46), phase, 0.05), limb)
+            # Le foglie sole spuntano dal bordo, all'infuori, e tremano in fretta.
+            out = math.atan2(y - CANOPY_Y - 20, x)
+            for turn in (-0.5, 0.45) if abs(cx) > 60 or cy < -60 or cy > 50 else ():
+                angle = out + turn + dice.uniform(-0.25, 0.25)
+                root = (x + r * 0.84 * math.cos(angle), y + r * 0.78 * math.sin(angle))
+                size = dice.uniform(13, 17)
+                away = angle + dice.uniform(-0.5, 0.5)
+                end = (root[0] + size * math.cos(away), root[1] + size * math.sin(away))
+                rig.piece(leaf(*root, away, size, tones[2], tones[3]), around([root, end], 7), root,
+                          sways(0.3, dice.uniform(1.0, 1.7), dice.random(), 0.15), clump)
+    for x, size in [(-34, 15), (-20, 11), (24, 12), (38, 15)]:
+        living_tuft(rig, x, 0, size, int(x) + 50)
+
+
+def living_butterfly(rig, name, tone, edge, phase):
+    """Una farfalla vista di lato: le due ali si chiudono sul corpo, e vola a otto sopra i fiori."""
+    rig.kind(name)
+    body = rig.piece(stroke("M0 -5L0 5", "#5c4a52", 1.8) + stroke("M-0.4 -5Q-2 -8 -3.4 -8.6M0.4 -5Q2 -8 3.4 -8.6", "#5c4a52", 0.7),
+                     (-5, -10, 5, 7), (0, 0), roams(95, 26, 17, phase), hour="Day")
+    for side in (-1, 1):
+        wing = (shape(f"M0 -2C{points([(side * 4, -12), (side * 13, -12), (side * 11.5, -4)])}C{points([(side * 11, 0), (side * 5, 1), (0, 1)])}Z", tone,
+                      f' stroke="{edge}" stroke-width="1"')
+                + shape(f"M0 0C{points([(side * 6, 0), (side * 10, 4), (side * 7, 8)])}C{points([(side * 4, 10), (side * 1, 6), (0, 2)])}Z", tone,
+                        f' stroke="{edge}" stroke-width="1"')
+                + oval(side * 8, -6.4, 1.5, 1.5, "#ffffff", 0.85))
+        box = (-15, -13, 1, 11) if side < 0 else (-1, -13, 15, 11)
+        rig.piece(wing, box, (0, 0), flaps(2.3, phase), body, "Day")
+
+
+def living(rig):
+    """Ciuffi, fiori, farfalle e lucciole del prato."""
+    for index, seed in enumerate((91, 331, 611)):
+        rig.kind(f"TUFT_{index}")
+        living_tuft(rig, 0, 0, 28, seed)
+    for index, petal in enumerate(PETALS):
+        rig.kind(f"FLOWER_{index}")
+        # La base è in fondo al gambo.
+        rig.piece(flower(0, -12, 4.3, petal), (-5, -17, 5, 2), (0, 0), sways(0.15, 0.5 + 0.06 * index, index * 0.23, 0.2))
+    living_butterfly(rig, "BUTTERFLY_0", "#fff3c4", "#e0b25c", 0.0)
+    living_butterfly(rig, "BUTTERFLY_1", "#dcd3fb", "#9a89cf", 0.4)
+    glow = rig.sheet.radial((0, "#fffbd0"), (0.22, "#fff08a", 0.9), (0.45, "#e6f06a", 0.3), (1, "#cfee6a", 0))
+    for index in range(2):
+        rig.kind(f"FIREFLIES_{index}")
+        dice = random.Random(40 + index)
+        for turn in range(4):
+            x, y = (turn - 1.5) * 60 + dice.uniform(-20, 20), -dice.uniform(6, 70)
+            way = rig.piece("", (-0.5, -0.5, 0.5, 0.5), (x, y), roams(34, 15, dice.uniform(11, 19), dice.random()), hour="Night")
+            rig.piece(oval(x, y, 9, 9, glow), around([(x, y)], 9), (x, y), glimmers(dice.uniform(0.2, 0.34), dice.random()), way, "Night")
+
+
+def living_front(rig):
+    for index, seed in enumerate((150, 690)):
+        rig.kind(f"NEAR_TUFT_{index}")
+        living_tuft(rig, 0, 0, 76, seed, DEEP)
+        living_tuft(rig, 15, 2, 54, seed + 7, DEEP)
+
+
+def front(note):
+    """Il piano del primo piano: le zolle da cui spuntano i ciuffi, che sono a parte."""
+    sheet = Sheet((0, 0, WIDTH, 96), note)
+    for x, size, _ in NEAR_TUFTS:
+        sheet.add(oval(x, 100, 0.8 * size, 0.14 * size, "#2f6650", 0.9))
     return sheet

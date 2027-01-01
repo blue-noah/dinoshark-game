@@ -191,6 +191,7 @@ impl Plugin for TitlePlugin {
                     pass_time,
                     scene::clear_scene,
                     scene::animate,
+                    scene::settle_plants,
                     shine::sweep.run_if(shows_scene),
                 )
                     .chain()

@@ -96,3 +96,4 @@
 | [0092](0092-esc-torna-al-titolo.md) | I tasti in una tabella sola; Esc torna alla schermata iniziale, Q esce dopo una domanda |
 | [0093](0093-partenza-tranquilla.md) | Una zona tranquilla alla partenza |
 | [0094](0094-acqua-e-bolla-vettoriali.md) | L'acqua nelle buche e una bolla viva, su computer e web |
+| [0095](0095-sfondo-vivo-a-pezzi.md) | Alberi, erba e fumo a pezzi: nello sfondo si muovono rami e foglie, e il vento passa |
