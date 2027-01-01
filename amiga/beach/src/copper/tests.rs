@@ -70,7 +70,7 @@ fn band_colours(band: usize, moment: Moment) -> [u32; 15] {
 fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank() {
     let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
     let moment = MOMENTS[20];
-    light(&mut words, &layout, moment);
+    light(&mut words, &layout, &mut Shades::default(), moment);
 
     let colours = palette(&words);
     assert_eq!(colours[0], crate::light::sky(moment, 0));
@@ -131,7 +131,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
 #[test]
 fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_once() {
     let (mut words, layout) = build(Geometry::new(10, 8), [0; 8]);
-    light(&mut words, &layout, MOMENTS[0]);
+    light(&mut words, &layout, &mut Shades::default(), MOMENTS[0]);
     let list = instructions(&words);
     // La lista aspetta che gli sprite siano pronti, ma finisce la testa prima che servano.
     assert_eq!(list[0], [START << 8 | 0x07, 0xFFFE]);
@@ -221,7 +221,7 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
     let front = Fetch::new(4 * 500);
     let back = backdrop::fetches(500, 1234);
     let moment = MOMENTS[30];
-    light(&mut words, &layout, moment);
+    light(&mut words, &layout, &mut Shades::default(), moment);
     // Lo schermo sale a poco a poco, scende, e salta da un capo all'altro: la stessa lista si
     // riscrive ogni volta.
     let lifts = (0..=MOST_LIFT)
@@ -382,5 +382,30 @@ fn given_the_sky_when_reading_the_list_then_every_line_has_time_to_finish_before
         }
         moves = 0;
         line = i32::from(first >> 8);
+    }
+}
+
+#[test]
+fn given_a_new_light_when_it_comes_in_parts_then_the_sky_changes_all_at_once() {
+    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
+    let (before, after) = (MOMENTS[4], MOMENTS[12]);
+    let mut shades = Shades::default();
+    light(&mut words, &layout, &mut shades, before);
+    let sky = |words: &[u16]| -> Vec<(u16, u16)> {
+        let at = layout.sky.iter().map(|at| usize::from(*at));
+        at.map(|at| (words[at], words[at + 4])).collect()
+    };
+    let old = sky(&words);
+    for part in 0..SKY_PARTS {
+        light_part(&mut words, &layout, &mut shades, after, part);
+        assert!(sky(&words) == old, "parte {part}");
+    }
+    light_part(&mut words, &layout, &mut shades, after, SKY_PARTS);
+    for (line, colour) in (0..).zip(sky(&words)) {
+        assert_eq!(
+            colour,
+            halves(crate::light::sky(after, line)),
+            "riga {line}"
+        );
     }
 }

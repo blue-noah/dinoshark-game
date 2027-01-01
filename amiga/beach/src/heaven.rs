@@ -21,7 +21,7 @@ use crate::view::{BLOCK, Fetch};
 
 /// Le fasce in cui si vede il cielo: le nuvole e le colline.
 pub const BANDS: usize = 2;
-/// I colori delle stelle, dell'alone e del disco nelle tavolozze delle fasce. Le stelle stanno solo
+/// I colori delle stelle, dei raggi del sole e del disco nelle tavolozze delle fasce. Le stelle stanno solo
 /// nella prima. Hanno solo i bit degli ultimi due piani: gli altri due si leggono, per sapere dov'è
 /// il cielo, ma non si scrivono.
 pub const STAR: usize = 0b0100;
@@ -135,7 +135,7 @@ impl Sky {
 }
 
 /// Una riga di una forma, dal bit più alto: i punti del disco, che hanno tutti e due i bit, e quelli del
-/// disco con l'alone.
+/// disco con i raggi.
 type Row = (u32, u32);
 
 /// Le righe vuote sopra e sotto una forma: chi si sposta di poco si cancella da sé.

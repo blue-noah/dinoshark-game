@@ -101,7 +101,12 @@ fn given_a_scrolling_sky_when_showing_the_sun_then_it_stays_still_on_the_screen(
     };
     for (ground, frames) in [(0, 0), (4000, 0), (4000, 1000), (9000, 7000)] {
         show(&mut heaven, &mut planes, Sky::Sun(100, 60), ground, frames);
-        assert_eq!(left(&planes, ground, frames), 100 - 16);
+        // La riga in mezzo al sole, e il suo primo punto.
+        let edge = SUN[SUN.len() / 2].find(|point| point != '.').unwrap();
+        assert_eq!(
+            left(&planes, ground, frames),
+            100 - 16 + i32::try_from(edge).unwrap()
+        );
     }
 }
 
@@ -130,7 +135,9 @@ fn given_the_sun_on_the_horizon_when_drawing_then_the_sea_hides_the_lower_half()
         0,
         0,
     );
-    assert_eq!(2 * count(&planes, DISC), points(&SUN, '2'));
+    let upper = &SUN[..SUN.len() / 2];
+    assert_eq!(count(&planes, DISC), points(upper, '2'));
+    assert_eq!(count(&planes, RIM), points(upper, '1'));
     show(
         &mut heaven,
         &mut planes,

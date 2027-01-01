@@ -363,36 +363,57 @@ fn put(words: &mut [u16], at: usize, colour: u32) {
     words[at + 4] = low;
 }
 
-/// Le parti in cui si dà la luce a una lista, una per quadro: quattro quarti di cielo, lo scenario
-/// con gli sprite, poi una fascia dello sfondo alla volta.
-pub const LIGHT_PARTS: usize = SKY_PARTS + 1 + BANDS.len();
+/// Le parti in cui si dà la luce a una lista, una per quadro: quattro quarti di cielo preparati da parte, il cielo
+/// tutto insieme, lo scenario con gli sprite, poi una fascia dello sfondo alla volta.
+pub const LIGHT_PARTS: usize = FRONT_PART + 1 + BANDS.len();
 const SKY_PARTS: usize = 4;
 /// La parte dello scenario e degli sprite.
-pub const FRONT_PART: usize = SKY_PARTS;
+pub const FRONT_PART: usize = SKY_PARTS + 1;
+
+/// Il cielo del prossimo momento, riga per riga, già nelle due metà dei registri. Calcolarlo è lungo e copiarlo
+/// no: si prepara a pezzi e si mostra tutto insieme, senza uno scalino tra la luce nuova e la vecchia.
+#[derive(Debug)]
+pub struct Shades([(u16, u16); SKY_LINES]);
+
+impl Default for Shades {
+    fn default() -> Self {
+        Self([(0, 0); SKY_LINES])
+    }
+}
 
 /// Dà ai colori della lista la luce del momento `moment`, tutta insieme.
-pub fn light(words: &mut [u16], layout: &Layout, moment: Moment) {
+pub fn light(words: &mut [u16], layout: &Layout, shades: &mut Shades, moment: Moment) {
     for part in 0..LIGHT_PARTS {
-        light_part(words, layout, moment, part);
+        light_part(words, layout, shades, moment, part);
     }
 }
 
 /// Dà ai colori della lista la luce del momento `moment`, solo nella parte `part` di
-/// [`LIGHT_PARTS`]: il cielo di un quarto delle righe, lo scenario e gli sprite, o una fascia dello
-/// sfondo con la sua foschia. Tutto insieme è troppo per un quadro dell'A1200 di serie.
-pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usize) {
+/// [`LIGHT_PARTS`]. Tutto insieme è troppo per un quadro dell'A1200 di serie.
+pub fn light_part(
+    words: &mut [u16],
+    layout: &Layout,
+    shades: &mut Shades,
+    moment: Moment,
+    part: usize,
+) {
     if part < SKY_PARTS {
         let quarter = SKY_LINES / SKY_PARTS;
         let first = part * quarter;
         let lines = i32::try_from(first).unwrap_or(0)..i32::try_from(first + quarter).unwrap_or(0);
-        let mut places = layout.sky[first..first + quarter].iter();
+        let mut places = shades.0[first..first + quarter].iter_mut();
         sky_lines(moment, lines, |high, low| {
-            if let Some(at) = places.next() {
-                let at = usize::from(*at);
-                words[at] = high;
-                words[at + 4] = low;
+            if let Some(place) = places.next() {
+                *place = (high, low);
             }
         });
+    } else if part == SKY_PARTS {
+        for (&(high, low), at) in shades.0.iter().zip(&layout.sky) {
+            if let Some(place) = words.get_mut(usize::from(*at)..=usize::from(*at) + 4) {
+                place[0] = high;
+                place[4] = low;
+            }
+        }
     } else if part == FRONT_PART {
         for (colour, at) in SCENERY_COLORS.into_iter().zip(layout.scenery) {
             put(words, usize::from(at), tint(colour, moment.light));
@@ -400,8 +421,8 @@ pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usiz
         for (colour, at) in SPRITE_COLORS.into_iter().zip(layout.sprites) {
             put(words, usize::from(at), tint(colour, moment.light));
         }
-    } else if let Some(band) = BANDS.get(part - SKY_PARTS - 1) {
-        let index = part - SKY_PARTS - 1;
+    } else if let Some(band) = BANDS.get(part - FRONT_PART - 1) {
+        let index = part - FRONT_PART - 1;
         let light = hazy(moment, band.haze);
         for (colour, at) in BACKGROUND_COLORS[index]
             .into_iter()

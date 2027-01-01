@@ -750,6 +750,8 @@ struct Day {
     moment: Option<usize>,
     /// Il momento verso cui stanno andando i colori, e la prossima parte da cambiare.
     lighting: Option<(usize, usize)>,
+    /// Il cielo che si sta preparando.
+    shades: copper::Shades,
     /// I colori dell'acqua delle buche.
     pool: Pool,
     /// Il sole, la luna e le stelle.
@@ -836,6 +838,7 @@ impl Day {
             night: 0,
             moment: None,
             lighting: None,
+            shades: copper::Shades::default(),
             pool,
             heaven,
             glitter: Glitter::default(),
@@ -1094,7 +1097,13 @@ impl Day {
                 ..MOMENTS[0]
             };
             wait_line_past_colours();
-            copper::light_part(copper.words(), layout, bright, copper::FRONT_PART);
+            copper::light_part(
+                copper.words(),
+                layout,
+                &mut self.shades,
+                bright,
+                copper::FRONT_PART,
+            );
         }
         true
     }
@@ -1165,7 +1174,13 @@ impl Day {
             part
         };
         if part < copper::LIGHT_PARTS {
-            copper::light_part(copper.words(), layout, light::dawn(step), part);
+            copper::light_part(
+                copper.words(),
+                layout,
+                &mut self.shades,
+                light::dawn(step),
+                part,
+            );
             self.dawn = Some((step, part + 1));
         } else if !last {
             self.dawn = Some((step + 1, 0));
@@ -1176,7 +1191,13 @@ impl Day {
             self.renew();
         } else {
             wait_line_past_colours();
-            copper::light_part(copper.words(), layout, MOMENTS[0], copper::FRONT_PART);
+            copper::light_part(
+                copper.words(),
+                layout,
+                &mut self.shades,
+                MOMENTS[0],
+                copper::FRONT_PART,
+            );
             self.wake();
         }
     }
@@ -1512,13 +1533,19 @@ impl Day {
     fn light(&mut self, copper: &mut Memory, layout: &copper::Layout, moment: usize) {
         match self.lighting {
             None if self.moment.is_none() => {
-                copper::light(copper.words(), layout, MOMENTS[moment]);
+                copper::light(copper.words(), layout, &mut self.shades, MOMENTS[moment]);
                 self.moment = Some(moment);
             }
             None if self.moment != Some(moment) => self.lighting = Some((moment, 0)),
             None => {}
             Some((target, part)) => {
-                copper::light_part(copper.words(), layout, MOMENTS[target], part);
+                copper::light_part(
+                    copper.words(),
+                    layout,
+                    &mut self.shades,
+                    MOMENTS[target],
+                    part,
+                );
                 if part + 1 < copper::LIGHT_PARTS {
                     self.lighting = Some((target, part + 1));
                 } else {
