@@ -7,5 +7,6 @@
 /msx/build
 /msx/*/target
 
-# Lo stato locale di wrangler
-.wrangler/
+# Quello che cf installa e costruisce per pubblicare
+/web/cloudflare/.cloudflare/
+/web/cloudflare/node_modules/
