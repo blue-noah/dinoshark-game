@@ -145,8 +145,9 @@ fn given_the_command_line_when_it_says_how_then_the_game_starts_that_way() {
         (b"  GIOCA", Launch::Play(Difficulty::Normal)),
         (b"gioca facile\n", Launch::Play(Difficulty::Easy)),
         (b"gioca difficile\n", Launch::Play(Difficulty::Hard)),
-        (b"prova\n", Launch::Pilot(Difficulty::Normal)),
-        (b"prova facile\n", Launch::Pilot(Difficulty::Easy)),
+        (b"prova\n", Launch::Pilot(Difficulty::Normal, 1)),
+        (b"prova 4\n", Launch::Pilot(Difficulty::Normal, 4)),
+        (b"prova facile\n", Launch::Pilot(Difficulty::Easy, 1)),
         (b"schermata\n", Launch::Watch),
     ];
     for (arguments, launch) in cases {

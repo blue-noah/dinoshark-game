@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use dinoshark_amiga_artgen::Image;
-use dinoshark_amiga_beach::art::BANDS;
+use dinoshark_amiga_beach::art::BEACH;
 use dinoshark_amiga_beach::light::mix;
 
 use crate::shade::{along, blend, tone};
@@ -101,7 +101,7 @@ impl Painter {
         let (plane, colour) = (0..self.planes.len())
             .rev()
             .find_map(|plane| Some((plane, self.colour(plane, x, y)?)))?;
-        let haze = BANDS[plane].haze;
+        let haze = BEACH.bands[plane].haze;
         if plane >= SEA && self.is_water(y, colour) {
             let [first, last] = SEA_LINES;
             let tone = tone(y.saturating_sub(first), last - first, SEA_TONES, (x, y));

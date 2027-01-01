@@ -6,24 +6,25 @@ use super::*;
 use crate::machine::Machine;
 use crate::options::Feature;
 
-const TEXT: &str = "dinoshark 1\nfoods strawberry:3 kiwi:1\ncritters crab:2\nsound off\n";
+const TEXT: &str = "dinoshark 1\ndays 7\nfoods strawberry:3 kiwi:1\ncritters crab:2\nsound off\n";
 
 #[test]
 fn given_a_tally_when_saving_it_then_it_reads_back() {
-    let (tally, settings, choices) = read(TEXT.as_bytes()).unwrap();
+    let saved = read(TEXT.as_bytes()).unwrap();
 
-    assert_eq!(tally.food(Food::Strawberry), 3);
-    assert_eq!(tally.critter(Species::Crab), 2);
-    assert!(settings.muted);
-    assert_eq!(text(&tally, settings, choices), TEXT);
+    assert_eq!(saved.days, 7);
+    assert_eq!(saved.total.food(Food::Strawberry), 3);
+    assert_eq!(saved.total.critter(Species::Crab), 2);
+    assert!(saved.settings.muted);
+    assert_eq!(text(&saved), TEXT);
     let mut choices = Choices::default();
     choices.toggle(Feature::Sky, Machine::new(0, 0));
     for choices in [Choices::default(), choices] {
-        let empty = (Tally::default(), Settings::default(), choices);
-        assert_eq!(
-            read(text(&empty.0, empty.1, empty.2).as_bytes()),
-            Some(empty)
-        );
+        let empty = Saved {
+            choices,
+            ..Saved::default()
+        };
+        assert_eq!(read(text(&empty).as_bytes()), Some(empty));
     }
 }
 
@@ -42,7 +43,12 @@ fn given_the_largest_counts_when_saving_them_then_the_file_fits_what_is_read() {
     for feature in Feature::ALL {
         choices.toggle(feature, Machine::new(0, 0));
     }
-    let all = text(&Tally::from_text(&full), Settings::default(), choices);
+    let all = text(&Saved {
+        days: u32::MAX,
+        total: Tally::from_text(&full),
+        choices,
+        ..Saved::default()
+    });
     assert!(all.len() < MOST_BYTES);
 }
 
@@ -59,12 +65,13 @@ fn given_something_else_or_a_cut_file_when_reading_it_then_there_is_no_tally() {
 }
 
 #[test]
-fn given_a_save_from_before_the_sound_setting_when_reading_it_then_the_sound_is_on() {
-    let old = TEXT.replace("sound off\n", "");
+fn given_a_save_from_an_older_game_when_reading_it_then_the_sound_is_on_and_it_is_the_first_day() {
+    let old = TEXT.replace("sound off\n", "").replace("days 7\n", "");
 
-    let (tally, settings, choices) = read(old.as_bytes()).unwrap();
+    let saved = read(old.as_bytes()).unwrap();
 
-    assert_eq!(tally.food(Food::Strawberry), 3);
-    assert!(!settings.muted);
-    assert_eq!(choices, Choices::default());
+    assert_eq!(saved.total.food(Food::Strawberry), 3);
+    assert!(!saved.settings.muted);
+    assert_eq!(saved.choices, Choices::default());
+    assert_eq!(saved.days, 0);
 }

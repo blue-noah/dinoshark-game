@@ -10,13 +10,14 @@ use alloc::vec;
 use core::ptr::{read_volatile, write_volatile};
 
 use dinoshark_amiga_rt::{arena_used, frames, print};
-use dinoshark_core::{Difficulty, Event, Fixed, Intent, Level, Simulation, Tally};
+use dinoshark_core::{Difficulty, Event, Fixed, Intent, Level, Pit, Simulation, Tally};
 
-use crate::art::{CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, Moment, Pose, critter_frame};
+use crate::art::{Backcloth, CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, Moment, Pose, critter_frame};
 use crate::backdrop;
 use crate::bank::{self, Bank};
 use crate::cast::{Kind, SPRITES, Shown, cast};
 use crate::copper;
+use crate::data;
 use crate::effects::{self, Effect, Effects, Night, Scene};
 use crate::gait::Gait;
 use crate::gallery::{DINOSHARK_WIDTH, ROWS};
@@ -29,13 +30,14 @@ use crate::motion::Motion;
 use crate::options::{Cost, Facts, Feature, Foods};
 use crate::pantry::{Change, Table};
 use crate::pilot::Pilot;
+use crate::place::{self, Place};
 use crate::planes::Geometry;
 use crate::pool::Pool;
 use crate::scoreboard::{self, Board, Evening, Item, Task};
 use crate::sound::Cue;
 use crate::sprite;
 use crate::view::{self, FINE, Fetch, Pacer, camera, fine_point};
-use crate::{LEVEL, TILE};
+use crate::{TILE, planes};
 use crate::{bed, pantry};
 
 mod disk;
@@ -47,10 +49,10 @@ mod stage;
 mod title;
 
 use disk::Disk;
-use loader::Loader;
+use loader::{Loader, Part};
 use paula::Paula;
 use records::Records;
-use stage::{Larder, Stage, Work};
+use stage::{Larder, Spare, Stage, Work};
 use title::Exit;
 
 unsafe extern "C" {
@@ -171,6 +173,11 @@ fn read_cia(address: u32) -> u8 {
 /// Il joystick nella porta 2.
 fn read_stick() -> Stick {
     Stick::read(read_custom(JOY1DAT), read_cia(CIA_A_PRA))
+}
+
+/// Il quadro in cui siamo, contato dalla riga sotto lo schermo.
+fn lines() -> u32 {
+    (beam_line() + FIELD_LINES - BELOW_SCREEN) % FIELD_LINES
 }
 
 /// Aspetta che il pennello arrivi sotto lo schermo, una volta per quadro.
@@ -381,10 +388,6 @@ pub extern "C" fn _start() -> i32 {
 
 /// Tutto il programma.
 extern "C" fn run() -> i32 {
-    let Ok(level) = Level::from_ascii(LEVEL) else {
-        print(b"Dinoshark: unreadable level\n\0", 0, 0);
-        return 20;
-    };
     // SAFETY: l'indirizzo 4 contiene sempre la base di exec.library.
     let exec = unsafe { read_volatile(EXEC_BASE) };
     // SAFETY: OpenLibrary(a1 = nome, d0 = versione) di exec.library.
@@ -396,7 +399,7 @@ extern "C" fn run() -> i32 {
     let launch = Launch::read(&arguments(exec));
     // I conti si leggono prima di prendere lo schermo, quando il sistema è ancora tutto acceso.
     let records = Records::load(Disk::open(exec));
-    let code = show(exec, graphics, launch, &level, records);
+    let code = show(exec, graphics, launch, records);
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
     unsafe { call(exec, CLOSE_LIBRARY, 0, 0, 0, graphics) };
     code
@@ -450,7 +453,7 @@ impl Drop for Takeover {
 ///
 /// Lo schermo del sistema si spegne prima di preparare il nostro: sull'A1200 di serie tutta la
 /// memoria è Chip, e i suoi bitplane lascerebbero al processore pochi cicli per disegnare il livello.
-fn show(exec: u32, graphics: u32, launch: Launch, level: &Level, mut records: Records) -> i32 {
+fn show(exec: u32, graphics: u32, launch: Launch, mut records: Records) -> i32 {
     // SAFETY: le funzioni di graphics.library, con i loro argomenti.
     let old_view = unsafe { read_volatile((graphics + ACTI_VIEW) as *const u32) };
     unsafe {
@@ -460,7 +463,7 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: &Level, mut records: Re
     }
     let mut difficulty = launch.difficulty();
     let outcome = loop {
-        match perform(exec, graphics, (launch, difficulty), level.clone(), records) {
+        match perform(exec, graphics, (launch, difficulty), records) {
             Ok(Some(outcome)) if outcome.titled && !outcome.day.quit => {
                 report(&outcome);
                 // Il resto della partita restituisce qui la sua memoria: serve alla schermata.
@@ -569,13 +572,12 @@ fn perform(
     exec: u32,
     graphics: u32,
     (launch, difficulty): (Launch, Difficulty),
-    level: Level,
     mut records: Records,
 ) -> Result<Option<Outcome>, Trouble> {
     let preparing = frames();
-    let play = !matches!(launch, Launch::Pilot(_));
+    let play = !matches!(launch, Launch::Pilot(..));
     let machine = machine(exec);
-    let mut stage = Stage::new(exec, level, difficulty).ok_or(Trouble::Memory)?;
+    let mut stage = Stage::new(exec, records.days, difficulty).ok_or(Trouble::Memory)?;
     let mut takeover = Takeover::new(exec, graphics);
     let mut screen = None;
     // Si dichiara dopo la memoria in cui legge: se si esce prima, finisce prima lui.
@@ -619,7 +621,6 @@ fn perform(
             Work::Ready => break,
         }
     }
-    drop(loader);
     takeover.hold();
     // SAFETY: AvailMem(d1 = requisiti) di exec.library.
     let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
@@ -627,7 +628,10 @@ fn perform(
     if let Some(screen) = &mut screen {
         screen.forget();
     }
-    let day = Day::new(&mut stage, play, (exec, machine), records, paula);
+    let mut day = Day::new(&mut stage, play, (exec, machine), records, (paula, loader));
+    if let Launch::Pilot(_, days) = launch {
+        day.tour = days;
+    }
     let since = pressed.unwrap_or(preparing);
     let titled = screen.is_some();
     // La schermata iniziale restituisce la sua memoria quando si vede il livello.
@@ -656,11 +660,13 @@ fn play_days(
         mut copper,
         mut layout,
         board_planes,
+        spare,
         ..
     } = stage;
     day.background = background.address;
     day.list = copper.address;
     day.board_planes = board_planes;
+    day.spare = spare;
     day.next = day.plan(geometry, &planes, &sprites, 0);
     day.show(&mut copper, &mut layout, geometry, &mut sprites);
     day.shine(&mut copper, &layout, true);
@@ -682,6 +688,7 @@ fn play_days(
     // Prima il copper e il suono smettono di leggere la memoria, poi la si restituisce.
     day.paula = None;
     drop(takeover);
+    day.spare = None;
     if day.play || day.playing {
         day.records.finish();
     }
@@ -702,9 +709,10 @@ fn start_copper(list: u32) {
     write_custom(COPJMP1, 0);
 }
 
-/// Che cosa c'è in cielo: all'alba lo dice il suo passo, se no la giornata `simulation` e i quadri della
+/// Che cosa c'è nel cielo di `cloth`: all'alba lo dice il suo passo, se no la giornata `simulation` e i quadri della
 /// notte. La luna aspetta che si vedano i suoi colori.
 fn sky(
+    cloth: &Backcloth,
     dawn: Option<(u32, usize)>,
     moment: Option<usize>,
     progress: Fixed,
@@ -712,10 +720,10 @@ fn sky(
     frames: u32,
 ) -> Sky {
     if let Some((step, _)) = dawn {
-        return Sky::of_dawn(step, frames);
+        return Sky::of_dawn(cloth, step, frames);
     }
     let dark = moment.is_some_and(|moment| moment >= light::MOONRISE);
-    Sky::of_day(progress, night, dark, frames)
+    Sky::of_day(cloth, progress, night, dark, frames)
 }
 
 /// Quanto è accesa la luna, da 0 a 256: cresce con gli ultimi momenti della notte e cala con l'alba.
@@ -729,6 +737,12 @@ fn moonlight(dawn: Option<(u32, usize)>, moment: Option<usize>) -> u32 {
     256 * lit / u32::try_from(steps).unwrap_or(1)
 }
 
+/// La luce dei cartelli del riepilogo, che non sono al buio come il livello.
+const BRIGHT: Moment = Moment {
+    light: 0x00FF_FFFF,
+    ..MOMENTS[0]
+};
+
 /// Mette `sky` nello sfondo all'indirizzo `background`, dietro a nuvole e colline, con le fasce lette
 /// come dice `back` e lo schermo salito di `lift` righe. Restituisce se ha disegnato.
 fn show_heaven(
@@ -738,18 +752,91 @@ fn show_heaven(
     back: &[Fetch],
     lift: i32,
 ) -> bool {
-    // SAFETY: `background` è il blocco di Chip dello sfondo, lungo `backdrop::BYTES` e allineato a 8
-    // byte; vive quanto la partita e in quel momento nessun altro ci scrive.
-    let planes = unsafe { core::slice::from_raw_parts_mut(background as *mut u32, heaven::LONGS) };
-    heaven.show(planes, sky, back, lift)
+    heaven.show(backdrop_longs(background), sky, back, lift)
 }
+
+/// I bitplane dello sfondo all'indirizzo `background`.
+fn backdrop_longs<'a>(background: u32) -> &'a mut [u32] {
+    // SAFETY: `background` è uno dei due blocchi di Chip degli sfondi, lungo `backdrop::BYTES` e allineato a 8
+    // byte; vive quanto la partita, e chi lo chiede lo usa subito, uno alla volta.
+    unsafe { core::slice::from_raw_parts_mut(background as *mut u32, heaven::LONGS) }
+}
+
+/// Mette in `place` quello che fa `make`, dopo aver liberato quello che c'era: nell'arena, che è una pila, il nuovo
+/// prende così il posto del vecchio.
+fn remake<T>(place: &mut T, make: impl FnOnce() -> T) {
+    // SAFETY: tra le due righe nessuno guarda `place`, che è preso in prestito qui; se `make` va in panico il
+    // programma si ferma lì, e non lo libera un'altra volta.
+    unsafe {
+        core::ptr::drop_in_place(place);
+        core::ptr::write(place, make());
+    }
+}
+
+/// Quello che si rifà con ogni posto nuovo: il livello e ciò che ne dipende. L'ordine è quello in cui si crea.
+struct World {
+    /// Il livello com'è al mattino.
+    level: Level,
+    /// I cibi mangiati, che nei bitplane non ci sono più o stanno sparendo.
+    erased: alloc::vec::Vec<bool>,
+    effects: Effects,
+    /// I colori dell'acqua delle buche.
+    pool: Pool,
+    /// Il sole, la luna e le stelle.
+    heaven: Heaven,
+    motion: Motion,
+    /// C'è sempre, tranne per un attimo al risveglio (vedi [`Day::renew`]).
+    simulation: Option<Simulation>,
+}
+
+impl World {
+    /// Il mondo di `level`, già alla sua difficoltà, con lo sfondo `cloth` nei bitplane `background`.
+    fn new(
+        level: Level,
+        difficulty: Difficulty,
+        cloth: &'static Backcloth,
+        background: &[u32],
+    ) -> Self {
+        let erased = vec![false; level.foods().len()];
+        let effects = Effects::new(&level);
+        let pool = Pool::new(&level);
+        let heaven = Heaven::new(cloth, background);
+        // Prima della giornata: l'arena è una pila, e la giornata si rifà ogni mattina.
+        let mut motion = Motion::new(level.critters().len());
+        let simulation = Simulation::new(level.clone(), difficulty.tuning());
+        motion.remember(&simulation);
+        Self {
+            level,
+            erased,
+            effects,
+            pool,
+            heaven,
+            motion,
+            simulation: Some(simulation),
+        }
+    }
+}
+
+/// Il viaggio verso il posto di domani, di notte (ADR 0096).
+struct Travel {
+    /// La giornata di domani, contata dalla prima.
+    days: u32,
+    /// Il prossimo pezzo da preparare.
+    part: usize,
+    /// Il livello che si sta dipingendo, con le sue buche.
+    painting: Option<(Level, alloc::vec::Vec<Pit>)>,
+    /// È tutto pronto.
+    ready: bool,
+}
+
+/// I byte dei bitplane del livello che si puliscono insieme.
+const WIPE_BYTES: usize = 4096;
+/// Dopo questa riga, contata da sotto lo schermo, non si prepara un altro pezzo del posto di domani.
+const LAST_PIECE: u32 = 150;
 
 /// La giornata in corso, ciò che si è già disegnato di lei, e i conti di tutte.
 struct Day {
-    /// C'è sempre, tranne per un attimo al risveglio (vedi [`Day::renew`]).
-    simulation: Option<Simulation>,
-    /// Il livello com'è al mattino.
-    level: Level,
+    world: World,
     difficulty: Difficulty,
     pilot: Pilot,
     /// Qualcuno ha toccato il joystick: da lì in poi gioca lui, non il pilota automatico.
@@ -761,11 +848,7 @@ struct Day {
     larder: Larder,
     starved: bool,
     pacer: Pacer,
-    motion: Motion,
-    /// I cibi mangiati, che nei bitplane non ci sono più o stanno sparendo.
-    erased: alloc::vec::Vec<bool>,
     table: Table,
-    effects: Effects,
     facing_right: bool,
     gait: Gait,
     frames: u32,
@@ -781,16 +864,20 @@ struct Day {
     lighting: Option<(usize, usize)>,
     /// Il cielo che si sta preparando.
     shades: copper::Shades,
-    /// I colori dell'acqua delle buche.
-    pool: Pool,
-    /// Il sole, la luna e le stelle.
-    heaven: Heaven,
-    /// Il loro riflesso sul mare.
+    /// Il riflesso del sole e della luna sul mare.
     glitter: Glitter,
     ticks: u32,
     exec: u32,
     /// La lista del copper, in Chip.
     list: u32,
+    /// Il disco, per leggere il posto di domani, la memoria dove va e a che punto è.
+    loader: Loader,
+    spare: Option<Spare>,
+    travel: Option<Travel>,
+    /// Se gli altri processi sono fermi: di notte no, perché si legge il disco.
+    alone: bool,
+    /// Le giornate che gioca il pilota automatico prima di smettere.
+    tour: u32,
     /// Le giornate arrivate al letto, e il quadro in cui è cominciata quella in corso.
     days: u32,
     morning: u32,
@@ -801,6 +888,8 @@ struct Day {
     /// I quadri in più passati a salvare, con lo schermo fermo, e se in questo quadro si è salvato.
     saving: u32,
     saved: bool,
+    /// C'è da salvare, appena il disco è libero.
+    unsaved: bool,
     /// I quadri persi perché il lavoro non è finito in tempo.
     lost: u32,
     /// Quanto è costato giocare da quando si sono chiuse le impostazioni, e i quadri passati lì dentro.
@@ -809,6 +898,8 @@ struct Day {
     /// Il riepilogo della sera: i suoi bitplane, se c'è memoria, che cosa ci va e a che punto è.
     board_planes: Option<Memory>,
     board: Option<Board>,
+    /// I conti prima di oggi e quelli di oggi, per rifare il riepilogo.
+    tallies: (Tally, Tally),
     painted: usize,
     evening: Option<Evening>,
     evening_busiest: u32,
@@ -835,24 +926,15 @@ impl Day {
         play: bool,
         (exec, machine): (u32, Machine),
         records: Records,
-        mut paula: Option<Paula>,
+        (mut paula, loader): (Option<Paula>, Loader),
     ) -> Self {
         if let Some(paula) = &mut paula {
             paula.band.start_day();
         }
-        let (level, difficulty) = (stage.level().clone(), stage.difficulty);
-        let erased = vec![false; level.foods().len()];
-        let effects = Effects::new(&level);
-        let pool = Pool::new(&level);
-        let heaven = Heaven::new(stage.background.longs());
-        // Prima della giornata: l'arena è una pila, e la giornata si rifà ogni mattina.
-        let mut motion = Motion::new(level.critters().len());
-        let simulation = Simulation::new(level.clone(), difficulty.tuning());
-        motion.remember(&simulation);
+        let difficulty = stage.difficulty;
+        let (level, background) = (stage.level().clone(), stage.background.longs());
         Self {
-            simulation: Some(simulation),
-            motion,
-            level,
+            world: World::new(level, difficulty, stage.layout.cloth, background),
             difficulty,
             pilot: Pilot::default(),
             playing: false,
@@ -861,9 +943,7 @@ impl Day {
             starved: stage.starved,
             larder: stage.larder.take(),
             pacer: Pacer::default(),
-            erased,
             table: Table::default(),
-            effects,
             facing_right: true,
             gait: Gait::default(),
             frames: 0,
@@ -873,23 +953,28 @@ impl Day {
             moment: None,
             lighting: None,
             shades: copper::Shades::default(),
-            pool,
-            heaven,
             glitter: Glitter::default(),
             ticks: 0,
             exec,
             list: 0,
+            loader,
+            spare: None,
+            travel: None,
+            alone: true,
+            tour: 1,
             days: 0,
             morning: 0,
             records,
             paula,
             saving: 0,
             saved: false,
+            unsaved: false,
             lost: 0,
             cost: Cost::default(),
             away: 0,
             board_planes: None,
             board: None,
+            tallies: (Tally::default(), Tally::default()),
             painted: 0,
             evening: None,
             evening_busiest: 0,
@@ -905,13 +990,20 @@ impl Day {
     }
 
     fn meals(&self) -> u32 {
-        let meal = self.simulation.as_ref().map_or(0, |day| day.meal().len());
+        let meal = self
+            .world
+            .simulation
+            .as_ref()
+            .map_or(0, |day| day.meal().len());
         u32::try_from(meal).unwrap_or(0)
     }
 
     /// Il dinoshark è arrivato al letto.
     fn over(&self) -> bool {
-        self.simulation.as_ref().is_some_and(Simulation::day_over)
+        self.world
+            .simulation
+            .as_ref()
+            .is_some_and(Simulation::day_over)
     }
 
     /// Gioca un quadro alla volta: da solo una giornata, con un giocatore una dopo l'altra finché non
@@ -967,6 +1059,9 @@ impl Day {
                 self.cost.lost += extra;
             }
             before = Some(now);
+            if !self.alone {
+                self.loader.poll();
+            }
             let ticks = self.pacer.ticks();
             if self.evening.is_some() {
                 self.draw_board(copper, layout, sprites);
@@ -987,7 +1082,9 @@ impl Day {
                 true
             } else if self.evening.is_some() {
                 self.rest();
-                self.watch_board(stick.fire || stick.up)
+                let watching = self.watch_board(stick.fire || stick.up);
+                let prepared = self.prepare(geometry, planes);
+                watching || !prepared
             } else {
                 self.live(ticks, stick, sprites);
                 self.fall_asleep(copper, layout)
@@ -996,23 +1093,188 @@ impl Day {
             self.wind += u32::from(self.on(Feature::Clouds));
             if !sleeping {
                 // Il pilota automatico fa vedere una giornata sola.
-                if !(self.play || self.playing) {
+                if !self.goes_on() {
                     break;
                 }
+                self.arrive(copper, layout, geometry, sprites);
                 self.dawn = Some((1, 0));
             }
             if self.evening.is_none() {
                 // Il prossimo quadro mostra questo punto tra gli ultimi due passi.
                 self.next = self.plan(geometry, planes, sprites, self.pacer.part());
             }
-            let lines = (beam_line() + FIELD_LINES - BELOW_SCREEN) % FIELD_LINES;
+            let lines = lines();
             busiest = busiest.max(lines);
             self.cost.add(lines);
             if self.evening.is_some() {
                 self.evening_busiest = self.evening_busiest.max(lines);
             }
         }
+        // La memoria in cui legge il disco sta per tornare al sistema.
+        self.loader.stop();
+        self.hold();
         busiest
+    }
+
+    /// Se dopo questa giornata ce n'è un'altra.
+    fn goes_on(&self) -> bool {
+        self.play || self.playing || self.days < self.tour
+    }
+
+    /// Ferma gli altri processi.
+    fn hold(&mut self) {
+        if !self.alone {
+            // SAFETY: Forbid di exec.library: qui non c'è niente in viaggio verso il disco.
+            unsafe { call(self.exec, FORBID, 0, 0, 0, 0) };
+            self.alone = true;
+        }
+    }
+
+    /// Fa ripartire gli altri processi: serve al disco.
+    fn release(&mut self) {
+        if self.alone {
+            // SAFETY: Permit di exec.library, in coppia con il Forbid di [`Takeover::hold`] o di [`Day::hold`].
+            unsafe { call(self.exec, PERMIT, 0, 0, 0, 0) };
+            self.alone = false;
+        }
+    }
+
+    /// Comincia a leggere dal disco il posto di domani, se c'è la memoria e se domani si gioca (ADR 0096).
+    /// Il livello si ridipinge dietro al riepilogo: senza riepilogo si resta dove si è.
+    fn set_out(&mut self) {
+        let Some(spare) = self
+            .spare
+            .as_ref()
+            .filter(|_| self.goes_on() && self.board_planes.is_some() && !self.loader.failed())
+        else {
+            return;
+        };
+        let to = spare.background + u32::try_from(backdrop::SOURCE_AT).unwrap_or(0);
+        let days = self.records.days;
+        self.release();
+        let section = data::background(Place::of_day(days));
+        self.loader.ask(Part::Background, section, to);
+        let foods = Place::of_day(days).menu();
+        self.larder.ask(foods, &mut self.loader);
+        self.travel = Some(Travel {
+            days,
+            part: 0,
+            painting: None,
+            ready: false,
+        });
+    }
+
+    /// Nel tempo che avanza dietro al riepilogo prepara il posto di domani, e salva quando il disco è libero.
+    /// Restituisce se si può andare avanti.
+    fn prepare(&mut self, geometry: Geometry, planes: &mut Memory) -> bool {
+        if self.unsaved && !self.loader.reading() {
+            self.unsaved = false;
+            self.save();
+            return false;
+        }
+        let Some(travel) = &mut self.travel else {
+            return !self.unsaved;
+        };
+        if self.loader.failed() {
+            // Il dischetto non c'è più: domani si resta qui. Del livello non si è ancora toccato niente.
+            self.travel = None;
+            return !self.unsaved;
+        }
+        let Some(spare) = &self.spare else {
+            return true;
+        };
+        if !(self.loader.has(Part::Background) && self.loader.has(Part::Moving)) {
+            return false;
+        }
+        let wipes = geometry.bytes().div_ceil(WIPE_BYTES);
+        while !travel.ready && lines() < LAST_PIECE {
+            let part = travel.part;
+            travel.part += 1;
+            if part < backdrop::PARTS {
+                let longs = backdrop_longs(spare.background);
+                // SAFETY: gli stessi byte, visti uno per uno.
+                let bytes = unsafe {
+                    core::slice::from_raw_parts_mut(longs.as_mut_ptr().cast(), backdrop::BYTES)
+                };
+                backdrop::paint_part(bytes, part);
+            } else if part < backdrop::PARTS + wipes {
+                let start = (part - backdrop::PARTS) * WIPE_BYTES;
+                let end = (start + WIPE_BYTES).min(geometry.bytes());
+                planes.bytes()[start..end].fill(0);
+            } else if let Some((level, pits)) = &travel.painting {
+                let part = part - backdrop::PARTS - wipes - 1;
+                let pantry = self.larder.pantry();
+                let sea = Place::of_day(travel.days).backcloth().sea;
+                planes::paint_part(planes.bytes(), geometry, (level, pits, sea), pantry, part);
+                travel.ready = part + 1 == planes::level_parts(level, pits);
+            } else if !self.evening.as_ref().is_some_and(Evening::complete) {
+                // Leggere il livello prende più di un quadro: si aspetta che non si muova più niente.
+                travel.part = part;
+                break;
+            } else if let Ok(level) = place::level_of_day(travel.days) {
+                self.saved = true;
+                let level = self.difficulty.level(level);
+                let pits = level.pits();
+                travel.painting = Some((level, pits));
+            }
+        }
+        travel.ready && !self.unsaved
+    }
+
+    /// Porta nel posto preparato da [`Day::prepare`], con il riepilogo ancora sullo schermo e il cielo scuro: cambiano
+    /// lo sfondo dietro ai cartelli, la lista del copper e il livello.
+    fn arrive(
+        &mut self,
+        copper: &mut Memory,
+        layout: &mut copper::Layout,
+        geometry: Geometry,
+        sprites: &mut Sprites,
+    ) {
+        let Some(travel) = self.travel.take_if(|travel| travel.ready) else {
+            return;
+        };
+        let days = travel.days;
+        drop(travel);
+        self.hold();
+        let Some(spare) = &mut self.spare else {
+            return;
+        };
+        let cloth = Place::of_day(days).backcloth();
+        let (list, fresh) = copper::build(geometry, sprites.pointers(), cloth);
+        spare.copper.words()[..list.len()].copy_from_slice(&list);
+        drop(list);
+        core::mem::swap(copper, &mut spare.copper);
+        core::mem::swap(&mut self.background, &mut spare.background);
+        *layout = fresh;
+        self.list = copper.address;
+        let words = copper.words();
+        copper::light(words, layout, &mut self.shades, light::dawn(0));
+        copper::light_part(words, layout, &mut self.shades, BRIGHT, copper::FRONT_PART);
+        // Il mondo nuovo prende nell'arena il posto del vecchio, e sopra di lui torna il riepilogo.
+        self.board = None;
+        let (difficulty, background) = (self.difficulty, self.background);
+        remake(&mut self.world, || {
+            let level = place::level_of_day(days).unwrap_or_else(|_| unreachable!());
+            let background = backdrop_longs(background);
+            World::new(difficulty.level(level), difficulty, cloth, background)
+        });
+        self.board = Some(Board::new(&self.tallies.0, &self.tallies.1));
+        self.glitter = Glitter::default();
+        self.table = Table::default();
+        self.held = None;
+        // L'acqua e la terra del mattino, tutte insieme: dietro al riepilogo non si vedono.
+        let pool = &mut self.world.pool;
+        pool.light(&MOMENTS, 0);
+        for _ in 0..2 {
+            pool.show_earth(words, layout, 0);
+        }
+        pool.show(words, layout, (0, true), None);
+        self.view = (0, true);
+        while beam_line() < BELOW_SCREEN {}
+        self.draw_board(copper, layout, sprites);
+        start_copper(self.list);
+        // Lo schermo è rimasto fermo per qualche quadro, come quando si salva.
+        self.saved = true;
     }
 
     /// Se l'abbellimento `feature` è acceso.
@@ -1047,14 +1309,14 @@ impl Day {
 
     /// Il gioco è fermo: chi si muoveva resta dov'è arrivato.
     fn rest(&mut self) {
-        if let Some(simulation) = &self.simulation {
-            self.motion.remember(simulation);
+        if let Some(simulation) = &self.world.simulation {
+            self.world.motion.remember(simulation);
         }
     }
 
     /// I passi della giornata in un quadro, e quello che cambiano nel livello.
     fn live(&mut self, ticks: u32, stick: Stick, sprites: &mut Sprites) {
-        let Some(simulation) = &mut self.simulation else {
+        let Some(simulation) = &mut self.world.simulation else {
             return;
         };
         for _ in 0..ticks {
@@ -1068,14 +1330,14 @@ impl Day {
             } else {
                 self.pilot.intent(simulation)
             };
-            self.motion.remember(simulation);
+            self.world.motion.remember(simulation);
             let events = simulation.step(intent);
             for event in events {
                 match event {
                     Event::Ate(food) => {
-                        self.effects.eat(self.facing_right, food.color());
+                        self.world.effects.eat(self.facing_right, food.color());
                     }
-                    Event::FellInPit => self.effects.rescue(),
+                    Event::FellInPit => self.world.effects.rescue(),
                     Event::ReachedBed => {
                         // La sera è della ninna nanna; la musica torna la mattina.
                         if let Some(paula) = &mut self.paula {
@@ -1088,11 +1350,11 @@ impl Day {
                     paula.band.play(cue);
                 }
             }
-            self.effects.watch(simulation.dinoshark());
+            self.world.effects.watch(simulation.dinoshark());
             self.ticks += 1;
         }
-        self.effects.step();
-        if let Some((frame, colour)) = self.effects.dyeing() {
+        self.world.effects.step();
+        if let Some((frame, colour)) = self.world.effects.dyeing() {
             let at = sprites.bank.effect(Effect::Burst, frame);
             let pair = &mut sprites.chip.words()[at..at + bank::effect_words(Effect::Burst)];
             effects::dye(pair, frame, colour);
@@ -1112,7 +1374,7 @@ impl Day {
     /// Un quadro della notte: il primo fa i conti, gli altri dipingono di nascosto un pezzo del
     /// riepilogo, che compare quando è pronto e il cielo è scuro. `false` se la notte è passata.
     fn fall_asleep(&mut self, copper: &mut Memory, layout: &copper::Layout) -> bool {
-        let Some(simulation) = self.simulation.as_ref().filter(|day| day.day_over()) else {
+        let Some(simulation) = self.world.simulation.as_ref().filter(|day| day.day_over()) else {
             return true;
         };
         self.night += 1;
@@ -1120,8 +1382,11 @@ impl Day {
             let today = Tally::of_day(simulation);
             self.board = Some(Board::new(&self.records.total, &today));
             self.painted = 0;
+            self.tallies = (self.records.total, today);
             self.records.total = self.records.total.plus(&today);
+            self.records.days = self.records.days.saturating_add(1);
             self.days += 1;
+            self.set_out();
             return true;
         }
         let (Some(planes), Some(board)) = (&mut self.board_planes, &self.board) else {
@@ -1144,16 +1409,12 @@ impl Day {
             self.evening = Some(Evening::default());
             // I cartelli non sono al buio come il livello. I colori si leggono in cima allo schermo:
             // valgono dal prossimo quadro, insieme ai bitplane.
-            let bright = Moment {
-                light: 0x00FF_FFFF,
-                ..MOMENTS[0]
-            };
             wait_line_past_colours();
             copper::light_part(
                 copper.words(),
                 layout,
                 &mut self.shades,
-                bright,
+                BRIGHT,
                 copper::FRONT_PART,
             );
         }
@@ -1175,9 +1436,7 @@ impl Day {
         }
         let done = evening.done();
         // Si salva quando si vede tutto e non si muove più niente: il disco può metterci un po'.
-        if evening.complete() && !before {
-            self.save();
-        }
+        self.unsaved |= evening.complete() && !before;
         !done
     }
 
@@ -1188,14 +1447,16 @@ impl Day {
         if !self.records.has_disk() || !(self.play || self.playing) {
             return;
         }
+        let alone = self.alone;
+        self.release();
         self.saved = true;
         if let Some(paula) = &self.paula {
             paula.hush();
         }
-        // SAFETY: Permit e Forbid di exec.library, in coppia con il Forbid di `play_days`.
-        unsafe { call(self.exec, PERMIT, 0, 0, 0, 0) };
         let saved = self.records.save();
-        unsafe { call(self.exec, FORBID, 0, 0, 0, 0) };
+        if alone {
+            self.hold();
+        }
         // Si riparte da sotto lo schermo, dove il copper non sta disegnando niente.
         while beam_line() < BELOW_SCREEN {}
         start_copper(self.list);
@@ -1236,7 +1497,7 @@ impl Day {
             self.dawn = Some((step, part + 1));
         } else if !last {
             self.dawn = Some((step + 1, 0));
-        } else if self.erased.contains(&true) {
+        } else if self.world.erased.contains(&true) {
             // Mancano ancora dei cibi: si finisce di rimetterli.
         } else if self.board.is_some() {
             // La giornata nuova prende un quadro tutto suo; intanto lo schermo resta com'è.
@@ -1256,8 +1517,8 @@ impl Day {
 
     /// Rimette nel livello uno dei cibi mangiati ieri.
     fn refill(&mut self, geometry: Geometry, planes: &mut Memory) {
-        if let Some(index) = self.erased.iter().position(|erased| *erased) {
-            let (tile, food) = self.level.foods()[index];
+        if let Some(index) = self.world.erased.iter().position(|erased| *erased) {
+            let (tile, food) = self.world.level.foods()[index];
             let place = (tile.x, tile.y);
             pantry::serve(
                 planes.bytes(),
@@ -1266,7 +1527,7 @@ impl Day {
                 place,
                 (food, 0),
             );
-            self.erased[index] = false;
+            self.world.erased[index] = false;
         }
     }
 
@@ -1274,9 +1535,9 @@ impl Day {
     /// che è una pila, la nuova ne prende il posto.
     fn renew(&mut self) {
         self.board = None;
-        self.simulation = None;
-        self.simulation = Some(Simulation::new(
-            self.level.clone(),
+        self.world.simulation = None;
+        self.world.simulation = Some(Simulation::new(
+            self.world.level.clone(),
             self.difficulty.tuning(),
         ));
     }
@@ -1288,7 +1549,7 @@ impl Day {
         self.rest();
         self.facing_right = true;
         self.gait = Gait::default();
-        self.effects.reset();
+        self.world.effects.reset();
         self.morning = self.frames;
         self.night = 0;
         if let Some(paula) = &mut self.paula {
@@ -1312,13 +1573,13 @@ impl Day {
             &self.board_planes,
             &self.board,
             &self.evening,
-            &self.simulation,
+            &self.world.simulation,
         ) else {
             return;
         };
         let (x, _) = fine_point(simulation.dinoshark().position);
-        let scroll = camera(x, self.level.width());
-        let back = backdrop::fetches(scroll, self.wind);
+        let scroll = camera(x, self.world.level.width());
+        let back = backdrop::fetches(layout.cloth, scroll, self.wind);
         copper::aim(
             copper.words(),
             layout,
@@ -1368,7 +1629,13 @@ impl Day {
         copper::point_sprites(copper.words(), layout, sprites.pointers());
         let sky = self.sky();
         let face = self.face(sky);
-        show_heaven(&mut self.heaven, self.background, (sky, face), &back, 0);
+        show_heaven(
+            &mut self.world.heaven,
+            self.background,
+            (sky, face),
+            &back,
+            0,
+        );
         let power = glitter::power(sky, moonlight(self.dawn, self.moment));
         let pace = if self.on(Feature::Glitter) {
             Pace::All
@@ -1379,7 +1646,7 @@ impl Day {
             .show(copper.words(), layout, (sky, power), self.frames, pace);
         // Dietro al riepilogo l'acqua torna del colore del mattino.
         if self.dawn.is_some() {
-            self.pool.light(&MOMENTS, 0);
+            self.world.pool.light(&MOMENTS, 0);
         }
     }
 
@@ -1406,7 +1673,7 @@ impl Day {
         copper::aim(copper.words(), layout, geometry, aim);
         let face = self.face(sky);
         self.moved_sky = show_heaven(
-            &mut self.heaven,
+            &mut self.world.heaven,
             self.background,
             (sky, face),
             &aim.back,
@@ -1429,7 +1696,7 @@ impl Day {
             let settled = self.lighting.is_none() && self.moment == Some(moment);
             let painting = self.night % 2 == 1 && self.painted < scoreboard::PIECES;
             if settled || self.night > 0 && !painting || self.moment.is_none() {
-                self.pool.light(&MOMENTS, moment);
+                self.world.pool.light(&MOMENTS, moment);
             }
             self.light(copper, layout, moment);
             // Se il sole è fermo c'è posto per un'altra parte: così si recupera il quadro ceduto.
@@ -1437,7 +1704,7 @@ impl Day {
                 self.light(copper, layout, moment);
             }
         }
-        if self.simulation.is_some() {
+        if self.world.simulation.is_some() {
             let sky = self.sky();
             let power = glitter::power(sky, moonlight(self.dawn, self.moment));
             let pace = if self.on(Feature::Glitter) {
@@ -1451,8 +1718,12 @@ impl Day {
                 .show(copper.words(), layout, (sky, power), self.frames, pace);
         }
         let waves = self.on(Feature::Water).then_some(self.frames);
-        self.pool.show_earth(copper.words(), layout, self.view.0);
-        self.pool.show(copper.words(), layout, self.view, waves);
+        self.world
+            .pool
+            .show_earth(copper.words(), layout, self.view.0);
+        self.world
+            .pool
+            .show(copper.words(), layout, self.view, waves);
     }
 
     /// Che cosa c'è in cielo in questo quadro.
@@ -1465,6 +1736,7 @@ impl Day {
     fn sky(&self) -> Sky {
         if self.on(Feature::Sky) {
             sky(
+                self.world.heaven.cloth(),
                 self.dawn,
                 self.moment,
                 self.progress,
@@ -1485,7 +1757,7 @@ impl Day {
         sprites: &Sprites,
         part: i32,
     ) -> Option<Picture> {
-        let simulation = self.simulation.as_ref()?;
+        let simulation = self.world.simulation.as_ref()?;
         // In quattro quadri il sole fa al più un punto.
         if self.frames.is_multiple_of(4) || simulation.day_over() || self.dawn.is_some() {
             self.progress = simulation.day_progress();
@@ -1495,8 +1767,8 @@ impl Day {
         if speed != 0 {
             self.facing_right = speed > 0;
         }
-        let (x, feet) = fine_point(self.motion.dinoshark(simulation, part));
-        let scroll = camera(x, self.level.width());
+        let (x, feet) = fine_point(self.world.motion.dinoshark(simulation, part));
+        let scroll = camera(x, self.world.level.width());
         // Lo schermo sale quando il dinoshark arriva in alto: tutto scende di `lift` righe.
         let lift = view::lift(feet - SPRITE_ROWS, geometry.room());
         let aim = copper::Aim {
@@ -1504,9 +1776,9 @@ impl Day {
             front: Fetch::new(scroll),
             lift,
             background: self.background,
-            back: backdrop::fetches(scroll, self.wind),
+            back: backdrop::fetches(self.world.heaven.cloth(), scroll, self.wind),
             ground: true,
-            water: self.pool.in_view(scroll),
+            water: self.world.pool.in_view(scroll),
         };
         let sky = self.sky();
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
@@ -1514,7 +1786,7 @@ impl Day {
         let pose = self.gait.pose(dinoshark);
         let half = FINE * i32::try_from(DINOSHARK_WIDTH / 2).unwrap_or(0);
         let corner = (x - half, feet - SPRITE_ROWS);
-        let night = bed::tile(&self.level)
+        let night = bed::tile(&self.world.level)
             .filter(|_| self.night > 0)
             .map(|tile| effects::night(self.night, tile, corner));
 
@@ -1531,7 +1803,7 @@ impl Day {
         let around = scroll - margin..scroll + FINE * crate::SCREEN_WIDTH + margin;
         let critters = critters.filter(|(_, it)| around.contains(&fine_point(it.position).0));
         let shown = critters.filter_map(|(index, critter)| {
-            let (x, feet) = fine_point(self.motion.critter(index, critter.position, part));
+            let (x, feet) = fine_point(self.world.motion.critter(index, critter.position, part));
             let facing_right = critter.direction >= 0;
             let frame = critter_frame(critter.species, x / FINE, facing_right, time);
             let (x, feet) = (x - scroll, feet + lift);
@@ -1549,8 +1821,8 @@ impl Day {
             })
         });
         let slots = cast(shown, x - scroll - width / 2);
-        let visible = self.effects.visible(simulation);
-        let day: [Option<Scene>; 3] = self.effects.day((x, feet));
+        let visible = self.world.effects.visible(simulation);
+        let day: [Option<Scene>; 3] = self.world.effects.day((x, feet));
         let view = (scroll, lift);
         // Le coppie più basse stanno davanti: prima gli effetti, se gli animaletti gliene lasciano,
         // poi il dinoshark, poi gli animaletti.
@@ -1629,10 +1901,10 @@ impl Day {
     /// Toglie dai bitplane i cibi mangiati da poco, un morso alla volta (ADR 0065); se si è mosso il
     /// cielo aspetta un quadro. Restituisce se ha tolto qualcosa.
     fn erase_eaten(&mut self, geometry: Geometry, planes: &mut Memory) -> bool {
-        let Some(simulation) = &self.simulation else {
+        let Some(simulation) = &self.world.simulation else {
             return false;
         };
-        let foods = self.level.foods();
+        let foods = self.world.level.foods();
         let mut change = |change: Change| {
             let tile = |index: usize| (foods[index].0.x, foods[index].0.y);
             match change {
@@ -1645,8 +1917,8 @@ impl Day {
             }
         };
         for (index, (tile, _)) in foods.iter().enumerate() {
-            if simulation.is_eaten(index) && !self.erased[index] {
-                self.erased[index] = true;
+            if simulation.is_eaten(index) && !self.world.erased[index] {
+                self.world.erased[index] = true;
                 let from_left = effects::from_left(simulation.dinoshark().position.x, tile.x);
                 if let Some(gone) = self.table.start(index, from_left) {
                     change(gone);
@@ -1668,10 +1940,10 @@ impl Day {
 
     /// Fa avanzare l'animazione dei cibi e del letto che si vedono, a turno.
     fn animate_scenery(&self, geometry: Geometry, planes: &mut Memory) {
-        let Some(simulation) = &self.simulation else {
+        let Some(simulation) = &self.world.simulation else {
             return;
         };
-        let level = &self.level;
+        let level = &self.world.level;
         let larder = self.larder.pantry();
         let (x, _) = fine_point(simulation.dinoshark().position);
         let scroll = camera(x, level.width());
@@ -1686,7 +1958,7 @@ impl Day {
                 continue;
             };
             let left = TILE * tile.x - scroll / FINE;
-            if !self.erased[index] && (-TILE..crate::SCREEN_WIDTH).contains(&left) {
+            if !self.world.erased[index] && (-TILE..crate::SCREEN_WIDTH).contains(&left) {
                 let place = (tile.x, tile.y);
                 pantry::serve(planes.bytes(), geometry, larder, place, (*food, frame));
             }

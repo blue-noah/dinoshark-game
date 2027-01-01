@@ -35,8 +35,7 @@ fn main() -> ExitCode {
         eprintln!("uso: dinoshark_amiga_artgen <file da scrivere>");
         return ExitCode::FAILURE;
     };
-    let bitplanes = Path::new(output).with_file_name("background.bin");
-    match generate(&bitplanes).and_then(|source| {
+    match generate(Path::new(output)).and_then(|source| {
         std::fs::write(output, source).map_err(|error| format!("{output}: {error}"))
     }) {
         Ok(()) => ExitCode::SUCCESS,
@@ -47,13 +46,13 @@ fn main() -> ExitCode {
     }
 }
 
-fn generate(bitplanes: &Path) -> Result<String, String> {
+fn generate(output: &Path) -> Result<String, String> {
     let mut out = String::from(
         "//! Generato da `make art` con `amiga/artgen` dai disegni in `amiga/art`: non modificare a mano.\n\
          //!\n\
          //! Un carattere per punto: `.` è trasparente, `1`, `2`, ... il colore in quella posizione\n\
          //! della tavolozza del disegno.\n\n\
-         use super::{Band, Moment};\n\n",
+         use super::{Backcloth, Band, Moment};\n\n",
     );
 
     out.push_str(&colours_const(
@@ -82,7 +81,7 @@ fn generate(bitplanes: &Path) -> Result<String, String> {
 
     creatures_source(&mut out)?;
     scenery(&mut out)?;
-    background(bitplanes, &mut out)?;
+    backgrounds(output, &mut out)?;
     Ok(out)
 }
 
@@ -298,40 +297,70 @@ const BACKGROUND_COLOURS: usize = 15;
 /// 0071): le stelle, l'alone e il disco in quella delle nuvole, l'alone e il disco in quella delle
 /// colline. Con questi numeri il cielo si scrive in due soli piani.
 const HEAVEN_COLOURS: [&[usize]; 2] = [&[4, 8, 12], &[8, 12]];
-/// I piani dello sfondo, dal più lontano (ADR 0050): il disegno, grande quanto lo schermo, quanto
-/// scorre rispetto al terreno, la foschia, il vento in caselle al secondo e quanto scende, in 256esimi
-/// del terreno, quando lo schermo sale (ADR 0054). Colline e mare scendono insieme, così l'orizzonte
-/// non si apre. Il nuvolone e il faro
-/// stanno nelle stesse righe delle colline e scorrono con loro, perché una riga ha una velocità
-/// sola.
-const BEACH_PLANES: [(&str, f32, f32, f32, usize); 4] = [
-    ("clouds", 0.04, 0.3, 0.12, 32),
-    ("islands", 0.1, 0.35, 0.0, 64),
-    ("sea", 0.22, 0.15, 0.0, 64),
-    ("dunes", 0.5, 0.05, 0.0, 128),
+/// Un piano dello sfondo: il disegno, grande quanto lo schermo, quanto scorre rispetto al terreno, la foschia, il
+/// vento in caselle al secondo e quanto scende, in 256esimi del terreno, quando lo schermo sale (ADR
+/// 0054).
+type Plane = (&'static str, f32, f32, f32, usize);
+
+/// Lo sfondo di un posto.
+struct Place {
+    name: &'static str,
+    /// Dal più lontano (ADR 0050). I due in mezzo scendono insieme, così l'orizzonte non si apre.
+    planes: [Plane; 4],
+    /// La riga dell'orizzonte, e quella della metà del cielo, a 6/10 della strada fin lì, come nel gioco.
+    horizon: usize,
+    middle: usize,
+    sea: bool,
+}
+
+const PLACES: [Place; 2] = [
+    // Il nuvolone e il faro stanno nelle stesse righe delle colline e scorrono con loro, perché una riga ha
+    // una velocità sola. L'orizzonte è dove il mare incontra il cielo: `HORIZON_Y` del gioco, 4,2 caselle
+    // sopra il fondo dello schermo.
+    Place {
+        name: "beach",
+        planes: [
+            ("clouds", 0.04, 0.3, 0.12, 32),
+            ("islands", 0.1, 0.35, 0.0, 64),
+            ("sea", 0.22, 0.15, 0.0, 64),
+            ("dunes", 0.5, 0.05, 0.0, 128),
+        ],
+        horizon: 155,
+        middle: 93,
+        sea: true,
+    },
+    // Qui l'orizzonte è ai piedi delle colline, nella foschia dietro agli alberi.
+    Place {
+        name: "forest",
+        planes: [
+            ("clouds", 0.04, 0.3, 0.12, 32),
+            ("hills", 0.1, 0.3, 0.0, 64),
+            ("woods", 0.22, 0.1, 0.0, 64),
+            ("meadow", 0.5, 0.05, 0.0, 128),
+        ],
+        horizon: 110,
+        middle: 66,
+        sea: false,
+    },
 ];
 /// Di quante righe al più sale lo schermo: i livelli sono alti una casella più di lui.
 const MOST_LIFT: usize = TILE;
-/// La riga dell'orizzonte, dove il mare incontra il cielo: `HORIZON_Y` del gioco, 4,2 caselle sopra
-/// il fondo dello schermo. La metà del cielo è a 6/10 della strada fino all'orizzonte, come nel gioco.
-const HORIZON_LINE: usize = 155;
-const MIDDLE_LINE: usize = 93;
 /// I colori con meno punti di questi non prendono un posto della tavolozza.
 const RARE: u64 = 20;
 /// Una fascia più corta di queste righe va con quella sopra.
 const SHORTEST_BAND: usize = 6;
 
-/// Il cielo nella riga `line` alla luce di `moment`, come lo fa il copper.
-fn sky(moment: light::Daylight, line: usize) -> Colour {
+/// Il cielo di `place` nella riga `line` alla luce di `moment`, come lo fa il copper.
+fn sky(place: &Place, moment: light::Daylight, line: usize) -> Colour {
     #[allow(clippy::cast_precision_loss)]
-    let colour = if line < MIDDLE_LINE {
+    let colour = if line < place.middle {
         light::mix(
             moment.zenith,
             moment.middle,
-            line as f32 / MIDDLE_LINE as f32,
+            line as f32 / place.middle as f32,
         )
     } else {
-        let amount = (line - MIDDLE_LINE) as f32 / (HORIZON_LINE - MIDDLE_LINE) as f32;
+        let amount = (line - place.middle) as f32 / (place.horizon - place.middle) as f32;
         light::mix(moment.middle, moment.horizon, amount.min(1.0))
     };
     light::srgb(colour)
@@ -370,21 +399,54 @@ fn padded(pens: &[usize], palette: Vec<Colour>) -> Vec<Colour> {
     out
 }
 
-/// Lo sfondo a fasce: i bitplane in `bitplanes`, le fasce, i loro colori e la luce della giornata
-/// in `out`.
-fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
+/// Gli sfondi dei posti, ognuno con i bitplane nel suo file accanto a `output`, e la luce della giornata.
+fn backgrounds(output: &Path, out: &mut String) -> Result<(), String> {
+    let mut sources = String::new();
+    let mut heights = Vec::new();
+    for place in &PLACES {
+        let bitplanes = output.with_file_name(format!("background-{}.bin", place.name));
+        heights.push(background(place, &bitplanes, &mut sources)?);
+    }
+    // Nel gioco uno prende il posto dell'altro nella stessa memoria.
+    heights.dedup();
+    let [height] = heights[..] else {
+        return Err(format!("gli sfondi hanno altezze diverse: {heights:?}"));
+    };
+    let moments = moments_source();
+    let _ = write!(
+        out,
+        "\n/// La larghezza di uno sfondo, in punti: si ripete.\n\
+         pub const BACKGROUND_WIDTH: usize = {BACKGROUND_WIDTH};\n\
+         \n/// Le righe dei bitplane di uno sfondo: più dello schermo, perché le fasce scendono (ADR 0054).\n\
+         pub const BACKGROUND_ROWS: usize = {height};\n\
+         \n/// Di quante righe al più sale lo schermo.\n\
+         pub const MOST_LIFT: i32 = {MOST_LIFT};\n\
+         {sources}\
+         \n/// La luce della giornata del gioco: {} passi dal mattino al tramonto, poi {} di notte.\n\
+         pub const MOMENTS: [Moment; {}] = [\n{}];\n",
+        light::DAY_STEPS + 1,
+        light::NIGHT_STEPS,
+        moments.len(),
+        moments.concat(),
+    );
+    Ok(())
+}
+
+/// Lo sfondo a fasce di `place`: i bitplane in `bitplanes`, le fasce e i loro colori in `out`. Restituisce
+/// quante righe ha.
+fn background(place: &Place, bitplanes: &Path, out: &mut String) -> Result<usize, String> {
     let tile = f32::from(u16::try_from(TILE).unwrap_or(32));
-    let mut planes = beach_planes(&Path::new(PIXELLAB).join("beach"))?;
-    mix_tones(&mut planes)?;
+    let mut planes = drawn_planes(place)?;
+    mix_tones(place, &mut planes)?;
     let noon = light::daylight(0.3, 0.0);
     let composite = background::compose(&planes, BACKGROUND_WIDTH, SCREEN_LINES, 0, |line| {
-        sky(noon, line)
+        sky(place, noon, line)
     });
     let bands = background::bands(&composite, planes.len(), SHORTEST_BAND);
     // Le fasce vicine che scorrono allo stesso modo diventano una.
     let mut moving: Vec<(usize, i32, i32, usize)> = Vec::new();
     for &(line, plane) in &bands {
-        let (_, factor, _, wind, _) = BEACH_PLANES[plane];
+        let (_, factor, _, wind, _) = place.planes[plane];
         #[allow(clippy::cast_possible_truncation)]
         let speed = (factor * 256.0).round() as i32;
         // Il vento, in punti ogni 256 quadri da 1/50 s.
@@ -401,7 +463,7 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
     //
     // Le fasce si scrivono una sotto l'altra, ognuna con le righe in più che scopre quando la fascia
     // sotto scende più di lei; sopra la prima, il cielo che entra dall'alto.
-    let drop = |plane: usize| MOST_LIFT * BEACH_PLANES[plane].4 / 256;
+    let drop = |plane: usize| MOST_LIFT * place.planes[plane].4 / 256;
     let sky_rows = drop(moving[0].3);
     let mut indices: Vec<Option<usize>> = vec![None; sky_rows * BACKGROUND_WIDTH];
     let mut palettes = Vec::new();
@@ -417,7 +479,7 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
             BACKGROUND_WIDTH,
             SCREEN_LINES,
             0,
-            |line| sky(noon, line),
+            |line| sky(place, noon, line),
         );
         let points = [composite.rows(line..end), behind.rows(end..end + more)].concat();
         let row = indices.len() / BACKGROUND_WIDTH;
@@ -429,11 +491,11 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
                 .iter()
                 .map(|point| point.map(|(colour, _)| pens[nearest(&palette, colour)])),
         );
-        let haze = haze(&points);
+        let haze = haze(place, &points);
         rows.push(format!(
             "    Band {{ line: {line}, row: {row}, rise: {}, speed: {speed}, drift: {drift}, \
              haze: {haze} }}, // {}\n",
-            BEACH_PLANES[plane].4, BEACH_PLANES[plane].0
+            place.planes[plane].4, place.planes[plane].0
         ));
         palettes.push(padded(&pens, palette));
     }
@@ -448,45 +510,31 @@ fn background(bitplanes: &Path, out: &mut String) -> Result<(), String> {
             format!("    [{}],\n", colours.join(", "))
         })
         .collect();
-    let moments = moments_source();
     let _ = write!(
         out,
-        "\n/// La larghezza dello sfondo, in punti: si ripete.\n\
-         pub const BACKGROUND_WIDTH: usize = {BACKGROUND_WIDTH};\n\
-         \n/// Le righe di `background.bin`: più dello schermo, perché le fasce scendono (ADR 0054).\n\
-         pub const BACKGROUND_ROWS: usize = {height};\n\
-         \n/// Di quante righe al più sale lo schermo.\n\
-         pub const MOST_LIFT: i32 = {MOST_LIFT};\n\
-         \n/// Le fasce dello sfondo, dall'alto: la prima riga dello schermo e quella dei bitplane,\n\
+        "\n/// Lo sfondo `{}`. Per ogni fascia, dall'alto: la prima riga dello schermo e quella dei bitplane,\n\
          /// quanto scende in 256esimi delle righe di cui lo schermo sale, quanto scorre in 256esimi del terreno,\n\
          /// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in\n\
-         /// 256esimi.\n\
-         pub const BANDS: [Band; {}] = [\n{}];\n\
-         \n/// I colori di ogni fascia dello sfondo, come nel disegno: la luce li tinge sull'Amiga.\n\
-         pub const BACKGROUND_COLORS: [[u32; {BACKGROUND_COLOURS}]; {}] = [\n{}];\n\
-         \n/// La riga dell'orizzonte e quella di metà cielo.\n\
-         pub const HORIZON_LINE: i32 = {HORIZON_LINE};\n\
-         pub const MIDDLE_LINE: i32 = {MIDDLE_LINE};\n\
-         \n/// La luce della giornata del gioco: {} passi dal mattino al tramonto, poi {} di notte.\n\
-         pub const MOMENTS: [Moment; {}] = [\n{}];\n",
-        rows.len(),
+         /// 256esimi. I colori sono quelli del disegno: la luce li tinge sull'Amiga.\n\
+         pub const {}: Backcloth = Backcloth {{\n    bands: [\n{}],\n    colors: [\n{}],\n    \
+         horizon: {},\n    middle: {},\n    sea: {},\n}};\n",
+        place.name,
+        place.name.to_uppercase(),
         rows.concat(),
-        palettes.len(),
         palettes.concat(),
-        light::DAY_STEPS + 1,
-        light::NIGHT_STEPS,
-        moments.len(),
-        moments.concat(),
+        place.horizon,
+        place.middle,
+        place.sea,
     );
-    Ok(())
+    Ok(height)
 }
 
 /// La foschia media dei punti di una fascia, in 256esimi.
-fn haze(points: &[Option<(Colour, usize)>]) -> i32 {
+fn haze(place: &Place, points: &[Option<(Colour, usize)>]) -> i32 {
     let owned: Vec<f32> = points
         .iter()
         .flatten()
-        .map(|(_, plane)| BEACH_PLANES[*plane].2)
+        .map(|(_, plane)| place.planes[*plane].2)
         .collect();
     #[allow(clippy::cast_precision_loss)]
     let haze = owned.iter().sum::<f32>() / owned.len().max(1) as f32;
@@ -495,9 +543,11 @@ fn haze(points: &[Option<(Colour, usize)>]) -> i32 {
     haze
 }
 
-/// I piani della spiaggia, disegnati con `PixelLab` (ADR 0050).
-fn beach_planes(folder: &Path) -> Result<Vec<background::Plane>, String> {
-    BEACH_PLANES
+/// I piani di `place`, disegnati con `PixelLab` (ADR 0050).
+fn drawn_planes(place: &Place) -> Result<Vec<background::Plane>, String> {
+    let folder = Path::new(PIXELLAB).join(place.name);
+    place
+        .planes
         .iter()
         .map(|(name, ..)| {
             let path = folder.join(format!("{name}.png"));
@@ -521,14 +571,18 @@ fn beach_planes(folder: &Path) -> Result<Vec<background::Plane>, String> {
         .collect()
 }
 
-/// Le tinte piatte dei piani si sfumano mescolando i punti (ADR 0078).
-fn mix_tones(planes: &mut [background::Plane]) -> Result<(), String> {
+/// Le tinte piatte dei piani si sfumano mescolando i punti (ADR 0078): le nuvole dappertutto, al mare anche
+/// l'acqua e la sabbia.
+fn mix_tones(place: &Place, planes: &mut [background::Plane]) -> Result<(), String> {
     let [clouds, islands, sea, dunes] = planes else {
-        return Err("i piani della spiaggia sono quattro".into());
+        return Err("i piani di uno sfondo sono quattro".into());
     };
+    dither::clouds(&mut clouds.image);
+    if !place.sea {
+        return Ok(());
+    }
     let water = dither::base_colours(&sea.image);
     let colours: Vec<Colour> = water.values().copied().chain([0x45_A3B1]).collect();
-    dither::clouds(&mut clouds.image);
     dither::clouds(&mut islands.image);
     dither::sea(&mut sea.image, &water);
     dither::sand(&mut dunes.image, &colours);

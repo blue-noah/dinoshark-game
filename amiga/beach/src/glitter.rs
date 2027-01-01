@@ -5,14 +5,14 @@
 //! bitplane non cambiano; il processore sposta le attese quando il sole si muove o l'acqua luccica.
 
 use crate::SCREEN_WIDTH;
-use crate::art::{BANDS as BACK, HORIZON_LINE};
+use crate::art::BEACH;
 use crate::copper::{GLINTS, Ink, Layout, clock, glint_at, glint_line};
 use crate::heaven::{DISC, MOON_X, Sky, sun_progress};
 use crate::light::mix;
 
 /// La fascia del mare, e la sua prima riga sullo schermo che non è salito.
 const SEA: usize = 2;
-const SEA_LINE: usize = BACK[SEA].line;
+const SEA_LINE: usize = BEACH.bands[SEA].line;
 /// Il colore che riempie di più ogni riga del mare, dall'orizzonte in giù. Nelle righe a puntini ce n'è
 /// un altro, che resta com'è: la striscia viene a puntini anche lei.
 const PENS: [usize; 23] = [
@@ -42,7 +42,7 @@ pub fn power(sky: Sky, moonlight: u32) -> u32 {
     let power = match sky {
         Sky::Sun(x, y) => {
             let low = ((sun_progress(x) - 128) * 2).clamp(0, 256);
-            let up = (16 - (y - HORIZON_LINE)).clamp(0, 16);
+            let up = (16 - (y - BEACH.horizon)).clamp(0, 16);
             SUN_POWER * low / 256 * up / 16
         }
         Sky::Empty => 0,
@@ -132,6 +132,9 @@ impl Glitter {
         frames: u32,
         pace: Pace,
     ) {
+        if !layout.cloth.sea {
+            return;
+        }
         let drop = layout.sea_drop();
         if power == 0 {
             if self.drop.take().is_some() {

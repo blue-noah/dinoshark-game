@@ -70,7 +70,7 @@ fn given_a_level_when_painting_it_then_its_tiles_sit_at_the_bottom_of_the_screen
     for x in 0..4 {
         let stamp = match level.tile(x, 0) {
             Tile::Bridge => bridge_stamp(&level, x, 0, true),
-            _ => tile_stamp(&level, x, 0).unwrap(),
+            _ => tile_stamp(&level, x, 0, true).unwrap(),
         };
         for (row, line) in (224..256).enumerate() {
             for column in 0..32 {
@@ -250,7 +250,7 @@ fn given_a_level_when_painting_more_parts_than_it_has_then_nothing_changes() {
     paint_part(
         &mut planes,
         geometry,
-        (&level, &pits),
+        (&level, &pits, true),
         pantry(),
         level_parts(&level, &pits),
     );

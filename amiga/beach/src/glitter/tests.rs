@@ -1,5 +1,5 @@
 use super::*;
-use crate::art::{BANDS, MOMENTS};
+use crate::art::{FOREST, MOMENTS};
 use crate::backdrop;
 use crate::copper::{self, Aim, build};
 use crate::planes::Geometry;
@@ -9,10 +9,10 @@ const NIGHT: Sky = Sky::Night(0);
 
 #[test]
 fn given_the_sea_when_counting_its_colours_then_the_table_has_the_one_that_fills_each_row() {
-    let source = backdrop::SOURCE;
+    let source = backdrop::source(crate::place::Place::Beach);
     let (plane, bytes) = (source.len() / 4, crate::art::BACKGROUND_WIDTH / 8);
     for (row, pen) in PENS.into_iter().enumerate() {
-        let start = (BANDS[SEA].row + row) * bytes;
+        let start = (BEACH.bands[SEA].row + row) * bytes;
         let mut counts = [0; 16];
         for at in start..start + bytes {
             for bit in 0..8 {
@@ -32,7 +32,7 @@ fn given_the_day_when_the_sun_goes_down_then_the_sea_lights_up_and_then_goes_dar
     assert_eq!(at(56, 60), 0);
     assert_eq!(at(150, 60), 0);
     assert!(at(200, 100) > 0 && at(240, 140) > at(200, 100));
-    assert_eq!(at(250, HORIZON_LINE + 16), 0);
+    assert_eq!(at(250, BEACH.horizon + 16), 0);
     assert_eq!(power(NIGHT, 0), 0);
     assert_eq!(power(NIGHT, 256), 120);
 }
@@ -94,7 +94,7 @@ fn read(words: &[u16], layout: &Layout) -> Vec<Read> {
 /// La lista di un tramonto con lo schermo salito di `lift` righe.
 fn sunset(lift: i32) -> (Vec<u16>, Layout) {
     let geometry = Geometry::new(72, 9);
-    let (mut words, mut layout) = build(geometry, [0; 8]);
+    let (mut words, mut layout) = build(geometry, [0; 8], &BEACH);
     copper::light(
         &mut words,
         &layout,
@@ -111,11 +111,22 @@ fn climb(words: &mut [u16], layout: &mut Layout, lift: i32) {
         front: Fetch::new(0),
         lift,
         background: 0,
-        back: backdrop::fetches(0, 0),
+        back: backdrop::fetches(&BEACH, 0, 0),
         ground: true,
         water: false,
     };
     copper::aim(words, layout, Geometry::new(72, 9), aim);
+}
+
+#[test]
+fn given_a_place_without_the_sea_when_the_sun_is_low_then_the_list_does_not_change() {
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &FOREST);
+    let before = words.clone();
+    let mut glitter = Glitter::default();
+    for power in [200, 0] {
+        glitter.show(&mut words, &layout, (LOW_SUN, power), 0, Pace::All);
+    }
+    assert_eq!(words, before);
 }
 
 const LOW_SUN: Sky = Sky::Sun(230, 130);

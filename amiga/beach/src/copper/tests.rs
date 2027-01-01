@@ -1,5 +1,5 @@
 use super::*;
-use crate::art::{BACKGROUND_COLORS, MOMENTS, SCENERY_COLORS, SPRITE_COLORS, halves};
+use crate::art::{BACKCLOTHS, FOREST, MOMENTS, SCENERY_COLORS, SPRITE_COLORS, halves};
 use crate::light::{hazy, tint};
 
 /// Le istruzioni della lista, a coppie di parole.
@@ -53,9 +53,9 @@ fn lit<const N: usize>(colours: [u32; N], light: u32) -> [u32; N] {
     colours.map(|colour| tint(colour, light))
 }
 
-/// I colori della fascia `band` nel momento `moment`: tre della prima e due della seconda sono del cielo.
-fn band_colours(band: usize, moment: Moment) -> [u32; 15] {
-    let mut colours = lit(BACKGROUND_COLORS[band], hazy(moment, BANDS[band].haze));
+/// I colori della fascia `band` di `cloth` nel momento `moment`: tre della prima e due della seconda sono del cielo.
+fn band_colours(cloth: &Backcloth, band: usize, moment: Moment) -> [u32; 15] {
+    let mut colours = lit(cloth.colors[band], hazy(moment, cloth.bands[band].haze));
     if band == 0 {
         colours[3] = moment.star;
     }
@@ -68,17 +68,17 @@ fn band_colours(band: usize, moment: Moment) -> [u32; 15] {
 
 #[test]
 fn given_the_list_when_reading_its_colours_then_every_palette_lands_in_its_bank() {
-    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8], &FOREST);
     let moment = MOMENTS[20];
     light(&mut words, &layout, &mut Shades::default(), moment);
 
     let colours = palette(&words);
-    assert_eq!(colours[0], crate::light::sky(moment, 0));
+    assert_eq!(colours[0], crate::light::sky(&FOREST, moment, 0));
     assert_eq!(colours[1..16], lit(SCENERY_COLORS, moment.light));
     // Le prime due fasce dello sfondo dal 17 e dal 33: il 16 e il 32 sono i trasparenti del secondo
     // playfield.
-    assert_eq!(colours[17..32], band_colours(0, moment));
-    assert_eq!(colours[33..48], band_colours(1, moment));
+    assert_eq!(colours[17..32], band_colours(&FOREST, 0, moment));
+    assert_eq!(colours[33..48], band_colours(&FOREST, 1, moment));
     assert_eq!(colours[16], 0);
     assert_eq!(colours[32], 0);
     assert!(colours[48..64].iter().all(|colour| *colour == 0));
@@ -93,7 +93,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
     let geometry = Geometry::new(72, 8);
     let sprites = [0x0001_2340, 0, 0, 0, 0, 0, 0, 0x0005_6780];
 
-    let (words, _) = build(geometry, sprites);
+    let (words, _) = build(geometry, sprites, &BEACH);
 
     assert_eq!(words.len() % 2, 0);
     assert_eq!(words[words.len() - 2..], END);
@@ -130,7 +130,7 @@ fn given_a_level_when_building_the_list_then_it_sets_the_screen_and_ends() {
 
 #[test]
 fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_once() {
-    let (mut words, layout) = build(Geometry::new(10, 8), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(10, 8), [0; 8], &BEACH);
     light(&mut words, &layout, &mut Shades::default(), MOMENTS[0]);
     let list = instructions(&words);
     // La lista aspetta che gli sprite siano pronti, ma finisce la testa prima che servano.
@@ -144,7 +144,7 @@ fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_
         sky[0],
         [
             register::COLOR00,
-            halves(crate::light::sky(MOMENTS[0], 0)).0
+            halves(crate::light::sky(&BEACH, MOMENTS[0], 0)).0
         ]
     );
     assert_eq!(
@@ -177,9 +177,9 @@ fn pointer(words: &[u16], index: u16) -> u32 {
 fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
     // Il livello è alto 9 caselle, una più dello schermo, che sale di 10 righe delle 32 possibili.
     let geometry = Geometry::new(72, 9);
-    let (mut words, mut layout) = build(geometry, [0; 8]);
+    let (mut words, mut layout) = build(geometry, [0; 8], &BEACH);
     let front = Fetch::new(4 * 37);
-    let back = backdrop::fetches(300, 7);
+    let back = backdrop::fetches(&BEACH, 300, 7);
 
     aim(
         &mut words,
@@ -206,7 +206,8 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
         let expected = 0x0002_0000 + u32::from(index) * 304 * 288 + offset;
         assert_eq!(pointer(&words, 2 * index), expected, "piano {index}");
         // La prima fascia, scesa di una riga, comincia una riga più su.
-        let first = (BANDS[0].row - backdrop::drop(BANDS[0], 10)) * 120 + back[0].offset;
+        let first =
+            (BEACH.bands[0].row - backdrop::drop(BEACH.bands[0], 10)) * 120 + back[0].offset;
         let expected = 0x0010_0000
             + u32::from(index) * u32::try_from(backdrop::PLANE_BYTES).unwrap()
             + u32::try_from(first).unwrap();
@@ -216,10 +217,16 @@ fn given_a_scroll_when_aiming_the_list_then_both_playfields_follow() {
 
 #[test]
 fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scroll_and_colours() {
+    for cloth in BACKCLOTHS {
+        climb_and_check(cloth);
+    }
+}
+
+fn climb_and_check(cloth: &'static Backcloth) {
     let geometry = Geometry::new(72, 9);
-    let (mut words, mut layout) = build(geometry, [0; 8]);
+    let (mut words, mut layout) = build(geometry, [0; 8], cloth);
     let front = Fetch::new(4 * 500);
-    let back = backdrop::fetches(500, 1234);
+    let back = backdrop::fetches(cloth, 500, 1234);
     let moment = MOMENTS[30];
     light(&mut words, &layout, &mut Shades::default(), moment);
     // Lo schermo sale a poco a poco, scende, e salta da un capo all'altro: la stessa lista si
@@ -242,12 +249,19 @@ fn given_the_bands_when_aiming_and_lighting_the_list_then_each_one_has_its_scrol
                 water: true,
             },
         );
-        check(&words, front, back, lift, moment);
+        check(&words, &layout, (front, back), lift, moment);
     }
 }
 
 /// Segue la lista come il copper e controlla ogni riga dello schermo salito di `lift`.
-fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, moment: Moment) {
+fn check(
+    words: &[u16],
+    layout: &Layout,
+    (front, back): (Fetch, [Fetch; BANDS]),
+    lift: i32,
+    moment: Moment,
+) {
+    let cloth = layout.cloth;
     // A ogni attesa si annota com'è finita la riga prima: il suo scorrimento, il byte dello sfondo
     // da cui ha letto, `BPLCON3` e i colori. Il modulo di ogni riga sposta il puntatore dello
     // sfondo per la riga dopo.
@@ -283,15 +297,17 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
         }
     }
     assert_eq!(seen.len(), 255);
-    let starts = BANDS.map(|band| band.line + backdrop::drop(band, lift));
+    let starts = cloth
+        .bands
+        .map(|band| band.line + backdrop::drop(band, lift));
     for (line, (scroll, offset, control, colours)) in seen.into_iter().enumerate() {
         let name = format!("riga {line}, schermo salito di {lift}");
         // La fascia della riga, l'ultima già cominciata; la prima comincia in cima allo schermo.
-        let index = (1..BANDS.len())
+        let index = (1..BANDS)
             .rev()
             .find(|&band| starts[band] <= line)
             .unwrap_or(0);
-        let (band, fetch) = (BANDS[index], back[index]);
+        let (band, fetch) = (cloth.bands[index], back[index]);
         assert_eq!(scroll, front.front() | fetch.back(), "{name}");
         let row = band.row + line - starts[index];
         assert_eq!(
@@ -307,7 +323,7 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
             "{name}"
         );
         let first = 17 + 16 * slot;
-        let wanted = band_colours(index, moment);
+        let wanted = band_colours(cloth, index, moment);
         assert_eq!(colours[first..first + 15], wanted, "{name}");
         // Lo scenario resta com'è in tutte le righe, tranne i colori dell'acqua, della terra e dei ponti, e il cielo è quello della riga.
         let water = |pen: usize| {
@@ -321,7 +337,7 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
         }
         // Più giù il cielo lo coprono le dune.
         if line < pool::FIRST {
-            let sky = crate::light::sky(moment, i32::try_from(line).unwrap());
+            let sky = crate::light::sky(cloth, moment, i32::try_from(line).unwrap());
             assert_eq!(colours[0], sky, "{name}");
         }
     }
@@ -329,7 +345,7 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
 
 #[test]
 fn given_new_sprite_addresses_when_pointing_the_list_then_each_sprite_register_follows() {
-    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8], &BEACH);
     let addresses =
         core::array::from_fn(|index| 0x0001_0000 + 0x100 * u32::try_from(index).unwrap());
     point_sprites(&mut words, &layout, addresses);
@@ -344,13 +360,13 @@ fn given_new_sprite_addresses_when_pointing_the_list_then_each_sprite_register_f
 fn given_the_list_when_aiming_at_planes_of_another_width_then_the_modulo_follows() {
     let geometry = Geometry::new(72, 9);
     let other = Geometry::new(10, 8);
-    let (mut words, mut layout) = build(geometry, [0; 8]);
+    let (mut words, mut layout) = build(geometry, [0; 8], &BEACH);
     let looking = Aim {
         planes: 0x1_0000,
         front: Fetch::new(0),
         lift: 0,
         background: 0x8_0000,
-        back: [Fetch::new(0); BANDS.len()],
+        back: [Fetch::new(0); BANDS],
         ground: false,
         water: false,
     };
@@ -368,26 +384,30 @@ fn given_the_list_when_aiming_at_planes_of_another_width_then_the_modulo_follows
 
 #[test]
 fn given_the_sky_when_reading_the_list_then_every_line_has_time_to_finish_before_the_next() {
-    let (words, _) = build(Geometry::new(72, 9), [0; 8]);
-    // Una riga dura 227 tempi e una `MOVE` ne prende 4: se sfora, il cielo della riga dopo arriva tardi.
-    let mut moves = 0;
-    let mut line = 0;
-    for [first, second] in instructions(&words).into_iter().skip(1) {
-        if first & 1 == 0 {
-            moves += 1;
-            continue;
+    for cloth in BACKCLOTHS {
+        let (words, _) = build(Geometry::new(72, 9), [0; 8], cloth);
+        // La lista di un posto sta nella memoria di quella di un altro.
+        assert!(words.len() <= MOST_WORDS, "{}", words.len());
+        // Una riga dura 227 tempi e una `MOVE` ne prende 4: se sfora, il cielo della riga dopo arriva tardi.
+        let mut moves = 0;
+        let mut line = 0;
+        for [first, second] in instructions(&words).into_iter().skip(1) {
+            if first & 1 == 0 {
+                moves += 1;
+                continue;
+            }
+            if second == 0xFFFE && (TOP + 1..TOP + 155).contains(&line) {
+                assert!(4 * moves < 220, "riga {}: {moves} MOVE", line - TOP);
+            }
+            moves = 0;
+            line = i32::from(first >> 8);
         }
-        if second == 0xFFFE && (TOP + 1..TOP + 155).contains(&line) {
-            assert!(4 * moves < 220, "riga {}: {moves} MOVE", line - TOP);
-        }
-        moves = 0;
-        line = i32::from(first >> 8);
     }
 }
 
 #[test]
 fn given_a_new_light_when_it_comes_in_parts_then_the_sky_changes_all_at_once() {
-    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 8), [0; 8], &BEACH);
     let (before, after) = (MOMENTS[4], MOMENTS[12]);
     let mut shades = Shades::default();
     light(&mut words, &layout, &mut shades, before);
@@ -404,7 +424,7 @@ fn given_a_new_light_when_it_comes_in_parts_then_the_sky_changes_all_at_once() {
     for (line, colour) in (0..).zip(sky(&words)) {
         assert_eq!(
             colour,
-            halves(crate::light::sky(after, line)),
+            halves(crate::light::sky(&BEACH, after, line)),
             "riga {line}"
         );
     }

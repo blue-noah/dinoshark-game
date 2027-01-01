@@ -50,7 +50,7 @@ In `forest/` e `snow/`, i quadri da cui sono ridisegnati gli sfondi del gioco de
 bosco PixelLab non è riuscito a dividerlo. Per l'Amiga lo divide `forest/planes.py` in quattro piani che si
 ripetono, `clouds.png`, `hills.png`, `woods.png` e `meadow.png`: toglie le due querce, che attraversavano tre
 piani, e dove il quadro si ricuce usa i tratti ridipinti da PixelLab il 2 gennaio 2027, `original-joint-*.png`.
-Il gioco per Amiga non li usa ancora.
+Il gioco per Amiga li alterna alla spiaggia, una giornata per uno (ADR 0096).
 
 ## La schermata iniziale
 

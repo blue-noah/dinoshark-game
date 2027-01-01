@@ -7,6 +7,7 @@
 
 use dinoshark_core::{Food, Species};
 
+use crate::place::Place;
 use crate::{backdrop, gallery, pantry, title};
 
 /// I byte di un blocco del disco.
@@ -46,10 +47,11 @@ pub const PICTURE: Section = HEADER.then(title::BYTES);
 pub const PATCHES: Section = PICTURE.then(title::PATCH_BYTES);
 pub const LETTERS: Section = PATCHES.then(title::STEPS_BYTES);
 const CRITTERS: Section = LETTERS.then(Species::ALL.len() * gallery::SPECIES_BYTES);
-/// Lo sfondo della spiaggia.
-pub const BACKGROUND: Section = CRITTERS.then(backdrop::SOURCE_BYTES);
+/// Gli sfondi, posto per posto: ognuno comincia all'inizio di un blocco.
+const BACKGROUNDS: Section = CRITTERS.then(Place::ALL.len() * backdrop::SOURCE_BYTES);
+const _: () = assert!(backdrop::SOURCE_BYTES.is_multiple_of(BLOCK));
 /// Il primo quadro di ogni cibo, e poi tutti gli altri, cibo per cibo.
-pub const FOODS: Section = BACKGROUND.then(pantry::STILL_BYTES);
+pub const FOODS: Section = BACKGROUNDS.then(pantry::STILL_BYTES);
 const MOVING: Section = FOODS.then(pantry::MOVING_BYTES);
 /// La fine del file.
 #[cfg(not(target_arch = "m68k"))]
@@ -62,6 +64,12 @@ pub fn critters(species: Species) -> Section {
     CRITTERS.piece(index.unwrap_or(0), gallery::SPECIES_BYTES)
 }
 
+/// Lo sfondo di un posto.
+#[must_use]
+pub fn background(place: Place) -> Section {
+    BACKGROUNDS.piece(place.index(), backdrop::SOURCE_BYTES)
+}
+
 /// I quadri di un cibo dopo il primo.
 #[must_use]
 pub fn moving(food: Food) -> Section {
@@ -72,7 +80,13 @@ pub fn moving(food: Food) -> Section {
 #[must_use]
 pub fn signature() -> [u8; HEADER.bytes] {
     let places = [
-        PICTURE, PATCHES, LETTERS, CRITTERS, BACKGROUND, FOODS, MOVING,
+        PICTURE,
+        PATCHES,
+        LETTERS,
+        CRITTERS,
+        BACKGROUNDS,
+        FOODS,
+        MOVING,
     ];
     let mut sum = 0x811C_9DC5_u32;
     for place in places {
@@ -101,7 +115,9 @@ pub fn pack() -> Vec<u8> {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_be_bytes()).collect();
         put(critters(species), &bytes);
     }
-    put(BACKGROUND, backdrop::SOURCE);
+    for place in Place::ALL {
+        put(background(place), backdrop::source(place));
+    }
     let (still, moving) = pantry::source();
     let bytes = |words: &[u32]| -> Vec<u8> { words.iter().flat_map(|w| w.to_be_bytes()).collect() };
     put(FOODS, &bytes(&still));

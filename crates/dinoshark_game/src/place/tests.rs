@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use dinoshark_core::{Food, Level, RAINBOW_WORLD};
+use dinoshark_core::Level;
 
 use super::*;
 
@@ -93,56 +93,6 @@ fn given_fifteen_days_when_choosing_the_levels_then_every_level_of_every_place_i
 }
 
 #[test]
-fn given_every_place_and_color_when_listing_its_foods_then_there_is_at_least_one_and_all_of_that_color()
- {
-    for place in Place::ALL {
-        for color in Rainbow::ALL {
-            let foods = place.foods(color);
-
-            assert!(!foods.is_empty(), "{place:?} {color:?}");
-            assert!(
-                foods.iter().all(|food| food.color() == color),
-                "{place:?} {color:?}"
-            );
-        }
-    }
-}
-
-#[test]
-fn given_every_food_when_looking_for_where_it_grows_then_it_grows_somewhere() {
-    for food in Food::ALL {
-        let grows = Place::ALL
-            .into_iter()
-            .any(|place| place.foods(food.color()).contains(&food));
-
-        assert!(grows, "{food:?}");
-    }
-}
-
-#[test]
-fn given_a_colored_world_when_setting_the_menu_then_only_foods_of_its_color_are_served() {
-    for place in Place::ALL {
-        for world in 0..RAINBOW_WORLD {
-            let color = Progress::color_of(world).unwrap();
-
-            assert_eq!(place.menu(world), place.foods(color), "{place:?} {world}");
-        }
-    }
-}
-
-#[test]
-fn given_the_rainbow_world_when_setting_the_menu_then_every_food_of_the_place_is_served_one_color_after_another()
- {
-    for place in Place::ALL {
-        let menu = place.menu(RAINBOW_WORLD);
-        let colors: Vec<Rainbow> = menu.iter().map(|food| food.color()).collect();
-        let all: HashSet<Food> = Rainbow::ALL
-            .into_iter()
-            .flat_map(|color| place.foods(color).iter().copied())
-            .collect();
-
-        assert_eq!(colors[..6], Rainbow::ALL, "{place:?}");
-        assert_eq!(menu.iter().copied().collect::<HashSet<Food>>(), all);
-        assert_eq!(menu.len(), all.len());
-    }
+fn given_every_place_when_looking_for_its_orchard_then_each_has_its_own() {
+    assert_eq!(Place::ALL.map(Place::orchard), Orchard::ALL);
 }

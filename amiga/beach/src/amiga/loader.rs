@@ -8,7 +8,7 @@
 use alloc::collections::VecDeque;
 use core::ptr::{read_volatile, write_volatile};
 
-use dinoshark_core::Species;
+use dinoshark_core::{Food, Species};
 
 use super::disk::{CLOSE, MODE_OLDFILE, OPEN, dinoshark_dos};
 use super::{CLOSE_LIBRARY, DOS_NAME, Memory, OPEN_LIBRARY, call};
@@ -39,6 +39,9 @@ const ARGUMENTS: u32 = PACKET + 20;
 /// In `FileHandle`: la porta del gestore e il nome che lui dà al file.
 const HANDLER: u32 = 8;
 const HANDLER_FILE: u32 = 36;
+
+/// Più letture di quante se ne chiedano mai insieme: una per cibo e qualche altra.
+const MOST_LOADS: usize = Food::ALL.len() + 16;
 
 /// Che cosa si legge.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -94,7 +97,9 @@ impl Loader {
             port: unsafe { call(exec, CREATE_MSG_PORT, 0, 0, 0, 0) },
             packet: Memory::any(exec, PACKET_BYTES),
             flight: None,
-            queue: VecDeque::new(),
+            // Tutto il posto che serve, subito: la coda vive quanto la partita, e crescendo resterebbe in
+            // cima all'arena.
+            queue: VecDeque::with_capacity(MOST_LOADS),
             at: 0,
             failed: false,
         };
