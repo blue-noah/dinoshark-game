@@ -5,6 +5,7 @@ pub mod palette;
 pub mod scenery;
 pub mod shade;
 pub mod sheet;
+pub mod tones;
 
 #[cfg(test)]
 mod tests;

@@ -60,6 +60,7 @@ const SHINE: u32 = 0xFF_F8E4;
 /// I riflessi hanno un colore ogni otto righe, per ognuna delle otto luci.
 const BUCKET: usize = 8;
 const BUCKETS: usize = DEPTHS / BUCKET;
+const _: () = assert!(LINES.is_multiple_of(2));
 const LEVELS: usize = 8;
 /// La luce di un riflesso nel suo giro di 32 passi: ogni colore è un terzo di giro dopo quello prima.
 const PULSE: [u8; 32] = [
@@ -234,7 +235,9 @@ impl Pool {
     /// Rifà i colori delle otto righe del gruppo `bucket` con la luce di `moment`.
     fn bucket(&mut self, moment: Moment, bucket: usize) {
         self.left = ROUND;
-        self.soil_left = 2;
+        if bucket + 1 == BUCKETS {
+            self.soil_left = 2;
+        }
         let plain = |pen: usize| halves(tint(SCENERY_COLORS[pen - 1], moment.light));
         let first = bucket * BUCKET;
         let mut middle = 0;
@@ -274,8 +277,9 @@ impl Pool {
         }
     }
 
-    /// Scrive nella lista `words` la terra con lo schermo salito di `lift`, metà delle righe per quadro: solo se
-    /// è cambiata la luce o l'altezza dello schermo.
+    /// Scrive nella lista `words` la terra con lo schermo salito di `lift`, prima la metà di sotto e al quadro dopo
+    /// quella di sopra: solo se è cambiata tutta la luce o l'altezza dello schermo. Una riga sì e una no si
+    /// vedrebbe a strisce.
     pub fn show_earth(&mut self, words: &mut [u16], layout: &Layout, lift: i32) {
         if lift != self.soil_lift {
             self.soil_lift = lift;
@@ -286,7 +290,8 @@ impl Pool {
         };
         self.soil_left = half;
         let top = usize::try_from(TOP + lift).unwrap_or(0);
-        for row in (half..LINES).step_by(2) {
+        let first = half * (LINES / 2);
+        for row in first..first + LINES / 2 {
             let depth = (FIRST + row).saturating_sub(top).min(DEPTHS - 1);
             let [high, low] = self.soil[depth];
             let at = layout.pool_line(row) + TO_EARTH;
