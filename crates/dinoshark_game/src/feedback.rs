@@ -1,6 +1,5 @@
 //! Il feedback esagerato: il dinoshark si allunga quando salta, si schiaccia quando atterra,
-//! gonfia le guance quando mangia, una bolla lo avvolge quando viene salvato dalla buca e
-//! le scintille esplodono quando mangia o quando si accende una placca. Rimbalzando su un
+//! gonfia le guance quando mangia e le scintille esplodono quando mangia o quando si accende una placca. Rimbalzando su un
 //! animaletto si allunga; spinto via da un animaletto demoniaco si schiaccia e lampeggia.
 
 use bevy::prelude::*;
@@ -14,8 +13,6 @@ use crate::view::DinosharkSprite;
 
 /// Quanto dura una deformazione, in passi: abbastanza per un rimbalzo elastico.
 pub const WOBBLE_TICKS: u32 = 18;
-/// Quanto resta visibile la bolla, in passi.
-pub const BUBBLE_TICKS: u32 = 45;
 
 /// La forma del dinoshark quando salta: stretto e lungo.
 pub const STRETCH: Vec2 = Vec2::new(0.75, 1.35);
@@ -38,8 +35,6 @@ const SPARKLE_SIZE: Vec2 = Vec2::new(0.45, 0.45);
 /// Quanto gira una scintilla a ogni passo, in radianti.
 const SPARKLE_SPIN: f32 = 0.18;
 
-const BUBBLE_SIZE: Vec2 = Vec2::new(1.5, 1.5);
-
 /// Sbuffi di sabbia quando il dinoshark atterra, per lato.
 pub const DUST_PUFFS: usize = 3;
 /// Quanto dura uno sbuffo, in passi.
@@ -52,12 +47,6 @@ const DUST_SIZE: f32 = 0.22;
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Wobble {
     pub shape: Vec2,
-    pub ticks_left: u32,
-}
-
-/// La bolla che avvolge il dinoshark salvato dalla buca.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Bubble {
     pub ticks_left: u32,
 }
 
@@ -86,7 +75,6 @@ impl Plugin for FeedbackPlugin {
                 start_feedback,
                 celebrate_plates.run_if(resource_exists::<Day>),
                 wobble,
-                pop_bubbles,
                 fly_sparkles,
                 blow_dust,
             )
@@ -99,7 +87,6 @@ impl Plugin for FeedbackPlugin {
 
 fn start_feedback(
     mut commands: Commands,
-    art: Res<Art>,
     mut events: MessageReader<DayEvent>,
     dinosharks: Query<(Entity, &Transform), With<DinosharkSprite>>,
 ) {
@@ -114,19 +101,6 @@ fn start_feedback(
                     let feet = transform.translation.truncate() + Vec2::new(0.0, DUST_SIZE / 2.0);
                     spawn_dust(&mut commands, feet);
                 }
-                Event::FellInPit => {
-                    commands.entity(dinoshark).with_child((
-                        Bubble {
-                            ticks_left: BUBBLE_TICKS,
-                        },
-                        Sprite {
-                            image: art.bubble.clone(),
-                            custom_size: Some(BUBBLE_SIZE),
-                            ..default()
-                        },
-                        Transform::from_xyz(0.0, 0.35, 0.5),
-                    ));
-                }
                 Event::Ate(food) => {
                     commands.entity(dinoshark).insert(Wobble::new(GNAM));
                     let mouth = transform.translation.truncate() + Vec2::new(0.0, 0.4);
@@ -135,7 +109,7 @@ fn start_feedback(
                 Event::Pushed => {
                     commands.entity(dinoshark).insert(Wobble::new(SQUASH));
                 }
-                Event::ReachedBed | Event::Bumped(_) | Event::Purified(_) => {}
+                Event::FellInPit | Event::ReachedBed | Event::Bumped(_) | Event::Purified(_) => {}
             }
         }
     }
@@ -315,15 +289,6 @@ fn wobble(mut commands: Commands, mut wobbling: Query<(Entity, &mut Wobble, &mut
         transform.scale = wobble.scale().extend(1.0);
         if wobble.ticks_left == 0 {
             commands.entity(entity).remove::<Wobble>();
-        }
-    }
-}
-
-fn pop_bubbles(mut commands: Commands, mut bubbles: Query<(Entity, &mut Bubble)>) {
-    for (entity, mut bubble) in &mut bubbles {
-        bubble.ticks_left -= 1;
-        if bubble.ticks_left == 0 {
-            commands.entity(entity).despawn();
         }
     }
 }

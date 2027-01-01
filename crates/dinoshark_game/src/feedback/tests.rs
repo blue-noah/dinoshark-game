@@ -70,10 +70,6 @@ fn scale(app: &App, dinoshark: Entity) -> Vec2 {
         .truncate()
 }
 
-fn bubbles(app: &mut App) -> usize {
-    app.world_mut().query::<&Bubble>().iter(app.world()).count()
-}
-
 #[test]
 fn given_a_jump_when_the_next_step_is_drawn_then_the_dinoshark_is_stretched() {
     let (mut app, dinoshark) = app_with_dinoshark();
@@ -106,28 +102,12 @@ fn given_a_wobble_when_its_time_is_over_then_the_dinoshark_has_its_normal_shape_
 }
 
 #[test]
-fn given_a_fall_in_a_pit_when_the_dinoshark_is_rescued_then_a_bubble_wraps_it_for_a_while() {
-    let (mut app, dinoshark) = app_with_dinoshark();
-
-    happens(&mut app, Event::FellInPit);
-
-    assert_eq!(bubbles(&mut app), 1);
-    let children = app.world().get::<Children>(dinoshark).unwrap();
-    assert_eq!(children.len(), 1);
-    tick(&mut app, BUBBLE_TICKS - 2);
-    assert_eq!(bubbles(&mut app), 1);
-    tick(&mut app, 1);
-    assert_eq!(bubbles(&mut app), 0);
-}
-
-#[test]
 fn given_the_bed_reached_when_the_next_step_is_drawn_then_the_dinoshark_keeps_its_shape() {
     let (mut app, dinoshark) = app_with_dinoshark();
 
     happens(&mut app, Event::ReachedBed);
 
     assert_eq!(scale(&app, dinoshark), Vec2::ONE);
-    assert_eq!(bubbles(&mut app), 0);
 }
 
 fn sparkles(app: &mut App) -> Vec<(Sparkle, Vec3, Color)> {

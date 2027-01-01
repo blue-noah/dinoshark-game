@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 256">
+  <!-- Generato da tools/water_art.py: non modificarlo a mano. L'acqua davanti a chi ci finisce dentro: sempre meno chiara. -->
+  <defs>
+    <linearGradient id="veil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa6ec" stop-opacity="0.35"/><stop offset="0.35" stop-color="#3a72d6" stop-opacity="0.6"/><stop offset="1" stop-color="#202458" stop-opacity="0.97"/></linearGradient>
+  </defs>
+  <rect width="32" height="256" fill="url(#veil)"/>
+</svg>

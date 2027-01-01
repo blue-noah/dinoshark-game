@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Generato da tools/water_art.py: non modificarlo a mano. La bolla che salva il dinoshark: il vetro e i riflessi, che stanno fermi. -->
+  <defs>
+    <radialGradient id="glass"><stop offset="0" stop-color="#e8fbff" stop-opacity="0.05"/><stop offset="0.62" stop-color="#d6f4ff" stop-opacity="0.1"/><stop offset="0.86" stop-color="#c4e6ff" stop-opacity="0.3"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.72"/></radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.15"/></linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="121" fill="url(#glass)"/>
+  <circle cx="128" cy="128" r="121" fill="none" stroke="#5b78c8" stroke-width="4" opacity="0.75"/>
+  <circle cx="128" cy="128" r="117" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.8"/>
+  <path d="M42 104 Q54 56 100 38 Q112 36 108 46 Q72 62 58 106 Q50 120 42 104 Z" fill="url(#shine)"/>
+  <ellipse cx="127" cy="36" rx="8" ry="5" transform="rotate(8 127 36)" fill="#ffffff" opacity="0.9"/>
+  <path d="M150 224 Q198 208 218 160 Q206 196 150 224 Z" fill="#ffffff" opacity="0.75" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+</svg>

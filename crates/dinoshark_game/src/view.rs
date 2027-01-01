@@ -18,6 +18,7 @@ use crate::day::{Day, DayStarted, Journey};
 use crate::daylight::{Daylight, blend, light};
 use crate::palette::{PLATE_OFF, rainbow};
 use crate::place::Place;
+use crate::water::Pool;
 
 /// Caselle visibili in altezza: tutti i livelli sono alti 9.
 pub const VIEW_HEIGHT: f32 = 10.0;
@@ -57,6 +58,9 @@ const BACK: [(Vec2, f32); 6] = [
 ];
 /// Quanto la base di una placca affonda nella schiena.
 const PLATE_INSET: f32 = 4.0;
+
+/// Il dinoshark sta davanti a terra, cibi e animaletti.
+pub const DINOSHARK_Z: f32 = 1.0;
 
 /// Tutto ciò che appartiene alla giornata e va ricostruito quando ne inizia una nuova.
 #[derive(Component)]
@@ -206,6 +210,7 @@ pub(crate) fn build_scenery(
             });
         }
     }
+    spawn_pools(&mut commands, level);
     for (index, (tile, food)) in level.foods().iter().enumerate() {
         commands.spawn((
             DayScenery,
@@ -215,24 +220,18 @@ pub(crate) fn build_scenery(
             Transform::from_translation((tile.as_vec2() + Vec2::splat(0.5)).extend(0.5)),
         ));
     }
-    for (index, critter) in day.simulation.critters().iter().enumerate() {
-        commands.spawn((
-            DayScenery,
-            CritterSprite(index),
-            Lit,
-            sprite(
-                art.critter(critter.species, critter.demonic, 0),
-                CRITTER_DRAWING,
-            ),
-            Anchor::BOTTOM_CENTER,
-            Transform::from_translation(critter.position.to_vec2().extend(0.8)),
-        ));
-    }
+    spawn_critters(&mut commands, &art, &day);
     commands
         .spawn((
             DayScenery,
             DinosharkSprite,
-            Transform::from_translation(day.simulation.dinoshark().position.to_vec2().extend(1.0)),
+            Transform::from_translation(
+                day.simulation
+                    .dinoshark()
+                    .position
+                    .to_vec2()
+                    .extend(DINOSHARK_Z),
+            ),
             Visibility::default(),
         ))
         .with_children(|dinoshark| {
@@ -260,6 +259,34 @@ pub(crate) fn build_scenery(
                     }
                 });
         });
+}
+
+fn spawn_critters(commands: &mut Commands, art: &Art, day: &Day) {
+    for (index, critter) in day.simulation.critters().iter().enumerate() {
+        commands.spawn((
+            DayScenery,
+            CritterSprite(index),
+            Lit,
+            sprite(
+                art.critter(critter.species, critter.demonic, 0),
+                CRITTER_DRAWING,
+            ),
+            Anchor::BOTTOM_CENTER,
+            Transform::from_translation(critter.position.to_vec2().extend(0.8)),
+        ));
+    }
+}
+
+/// Le buche: le riempie d'acqua [`crate::water`].
+fn spawn_pools(commands: &mut Commands, level: &Level) {
+    for pit in level.pits() {
+        commands.spawn((
+            DayScenery,
+            Pool(pit),
+            Transform::default(),
+            Visibility::default(),
+        ));
+    }
 }
 
 /// Il letto, che poggia sulla base della sua casella, con centro in `position`, e sporge sopra. La

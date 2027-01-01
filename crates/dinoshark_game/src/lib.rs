@@ -10,6 +10,7 @@ pub mod anim;
 pub mod art;
 pub mod bedtime;
 pub mod bridge;
+pub mod bubble;
 pub mod critter;
 pub mod day;
 pub mod day_music;
@@ -43,6 +44,7 @@ pub mod title;
 pub mod touch;
 pub mod trees;
 pub mod view;
+pub mod water;
 pub mod weather;
 pub mod window;
 
@@ -81,7 +83,11 @@ impl Plugin for GamePlugin {
             swallow::SwallowPlugin,
             (trees::TreesPlugin, ornament::OrnamentPlugin),
             weather::WeatherPlugin,
-            feedback::FeedbackPlugin,
+            (
+                feedback::FeedbackPlugin,
+                bubble::BubblePlugin,
+                water::WaterPlugin,
+            ),
             touch::TouchControlsPlugin,
             map::WorldMapPlugin,
             window::WindowModePlugin,

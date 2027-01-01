@@ -1,9 +1,10 @@
 //! Il gioco vero, in finestra, con la freccia destra tenuta premuta: dopo alcuni secondi salva
 //! una schermata e chiude. Serve a guardare il risultato senza giocare. Con `mappa` apre la mappa
 //! dei mondi un secondo prima della schermata; con `titolo` mostra la schermata iniziale, e con
-//! `inizia` la lascia un secondo prima; con `torna` ci torna dal gioco, e con `esci` chiede se uscire.
+//! `inizia` la lascia un secondo prima; con `torna` ci torna dal gioco, e con `esci` chiede se uscire. Con `buca`
+//! le buche sono aperte, e il dinoshark ci cade.
 //!
-//! `cargo run -p dinoshark --example screenshot -- <secondi> <file.png> [larghezza] [altezza] [mappa|titolo|inizia|torna|esci]`
+//! `cargo run -p dinoshark --example screenshot -- <secondi> <file.png> [larghezza] [altezza] [mappa|titolo|inizia|torna|esci|buca]`
 #![allow(
     clippy::needless_pass_by_value,
     reason = "i sistemi Bevy ricevono le risorse per valore"
@@ -18,7 +19,7 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PrimaryWindow, WindowLevel};
 use dinoshark_game::GamePlugin;
-use dinoshark_game::day::{Journey, PlayerIntent};
+use dinoshark_game::day::{Challenge, Journey, PlayerIntent};
 use dinoshark_game::map::WorldMap;
 use dinoshark_game::quit::Question;
 use dinoshark_game::title::TitleScreen;
@@ -53,6 +54,10 @@ fn main() {
         app.insert_resource(TitleScreen::opening());
     } else {
         app.add_systems(PreUpdate, walk_right);
+    }
+    if word == "buca" {
+        // A difficoltà normale: nella più facile sono chiuse dai ponti.
+        app.insert_resource(Challenge(TitleScreen::default().difficulty.next()));
     }
     app.add_plugins((
         DefaultPlugins.set(WindowPlugin {

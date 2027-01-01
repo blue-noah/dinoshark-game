@@ -319,7 +319,7 @@ fn start_chewing(mut events: MessageReader<DayEvent>, mut chewing: Query<&mut Ch
     }
 }
 
-fn animate_dinoshark(
+pub(crate) fn animate_dinoshark(
     day: Res<Day>,
     art: Res<Art>,
     time: Res<Time>,
