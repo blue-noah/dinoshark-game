@@ -1,4 +1,4 @@
-//! I colori dell'acqua delle buche, che il copper cambia riga per riga (ADR 0070).
+//! I colori dell'acqua delle buche e della terra, che il copper cambia riga per riga (ADR 0070 e 0078).
 //!
 //! Dalla riga [`FIRST`] in giù il livello mostra solo la terra e le buche, e l'acqua ha cinque colori
 //! dello scenario che lì non usa nessun altro: uno sfuma dall'azzurro al buio, uno fa i raggi di
@@ -6,6 +6,9 @@
 //!
 //! Quando lo schermo sale l'acqua scende con il livello: ogni riga prende il colore della sua
 //! profondità, e le righe sopra la superficie i colori dello scenario.
+//!
+//! La terra piena si scurisce scendendo allo stesso modo, anche dove non ci sono buche. Lì però i colori si
+//! riscrivono solo quando cambiano la luce o l'altezza dello schermo.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -28,6 +31,8 @@ pub const LINES: usize = SCREEN_HEIGHT as usize - FIRST;
 pub const WATER: usize = 14;
 pub const RAY: usize = 1;
 pub const GLINTS: [usize; 3] = [6, 10, 11];
+/// Il colore della terra piena.
+pub const EARTH: usize = 2;
 
 /// Quanto sono profonde le buche, in righe, e la riga della casella in cima dove comincia la schiuma.
 const DEPTHS: usize = 64;
@@ -75,6 +80,23 @@ const fn channel_mix(from: u32, to: u32, amount: u32) -> u32 {
     out
 }
 
+/// La terra in fondo, e la riga da cui comincia a scurirsi: più su è quella dello scenario, come nelle
+/// piattaforme.
+const DEEP_EARTH: u32 = 0x34_2340;
+const GRASS: usize = 8;
+
+/// La terra a ogni profondità, a mezzogiorno.
+static SOIL: [u32; DEPTHS] = {
+    let mut all = [SCENERY_COLORS[EARTH - 1]; DEPTHS];
+    let mut depth = GRASS;
+    while depth < DEPTHS {
+        let amount = part(depth, GRASS, DEPTHS - 1);
+        all[depth] = channel_mix(SCENERY_COLORS[EARTH - 1], DEEP_EARTH, amount);
+        depth += 1;
+    }
+    all
+};
+
 /// Il blu e i raggi a ogni profondità, a mezzogiorno: li calcola il compilatore.
 static NOON: [[u32; 2]; DEPTHS] = {
     let mut all = [[0; 2]; DEPTHS];
@@ -117,9 +139,11 @@ static MIRRORS: [u32; MIRROR] = {
     all
 };
 
-/// Le parole di una riga nella lista del copper, dal valore del blu: blu, raggi e un riflesso, le metà
-/// alte e poi, quattro istruzioni dopo, le basse.
-const HALF: usize = 8;
+/// Le parole di una riga nella lista del copper, dal valore del blu: blu, raggi, un riflesso e la terra, le
+/// metà alte e poi, cinque istruzioni dopo, le basse.
+const HALF: usize = 10;
+/// Dal blu alla terra.
+const TO_EARTH: usize = 6;
 
 /// I colori dell'acqua con la luce di adesso, pronti per la lista. Le tabelle stanno nell'arena: nella pila
 /// del programma, che è di 16 KB, non c'è posto.
@@ -130,6 +154,11 @@ pub struct Pool {
     /// I riflessi: per ogni gruppo di righe e ogni luce la metà alta e la bassa. Nel primo gruppo, che è
     /// sopra l'acqua, al posto delle luci ci sono i tre colori dello scenario.
     glints: Vec<[[u16; 2]; LEVELS]>,
+    /// La terra a ogni profondità, la metà alta e la bassa; lo schermo di quanto era salito quando si è
+    /// scritta, e quante metà delle righe mancano.
+    soil: Vec<[u16; 2]>,
+    soil_lift: i32,
+    soil_left: usize,
     /// Il momento dei colori, e quello verso cui vanno con il prossimo gruppo di righe da rifare.
     moment: Option<usize>,
     next: Option<(usize, usize)>,
@@ -156,6 +185,9 @@ impl Pool {
         Self {
             shades: vec![[0; 4]; DEPTHS],
             glints: vec![[[0; 2]; LEVELS]; BUCKETS],
+            soil: vec![[0; 2]; DEPTHS],
+            soil_lift: 0,
+            soil_left: 0,
             moment: None,
             next: None,
             pits: pits
@@ -202,6 +234,7 @@ impl Pool {
     /// Rifà i colori delle otto righe del gruppo `bucket` con la luce di `moment`.
     fn bucket(&mut self, moment: Moment, bucket: usize) {
         self.left = ROUND;
+        self.soil_left = 2;
         let plain = |pen: usize| halves(tint(SCENERY_COLORS[pen - 1], moment.light));
         let first = bucket * BUCKET;
         let mut middle = 0;
@@ -222,6 +255,8 @@ impl Pool {
                 [halves(water), halves(ray)]
             };
             self.shades[depth] = [water.0, ray.0, water.1, ray.1];
+            let (high, low) = halves(tint(SOIL[depth], moment.light));
+            self.soil[depth] = [high, low];
         }
         if bucket == 0 {
             for (glint, pen) in self.glints[0].iter_mut().zip(GLINTS) {
@@ -236,6 +271,29 @@ impl Pool {
             let fade = 36 - 4 * u32::try_from(bucket).unwrap_or(0);
             let (high, low) = halves(mix(middle, shine, level * fade));
             *glint = [high, low];
+        }
+    }
+
+    /// Scrive nella lista `words` la terra con lo schermo salito di `lift`, metà delle righe per quadro: solo se
+    /// è cambiata la luce o l'altezza dello schermo.
+    pub fn show_earth(&mut self, words: &mut [u16], layout: &Layout, lift: i32) {
+        if lift != self.soil_lift {
+            self.soil_lift = lift;
+            self.soil_left = 2;
+        }
+        let Some(half) = self.soil_left.checked_sub(1) else {
+            return;
+        };
+        self.soil_left = half;
+        let top = usize::try_from(TOP + lift).unwrap_or(0);
+        for row in (half..LINES).step_by(2) {
+            let depth = (FIRST + row).saturating_sub(top).min(DEPTHS - 1);
+            let [high, low] = self.soil[depth];
+            let at = layout.pool_line(row) + TO_EARTH;
+            if let Some(line) = words.get_mut(at..=at + HALF) {
+                line[0] = high;
+                line[HALF] = low;
+            }
         }
     }
 
