@@ -26,6 +26,56 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
     assert_ne!(drawings::GROUNDS[0], drawings::GROUNDS[16]);
 }
 
+/// Il livello del gioco.
+fn beach() -> Level {
+    Level::from_ascii(crate::LEVEL).unwrap()
+}
+
+#[test]
+fn given_the_beach_when_stamping_its_earth_then_every_outer_corner_is_round() {
+    let level = beach();
+    let clear = |stamp: Stamp, x: usize, y: usize| symbol(stamp.rows[y].as_bytes()[x]) == 0;
+    let mut corners = 0;
+    for (x, y) in (0..level.width()).flat_map(|x| (0..level.height()).map(move |y| (x, y))) {
+        if level.tile(x, y) != Tile::Solid {
+            continue;
+        }
+        let stamp = tile_stamp(&level, x, y).unwrap();
+        let open = open_sides(&level, x, y);
+        for (sides, left, top) in [
+            (OPEN_TOP | OPEN_LEFT, 0, 0),
+            (OPEN_TOP | OPEN_RIGHT, 31, 0),
+            (OPEN_BOTTOM | OPEN_LEFT, 0, 31),
+            (OPEN_BOTTOM | OPEN_RIGHT, 31, 31),
+        ] {
+            let corner = open & sides == sides;
+            corners += usize::from(corner);
+            // Il fondo segue i sassi: lì un punto può mancare anche in mezzo.
+            if corner || open & OPEN_BOTTOM == 0 {
+                assert_eq!(clear(stamp, left, top), corner, "({x}, {y})");
+            }
+        }
+    }
+    assert!(corners > 20, "{corners}");
+}
+
+#[test]
+fn given_the_beach_when_stamping_its_earth_then_every_find_is_there_and_only_in_full_earth() {
+    let level = beach();
+    let finds = &drawings::GROUNDS[BURIED..];
+    let mut seen = vec![0; finds.len()];
+    for (x, y) in (0..level.width()).flat_map(|x| (0..level.height()).map(move |y| (x, y))) {
+        let Some(stamp) = tile_stamp(&level, x, y) else {
+            continue;
+        };
+        if let Some(find) = finds.iter().position(|find| find[..] == *stamp.rows) {
+            assert_eq!(open_sides(&level, x, y), 0);
+            seen[find] += 1;
+        }
+    }
+    assert!(seen.iter().all(|times| *times > 0), "{seen:?}");
+}
+
 #[test]
 fn given_every_pose_when_reading_it_then_it_is_forty_eight_points_wide_in_the_sprite_colours() {
     let most = u8::try_from(SPRITE_COLORS.len()).unwrap();

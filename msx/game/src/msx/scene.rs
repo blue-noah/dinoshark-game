@@ -2,7 +2,7 @@
 
 use dinoshark_core::Difficulty;
 
-use super::assets::{self, CELLS_PAGE};
+use super::assets::{self, CELLS_PAGE, SHEET_PAGE};
 use super::vdp::{self, Copy, Part};
 use crate::ring::Ring;
 
@@ -99,7 +99,13 @@ impl Scene {
     }
 }
 
-/// Dove sta la casella `cell` nella VRAM.
+/// Dove sta la casella `cell` nella VRAM: dopo le prime 64, che riempiono la loro pagina, c'è una fila sotto
+/// gli sprite.
 fn place(cell: u8) -> (u8, u8, u8) {
-    ((cell & 7) << 5, CELLS_PAGE, (cell >> 3) << 5)
+    let left = (cell & 7) << 5;
+    if cell < 64 {
+        (left, CELLS_PAGE, (cell >> 3) << 5)
+    } else {
+        (left, SHEET_PAGE, 216)
+    }
 }

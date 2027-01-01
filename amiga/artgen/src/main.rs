@@ -152,16 +152,18 @@ fn scenery(out: &mut String) -> Result<(), String> {
             .flat_map(|variant| {
                 (0..GROUND_VARIANTS).map(move |open| format!("GROUND_{open:02}_{variant}"))
             })
+            .chain((0..ground::BURIED.len()).map(|index| format!("BURIED_{index}")))
             .collect(),
     );
     let _ = write!(
         out,
         "\n/// Le caselle di terra, per variante e lati liberi: 1 sopra, 2 a destra, 4 sotto, 8 a\n\
-         /// sinistra. Le prime {} righe sono i ciuffi sopra la casella.\n\
+         /// sinistra, e in fondo la terra piena con una cosa sepolta. Le prime {} righe sono i ciuffi sopra la\n\
+         /// casella.\n\
          pub const GROUNDS: [&[&str; {}]; {}] = [{grounds}];\n",
         ground::TUFTS,
         ground::TILE + ground::TUFTS,
-        GROUND_VARIANTS * ground::VARIANTS,
+        GROUND_VARIANTS * ground::VARIANTS + ground::BURIED.len(),
     );
     let bed = animation_source(out, "BED", "bed/bed.png", BED_SIZE, BED_FRAMES)?;
     let _ = write!(
@@ -253,6 +255,22 @@ fn grounds_source(out: &mut String) -> Result<(), String> {
                 )
             );
         }
+    }
+    for index in 0..ground::BURIED.len() {
+        let indices: Vec<Option<usize>> = ground::buried(&sheet, index)?
+            .into_iter()
+            .flatten()
+            .map(|colour| usize::from(colour).checked_sub(1))
+            .collect();
+        let _ = write!(
+            out,
+            "\n{}",
+            drawing_const(
+                &format!("BURIED_{index}"),
+                "Una cosa sepolta nella terra piena (ADR 0088).",
+                &rows(&indices, ground::TILE)
+            )
+        );
     }
     Ok(())
 }
