@@ -182,3 +182,44 @@ fn given_the_camera_when_finding_the_horizon_then_it_scrolls_with_the_sea() {
     assert!((horizon_y(REST_CAMERA_Y) - HORIZON_Y).abs() < f32::EPSILON);
     assert!((horizon_y(9.0) - layer_y(HORIZON_Y, 9.0, HORIZON_RISE)).abs() < f32::EPSILON);
 }
+
+#[test]
+fn given_the_seconds_when_they_pass_then_the_sun_winks_briefly_and_the_moon_breathes() {
+    let seconds = || (0..1400_u16).map(|tenth| f32::from(tenth) / 100.0);
+    let winks = seconds().filter(|now| winking(*now)).count();
+    assert!((100..140).contains(&winks), "{winks}");
+    assert!(!winking(0.0));
+    let open = seconds().filter(|now| moon_breath(*now) > 0.0).count();
+    assert!((600..800).contains(&open), "{open}");
+}
+
+#[test]
+fn given_the_last_moments_before_a_wink_when_time_passes_then_sun_and_moon_change_their_faces() {
+    let mut app = app(Daylight::default());
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(100),
+    ));
+    let mut seen = [
+        std::collections::HashSet::new(),
+        std::collections::HashSet::new(),
+    ];
+    let [sun, wink, moon, breath] = [(); 4].map(|()| {
+        let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+        images.add(Image::default())
+    });
+    let mut art = app.world_mut().resource_mut::<Art>();
+    (art.sun, art.sun_wink) = (sun, wink);
+    (art.moon, art.moon_breath) = (moon, breath);
+    for _ in 0..80 {
+        app.update();
+        let world = app.world_mut();
+        let sun = world.query_filtered::<&Sprite, With<Sun>>().single(world);
+        seen[0].insert(sun.unwrap().image.id());
+        let moon = world.query_filtered::<&Sprite, With<Moon>>().single(world);
+        seen[1].insert(moon.unwrap().image.id());
+    }
+
+    let art = app.world().resource::<Art>();
+    assert_eq!(seen[0], [art.sun.id(), art.sun_wink.id()].into());
+    assert_eq!(seen[1], [art.moon.id(), art.moon_breath.id()].into());
+}

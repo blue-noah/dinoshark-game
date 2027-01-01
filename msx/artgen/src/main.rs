@@ -281,8 +281,22 @@ fn sprites(level: &Level, picture: &mut Picture, rom: &mut Rom) -> Result<(), St
         .map(|rows| sheet.cut(&codes(*rows)))
         .collect();
     groups.push(("BED", "I quadri del letto.", beds));
-    groups.push(("SUN", "Il sole.", vec![sheet.cut(&codes(&heaven::SUN))]));
-    groups.push(("MOON", "La luna.", vec![sheet.cut(&codes(&heaven::MOON))]));
+    groups.push((
+        "SUN",
+        "Il sole.",
+        heaven::SUN
+            .iter()
+            .map(|sun| sheet.cut(&codes(sun)))
+            .collect(),
+    ));
+    groups.push((
+        "MOON",
+        "La luna.",
+        heaven::MOON
+            .iter()
+            .map(|moon| sheet.cut(&codes(moon)))
+            .collect(),
+    ));
     let digits = board::DIGITS
         .iter()
         .map(|rows| sheet.cut(&codes(rows)))

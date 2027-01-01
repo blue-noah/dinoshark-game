@@ -708,7 +708,13 @@ fn moonlight(dawn: Option<(u32, usize)>, moment: Option<usize>) -> u32 {
 
 /// Mette `sky` nello sfondo all'indirizzo `background`, dietro a nuvole e colline, con le fasce lette
 /// come dice `back` e lo schermo salito di `lift` righe. Restituisce se ha disegnato.
-fn show_heaven(heaven: &mut Heaven, background: u32, sky: Sky, back: &[Fetch], lift: i32) -> bool {
+fn show_heaven(
+    heaven: &mut Heaven,
+    background: u32,
+    sky: (Sky, usize),
+    back: &[Fetch],
+    lift: i32,
+) -> bool {
     // SAFETY: `background` è il blocco di Chip dello sfondo, lungo `backdrop::BYTES` e allineato a 8
     // byte; vive quanto la partita e in quel momento nessun altro ci scrive.
     let planes = unsafe { core::slice::from_raw_parts_mut(background as *mut u32, heaven::LONGS) };
@@ -1312,7 +1318,8 @@ impl Day {
         }
         copper::point_sprites(copper.words(), layout, sprites.pointers());
         let sky = self.sky();
-        show_heaven(&mut self.heaven, self.background, sky, &back, 0);
+        let face = self.face(sky);
+        show_heaven(&mut self.heaven, self.background, (sky, face), &back, 0);
         let power = glitter::power(sky, moonlight(self.dawn, self.moment));
         let pace = if self.on(Feature::Glitter) {
             Pace::All
@@ -1348,7 +1355,14 @@ impl Day {
         }
         copper::point_sprites(copper.words(), layout, sprites.pointers());
         copper::aim(copper.words(), layout, geometry, aim);
-        self.moved_sky = show_heaven(&mut self.heaven, self.background, sky, &aim.back, aim.lift);
+        let face = self.face(sky);
+        self.moved_sky = show_heaven(
+            &mut self.heaven,
+            self.background,
+            (sky, face),
+            &aim.back,
+            aim.lift,
+        );
         self.view = (aim.lift, aim.water);
     }
 
@@ -1393,6 +1407,12 @@ impl Day {
     }
 
     /// Che cosa c'è in cielo in questo quadro.
+    /// Il quadro del sole o della luna: dove il mare luccica tutto insieme i raggi girano più fitti.
+    fn face(&self, sky: Sky) -> usize {
+        let pace = if self.on(Feature::Glitter) { 8 } else { 24 };
+        heaven::face(sky, self.frames, pace)
+    }
+
     fn sky(&self) -> Sky {
         if self.on(Feature::Sky) {
             sky(

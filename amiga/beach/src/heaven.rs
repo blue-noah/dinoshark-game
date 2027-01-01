@@ -75,6 +75,32 @@ const BIG: usize = 4;
 /// I quadri tra un luccichio e l'altro.
 const TWINKLE: u32 = 10;
 
+/// Le posizioni dei raggi del sole; il quadro dopo è quello dell'occhiolino.
+const TURNS: u32 = 4;
+/// Ogni quanti cambi dei raggi il sole fa l'occhiolino, che ne dura `WINK`.
+const WINK_EVERY: u32 = 20;
+const WINK: u32 = 2;
+/// Quanti quadri dello schermo dura mezzo respiro della luna.
+const BREATH: u32 = 50;
+
+/// Il quadro del sole o della luna, `frames` quadri dopo l'inizio, con i raggi che si spostano ogni `pace`.
+#[must_use]
+pub fn face(sky: Sky, frames: u32, pace: u32) -> usize {
+    let face = match sky {
+        Sky::Sun(..) => {
+            let beat = frames / pace;
+            if beat % WINK_EVERY < WINK {
+                TURNS
+            } else {
+                beat % TURNS
+            }
+        }
+        Sky::Night(_) => frames / BREATH % 2,
+        Sky::Empty => 0,
+    };
+    usize::try_from(face).unwrap_or(0)
+}
+
 /// Che cosa c'è in cielo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sky {
@@ -215,12 +241,12 @@ impl Place {
 /// Il cielo disegnato nello sfondo.
 #[derive(Debug)]
 pub struct Heaven {
-    sun: Vec<Row>,
-    moon: Vec<Row>,
+    suns: Vec<Vec<Row>>,
+    moons: Vec<Vec<Row>>,
     dots: Vec<Dot>,
     /// Dove lo sfondo è vuoto, un bit a punto, per una sola volta dello sfondo che si ripete.
     clear: Vec<u32>,
-    shown: Option<(Sky, Place)>,
+    shown: Option<(Sky, usize, Place)>,
 }
 
 /// Le parole di una riga di `clear`, e le sue righe: quelle delle prime due fasce.
@@ -244,20 +270,27 @@ impl Heaven {
             }
         }
         Self {
-            sun: shape(&SUN),
-            moon: shape(&MOON),
+            suns: SUN.iter().map(|sun| shape(sun)).collect(),
+            moons: MOON.iter().map(|moon| shape(moon)).collect(),
             dots: dots(),
             clear,
             shown: None,
         }
     }
 
-    /// Disegna `sky` nei bitplane `planes` dello sfondo, con le fasce lette come dice `back` e lo
+    /// Disegna `sky`, nel quadro `face` di [`face`], nei bitplane `planes` dello sfondo, con le fasce lette come dice `back` e lo
     /// schermo salito di `lift` righe. Se è già lì non fa niente; restituisce se ha disegnato.
-    pub fn show(&mut self, planes: &mut [u32], sky: Sky, back: &[Fetch], lift: i32) -> bool {
+    pub fn show(
+        &mut self,
+        planes: &mut [u32],
+        (sky, face): (Sky, usize),
+        back: &[Fetch],
+        lift: i32,
+    ) -> bool {
         let place = Place::new(back, lift);
-        let before = self.shown.replace((sky, place));
-        let empty = |shown: Option<(Sky, Place)>| matches!(shown, None | Some((Sky::Empty, _)));
+        let before = self.shown.replace((sky, face, place));
+        let empty =
+            |shown: Option<(Sky, usize, Place)>| matches!(shown, None | Some((Sky::Empty, ..)));
         if before == self.shown || empty(before) && empty(self.shown) {
             return false;
         }
@@ -270,30 +303,42 @@ impl Heaven {
             clear: &self.clear,
         };
         // Quello di prima si cancella, tranne quando ci si ridisegna sopra.
-        if let Some((old, old_place)) = before {
+        if let Some((old, old_face, old_place)) = before {
             match (old, sky) {
                 (Sky::Sun(..), Sky::Sun(..)) if near((old, old_place), (sky, place)) => {}
                 (Sky::Empty, _) => {}
                 (Sky::Sun(..), _) => {
-                    canvas.body(&old_place, &self.sun, sun_corner(old, &old_place), false);
+                    canvas.body(
+                        &old_place,
+                        &self.suns[old_face],
+                        sun_corner(old, &old_place),
+                        false,
+                    );
                 }
                 (Sky::Night(gone), Sky::Night(missing)) if old_place == place => {
+                    if face != old_face {
+                        // La luna si ridisegna su sé stessa, ma nelle sue parole cancella le stelle vicine.
+                        canvas.body(&place, &self.moons[face], MOON_PLACE, true);
+                        canvas.stars(&place, &self.dots, |star| star != missing, true);
+                    }
                     // Cambiano solo quella che torna e quella che manca.
                     canvas.stars(&place, &self.dots, |star| star == gone, true);
                     canvas.stars(&place, &self.dots, |star| star == missing, false);
                     return true;
                 }
                 (Sky::Night(_), _) => {
-                    canvas.body(&old_place, &self.moon, MOON_PLACE, false);
+                    canvas.body(&old_place, &self.moons[old_face], MOON_PLACE, false);
                     canvas.stars(&old_place, &self.dots, |_| true, false);
                 }
             }
         }
         match sky {
             Sky::Empty => {}
-            Sky::Sun(..) => canvas.body(&place, &self.sun, sun_corner(sky, &place), true),
+            Sky::Sun(..) => {
+                canvas.body(&place, &self.suns[face], sun_corner(sky, &place), true);
+            }
             Sky::Night(missing) => {
-                canvas.body(&place, &self.moon, MOON_PLACE, true);
+                canvas.body(&place, &self.moons[face], MOON_PLACE, true);
                 canvas.stars(&place, &self.dots, |star| star != missing, true);
             }
         }
@@ -303,7 +348,7 @@ impl Heaven {
 
 /// L'angolo in alto a sinistra del sole sullo schermo: scende con l'orizzonte.
 fn sun_corner(sky: Sky, place: &Place) -> (i32, i32) {
-    let half = i32::try_from(SUN.len() / 2).unwrap_or(0);
+    let half = i32::try_from(SUN[0].len() / 2).unwrap_or(0);
     match sky {
         Sky::Sun(x, y) => (x - half, y - half + place.drops[1]),
         Sky::Night(_) | Sky::Empty => MOON_PLACE,
@@ -315,7 +360,7 @@ fn sun_corner(sky: Sky, place: &Place) -> (i32, i32) {
 /// Si guarda nei bitplane e non sullo schermo: quando lo schermo sale, lì il sole si sposta appena.
 fn near((old, from): (Sky, Place), (new, to): (Sky, Place)) -> bool {
     let ((old_x, old_y), (x, y)) = (sun_corner(old, &from), sun_corner(new, &to));
-    let size = i32::try_from(SUN.len()).unwrap_or(0);
+    let size = i32::try_from(SUN[0].len()).unwrap_or(0);
     let pad = i32::try_from(PAD).unwrap_or(0);
     let rows = |place: &Place, band: usize, first: i32, last: i32| {
         let (top, bottom) = place.lines(band);
