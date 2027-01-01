@@ -101,6 +101,10 @@ pub const HOVER: Fixed = Fixed::ratio(1, 5);
 /// Da angioletto sale in cielo a questa velocità, in caselle al secondo.
 pub const RISE_SPEED: Fixed = Fixed::ratio(3, 2);
 
+/// Quante colonne intorno alla partenza restano tranquille: gli animaletti demoniaci che arrivano da
+/// fuori si girano prima (ADR 0093).
+pub const QUIET: i32 = 4;
+
 /// Da normale un animaletto passeggia più piano: a metà velocità.
 pub const CALM_SPEED_FACTOR: Fixed = Fixed::HALF;
 
@@ -215,7 +219,7 @@ impl Critter {
         } else {
             self.can_stand(x, self.direction, level)
         };
-        if free {
+        if free && !self.disturbs(x, level) {
             self.position.x = x;
             self.stride = stride.toward(self.direction);
             let edge = x + CRITTER_SIZE.x.half().toward(self.direction);
@@ -249,6 +253,18 @@ impl Critter {
             self.turn(direction);
         }
         moved
+    }
+
+    /// Con il centro in `x` entrerebbe nella zona tranquilla intorno alla partenza, o ci andrebbe più a
+    /// fondo. Chi ci è nato ci resta.
+    fn disturbs(&self, x: Fixed, level: &Level) -> bool {
+        let start = tile_of(level.start().x);
+        let quiet = |column: i32| (column - start).abs() < QUIET;
+        let edge = tile_of(x + CRITTER_SIZE.x.half().toward(self.direction));
+        self.demonic
+            && quiet(edge)
+            && (level.start().x - x).direction() == self.direction
+            && !quiet(tile_of(self.home.x))
     }
 
     /// Con il centro in `x`, il lato verso `direction` non entra in un muro e ha terra sotto.
