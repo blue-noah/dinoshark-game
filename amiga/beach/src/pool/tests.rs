@@ -99,8 +99,11 @@ fn given_the_scenery_when_looking_for_the_water_colours_then_only_the_water_uses
             .any(|pen| pens.contains(&(pen as usize)))
     };
     assert!(drawings::GROUNDS.iter().all(|ground| !drawn(*ground)));
-    assert!(!drawn(&drawings::BRIDGE));
-    assert!(!drawn(&drawings::BRIDGE_END));
+    // I ponti sulle buche hanno dei colori loro; le fasce usano quello che la terra non usa.
+    assert!(drawings::BRIDGES[2..].iter().all(|bridge| !drawn(*bridge)));
+    let bow = |rows: &[&str]| rows.iter().any(|row| row.contains('c'));
+    assert!(!drawings::GROUNDS.iter().any(|ground| bow(*ground)));
+    assert!(bow(drawings::BRIDGES[2]));
 }
 
 #[test]
@@ -227,4 +230,57 @@ fn given_still_waves_when_the_screen_or_the_light_change_then_the_list_ends_as_w
         assert!(words.iter().all(|word| *word == 0));
         words = fresh;
     }
+}
+
+#[test]
+fn given_a_bridge_over_a_pit_when_drawing_it_then_each_band_has_its_colour() {
+    for lift in [0, 32] {
+        let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+        let mut pool = Pool::new(&beach());
+        pool.light(&MOMENTS, 0);
+        pool.show_earth(&mut words, &layout, lift);
+        pool.show_earth(&mut words, &layout, lift);
+        let bow = |row: usize| {
+            let at = layout.pool_line(row) + TO_BOW;
+            (words[at], words[at + HALF])
+        };
+        let plain = |pen: usize| halves(tint(SCENERY_COLORS[pen - 1], MOMENTS[0].light));
+        let top = usize::try_from(TOP + lift).unwrap();
+        for (row, colour) in drawings::BRIDGES[0].iter().enumerate().take(22).skip(4) {
+            let band = colour.bytes().next().map(crate::art::symbol).unwrap();
+            assert_eq!(
+                bow(top + row - FIRST),
+                plain(usize::from(band)),
+                "riga {row}"
+            );
+        }
+        // Fuori dal ponte resta il colore dello scenario.
+        assert_eq!(bow(LINES - 1), plain(BOW));
+    }
+}
+
+#[test]
+fn given_a_screen_going_up_and_down_when_drawing_a_bridge_then_its_bands_move_with_it_at_once() {
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let mut pool = Pool::new(&beach());
+    pool.light(&MOMENTS, 0);
+    pool.show_earth(&mut words, &layout, 0);
+    pool.show_earth(&mut words, &layout, 0);
+    for lift in [3, 9, 17, 40, 31, 12, 0] {
+        pool.show_earth(&mut words, &layout, lift);
+        let top = usize::try_from(TOP + lift).unwrap();
+        for row in 0..LINES {
+            let at = layout.pool_line(row) + TO_BOW;
+            let wanted = pool.bows[(FIRST + row).saturating_sub(top).min(DEPTHS - 1)];
+            let name = format!("riga {row}, schermo salito di {lift}");
+            assert_eq!([words[at], words[at + HALF]], wanted, "{name}");
+        }
+    }
+}
+
+#[test]
+fn given_no_bridge_over_the_pits_when_lighting_then_the_colour_of_the_bands_never_changes() {
+    let mut pool = Pool::new(&beach().open_pits());
+    pool.light(&MOMENTS, 0);
+    assert!(pool.bows.iter().all(|colour| *colour == pool.bows[0]));
 }

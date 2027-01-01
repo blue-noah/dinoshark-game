@@ -1,9 +1,8 @@
 //! I disegni e i colori, a 24 bit: l'AGA ne ha 8 per rosso, verde e blu.
 //!
-//! I colori sono quelli dei disegni SVG del gioco. I disegni sono a caratteri, una cifra
-//! esadecimale per punto: il colore nella tavolozza, `.` per il trasparente o lo sfondo. Quelli
-//! degli sprite (ADR 0029) e dello scenario (ADR 0030) vengono dagli SVG del gioco, ridotti da
-//! `make art`.
+//! I disegni sono a caratteri, una cifra esadecimale per punto: il colore nella tavolozza, `.` per il
+//! trasparente o lo sfondo. Quelli degli sprite (ADR 0029) e dello scenario (ADR 0030) vengono da
+//! `amiga/art`, con `make art`.
 
 use dinoshark_core::{Level, Species, Tile};
 
@@ -167,9 +166,19 @@ static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_V
     }
     all
 };
-static BRIDGE_WORDS: TileWords<2> = variants(&drawings::BRIDGE, 0, false);
-static BRIDGE_START_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, false);
-static BRIDGE_FINISH_WORDS: TileWords<2> = variants(&drawings::BRIDGE_END, 0, true);
+/// Il ponte, il capo sinistro e quello destro; poi gli stessi per i ponti sulle buche.
+static BRIDGE_WORDS: [[TileWords<2>; 3]; 2] = [
+    [
+        variants(drawings::BRIDGES[0], 0, false),
+        variants(drawings::BRIDGES[1], 0, false),
+        variants(drawings::BRIDGES[1], 0, true),
+    ],
+    [
+        variants(drawings::BRIDGES[2], 0, false),
+        variants(drawings::BRIDGES[3], 0, false),
+        variants(drawings::BRIDGES[3], 0, true),
+    ],
+];
 
 /// L'acqua delle buche: in cima e sotto, nelle caselle pari e nelle dispari.
 static WATER_WORDS: [[TileWords<2>; 2]; 2] = [
@@ -210,8 +219,6 @@ pub fn ground_variant(x: i32, y: i32) -> usize {
 /// animati e si disegnano a parte: vedi [`crate::pantry`] e [`crate::bed`].
 #[must_use]
 pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
-    let bridge = |x| level.tile(x, y) == Tile::Bridge;
-    let corner = (0, 0);
     match level.tile(x, y) {
         Tile::Solid => {
             let index = 16 * ground_variant(x, y) + usize::from(open_sides(level, x, y));
@@ -223,22 +230,26 @@ pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
                 &GROUND_WORDS[index],
             ))
         }
-        // I capi del ponte: la nuvola sta dalla parte dove il ponte finisce.
-        Tile::Bridge if !bridge(x - 1) => Some(Stamp::new(
-            &drawings::BRIDGE_END,
-            corner,
-            false,
-            &BRIDGE_START_WORDS,
-        )),
-        Tile::Bridge if !bridge(x + 1) => Some(Stamp::new(
-            &drawings::BRIDGE_END,
-            corner,
-            true,
-            &BRIDGE_FINISH_WORDS,
-        )),
-        Tile::Bridge => Some(Stamp::new(&drawings::BRIDGE, corner, false, &BRIDGE_WORDS)),
+        Tile::Bridge => Some(bridge_stamp(level, x, y, false)),
         Tile::Bed | Tile::Empty => None,
     }
+}
+
+/// Il disegno del ponte nella casella `(x, y)`. I capi hanno la nuvola dalla parte dove il ponte finisce.
+/// Sulle buche, con `pit`, i colori sono quelli che l'acqua lascia liberi (ADR 0080).
+#[must_use]
+pub fn bridge_stamp(level: &Level, x: i32, y: i32, pit: bool) -> Stamp {
+    let bridge = |x| level.tile(x, y) == Tile::Bridge;
+    let (tile, end) = if !bridge(x - 1) {
+        (1, 1)
+    } else if !bridge(x + 1) {
+        (1, 2)
+    } else {
+        (0, 0)
+    };
+    let kind = usize::from(pit);
+    let words = &BRIDGE_WORDS[kind][end];
+    Stamp::new(drawings::BRIDGES[2 * kind + tile], (0, 0), end == 2, words)
 }
 
 /// Le pose del dinoshark, come nel gioco.

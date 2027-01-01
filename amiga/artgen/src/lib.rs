@@ -1,9 +1,4 @@
-//! Da un disegno SVG rasterizzato a un disegno a caratteri per gli sprite dell'Amiga.
-//!
-//! `ImageMagick` rasterizza l'SVG a [`SUPERSAMPLE`] volte la misura finale. Ogni punto finale guarda
-//! il suo quadrato di punti grandi, porta ognuno al colore dichiarato nell'SVG più vicino e prende
-//! quello che compare più spesso: così i bordi restano netti, senza le sfumature dell'antialias,
-//! che un'Amiga con pochi colori non saprebbe mostrare.
+//! Dai disegni in `amiga/art` a disegni a caratteri e bitplane per l'Amiga.
 
 pub mod background;
 pub mod creatures;
@@ -13,11 +8,7 @@ pub mod ground;
 pub mod light;
 pub mod lint;
 
-use std::collections::BTreeSet;
 use std::fmt::Write as _;
-
-/// Quante volte più grande, per lato, si rasterizza il disegno.
-pub const SUPERSAMPLE: usize = 8;
 
 /// Un colore a 24 bit, `0xRRGGBB`.
 pub type Colour = u32;
@@ -78,23 +69,6 @@ pub fn parse_pam(bytes: &[u8]) -> Result<Image, String> {
     })
 }
 
-/// I colori `#rrggbb` che l'SVG dichiara, in ordine e senza ripetizioni.
-#[must_use]
-pub fn declared_colours(svg: &str) -> Vec<Colour> {
-    let found: BTreeSet<Colour> = svg
-        .match_indices('#')
-        .filter_map(|(at, _)| {
-            let digits = svg.get(at + 1..at + 7)?;
-            let after = svg[at + 7..].chars().next();
-            let whole = after.is_none_or(|next| !next.is_ascii_hexdigit());
-            (whole && digits.chars().all(|digit| digit.is_ascii_hexdigit()))
-                .then(|| Colour::from_str_radix(digits, 16).ok())
-                .flatten()
-        })
-        .collect();
-    found.into_iter().collect()
-}
-
 fn channels(colour: Colour) -> [i32; 3] {
     [16, 8, 0].map(|shift| i32::try_from(colour >> shift & 0xFF).unwrap_or(0))
 }
@@ -115,40 +89,6 @@ pub fn nearest(palette: &[Colour], colour: Colour) -> usize {
     (0..palette.len())
         .min_by_key(|&index| distance(palette[index], colour))
         .unwrap_or(0)
-}
-
-/// Il disegno `width` × `height` dall'immagine grande `image`: per ogni punto l'indice in
-/// `palette` del colore più presente nel suo quadrato, o `None` se più della metà è trasparente.
-#[must_use]
-pub fn reduce(
-    image: &Image,
-    width: usize,
-    height: usize,
-    palette: &[Colour],
-) -> Vec<Option<usize>> {
-    let (cell_x, cell_y) = (image.width / width, image.height / height);
-    let mut points = Vec::with_capacity(width * height);
-    for y in 0..height {
-        for x in 0..width {
-            let mut counts = vec![0usize; palette.len()];
-            let mut clear = 0;
-            for big_y in y * cell_y..(y + 1) * cell_y {
-                for big_x in x * cell_x..(x + 1) * cell_x {
-                    let [red, green, blue, alpha] = image.pixels[big_y * image.width + big_x];
-                    if alpha < 128 {
-                        clear += 1;
-                    } else {
-                        let colour =
-                            Colour::from(red) << 16 | Colour::from(green) << 8 | Colour::from(blue);
-                        counts[nearest(palette, colour)] += 1;
-                    }
-                }
-            }
-            let most = (0..palette.len()).max_by_key(|&index| (counts[index], usize::MAX - index));
-            points.push((2 * clear <= cell_x * cell_y).then_some(most).flatten());
-        }
-    }
-    points
 }
 
 /// I simboli dei disegni: `.` è il trasparente, poi uno per colore, fino al 63. Fino al 15 sono le

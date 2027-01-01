@@ -31,6 +31,12 @@ In `bed/` (ADR 0048): `bed.png`, 8 quadri da 48 × 48 nei colori dello scenario,
 senza punti staccati; `original-bed.png`, i quadri come sono usciti; `original-candidate.png`, la
 proposta scelta tra 16.
 
+## Il ponte arcobaleno
+
+In `bridge/` (ADR 0080): `bridge.png`, quattro caselle da 32 × 32 nei colori dello scenario, il ponte e il capo con
+la nuvoletta, poi gli stessi per le buche. Lo disegna `bridge.py`, che pulisce la nuvoletta scelta,
+`original-cloud.png`. `original-candidates.png` ha le 64 nuvolette proposte, `original-bridges.png` i ponti.
+
 ## La spiaggia
 
 In `beach/`, lo sfondo (ADR 0050). `original-picture.png` è il quadro come è uscito, `original-layer-*`

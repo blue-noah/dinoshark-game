@@ -11,18 +11,6 @@ fn pam(width: usize, height: usize, depth: usize, data: &[u8]) -> Vec<u8> {
 }
 
 /// Un'immagine `width` × `height` fatta dai punti `pixels`, una riga dopo l'altra.
-fn image(width: usize, height: usize, pixels: &[[u8; 4]]) -> Image {
-    Image {
-        width,
-        height,
-        pixels: pixels.to_vec(),
-    }
-}
-
-const RED: [u8; 4] = [255, 0, 0, 255];
-const BLUE: [u8; 4] = [0, 0, 255, 255];
-const CLEAR: [u8; 4] = [0, 0, 0, 0];
-
 #[test]
 fn given_a_pam_with_alpha_when_parsing_it_then_every_point_keeps_its_channels() {
     let bytes = pam(2, 1, 4, &[1, 2, 3, 4, 5, 6, 7, 8]);
@@ -47,32 +35,12 @@ fn given_broken_pams_when_parsing_them_then_they_are_refused() {
 }
 
 #[test]
-fn given_an_svg_when_listing_its_colours_then_each_hex_colour_appears_once_in_order() {
-    let svg = r##"<g fill="#ff0000" stroke="#00AA00"/><circle fill="#ff0000"/><path id="#abc" d="#1234567"/>"##;
-    assert_eq!(declared_colours(svg), [0x00_AA00, 0xFF_0000]);
-}
-
-#[test]
 fn given_a_colour_when_looking_for_the_nearest_then_the_closest_wins() {
     let palette = [0x00_0000, 0xFF_FFFF, 0xFF_0000];
     assert_eq!(nearest(&palette, 0x10_1010), 0);
     assert_eq!(nearest(&palette, 0xF0_1010), 2);
     assert_eq!(nearest(&palette, 0xEE_EEEE), 1);
     assert_eq!(distance(0x01_0203, 0), 1 + 4 + 9);
-}
-
-#[test]
-fn given_a_big_image_when_reducing_it_then_each_point_takes_its_most_common_colour() {
-    // Due punti larghi 2 × 2: il primo è quasi tutto rosso, il secondo è trasparente per tre quarti.
-    let big = image(4, 2, &[RED, BLUE, CLEAR, CLEAR, RED, RED, CLEAR, BLUE]);
-    let points = reduce(&big, 2, 1, &[0xFF_0000, 0x00_00FF]);
-    assert_eq!(points, [Some(0), None]);
-}
-
-#[test]
-fn given_half_clear_points_when_reducing_them_then_they_stay_painted_and_ties_go_to_the_first() {
-    let big = image(2, 2, &[RED, BLUE, CLEAR, CLEAR]);
-    assert_eq!(reduce(&big, 1, 1, &[0xFF_0000, 0x00_00FF]), [Some(0)]);
 }
 
 #[test]
