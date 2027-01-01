@@ -33,6 +33,7 @@ pub mod data;
 pub mod effects;
 pub mod gait;
 pub mod gallery;
+pub mod glitter;
 pub mod heaven;
 pub mod ink;
 pub mod joystick;

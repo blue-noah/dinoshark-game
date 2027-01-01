@@ -156,14 +156,14 @@ fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_
     let waits: Vec<u16> = sky
         .iter()
         .filter(|[first, second]| first & 1 == 1 && *second == 0xFFFE && *first != 0xFFDF)
-        .map(|[first, _]| first >> 8)
+        .map(|[first, _]| *first)
         .collect();
     assert!(waits.len() > 10, "{waits:?}");
-    // Prima della riga 256 le attese salgono; dopo ricominciano da 0 e salgono ancora.
-    let wrap = waits.iter().position(|row| *row < 0x2C).unwrap();
-    assert!(waits[..wrap].windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(waits[wrap..].windows(2).all(|pair| pair[0] < pair[1]));
-    assert!(waits[wrap..].iter().all(|row| *row < 0x2C));
+    // Prima della riga 256 le attese vanno avanti; dopo ricominciano da 0 e vanno avanti ancora. Quelle dei
+    // riflessi spenti sono due uguali.
+    let wrap = waits.iter().position(|beam| beam >> 8 < 0x2C).unwrap();
+    assert!(waits[..wrap].is_sorted() && waits[wrap..].is_sorted());
+    assert!(waits[wrap..].iter().all(|beam| beam >> 8 < 0x2C));
 }
 
 /// L'indirizzo a 32 bit del puntatore `index` dei bitplane, da `BPL1PT`.
