@@ -1,0 +1,102 @@
+name: retro
+
+# Il dischetto per Amiga e la cartuccia per MSX, per le pagine /amiga/play e /msx/play del sito
+# (ADR 0081). Si preparano solo con un'etichetta retro-N, che li pubblica in una release, o quando una pull
+# request cambia questo file. Gli strumenti arrivano già costruiti, controllati con la loro impronta.
+on:
+  push:
+    tags: ["retro-*"]
+  pull_request:
+    paths: [".github/workflows/retro.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  disk:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      LLC_TAG: 23.1.7-r1
+      LLC_SHA256: f0085d4c87a75974010d451e63c78522212688476dd89f5cfddc80fec84aa4c4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Our llc
+        run: |
+          name="llvm-m68k-${LLC_TAG%-r*}-x86_64-unknown-linux-gnu"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/llc.tar.xz" \
+            "https://github.com/blue-noah/llvm-m68k-builds/releases/download/$LLC_TAG/$name.tar.xz"
+          echo "$LLC_SHA256  $RUNNER_TEMP/llc.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/llc.tar.xz" -C "$RUNNER_TEMP"
+          echo "LLC=$RUNNER_TEMP/$name/bin/llc" >> "$GITHUB_ENV"
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The disk
+        run: make -C amiga adf CONTAINER=podman LLC="$LLC"
+      - name: Keep the disk
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: disk
+          path: amiga/build/dinoshark.adf
+          if-no-files-found: error
+          retention-days: 7
+
+  cartridge:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: SDCC and zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends sdcc zsh
+      - name: The Rust for the Z80
+        run: msx/tools/rust-z80.sh "$RUNNER_TEMP/rust-z80"
+      - name: The cartridge
+        run: |
+          for crate in artgen game; do cargo fetch --locked --manifest-path "msx/$crate/Cargo.toml"; done
+          make -C msx game RUST_Z80="$RUNNER_TEMP/rust-z80"
+      - name: Keep the cartridge
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cartridge
+          path: msx/build/dinoshark.rom
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [disk, cartridge]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Download both
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Il primo livello della spiaggia, per le pagine del sito. Provati solo negli emulatori."
+            echo
+            echo '```'
+            sha256sum dinoshark.adf dinoshark.rom
+            echo '```'
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease \
+            --title "Amiga e MSX, $GITHUB_REF_NAME" --notes-file notes.md dinoshark.adf dinoshark.rom
