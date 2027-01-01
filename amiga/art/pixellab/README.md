@@ -47,7 +47,10 @@ legge `artgen`.
 
 In `forest/` e `snow/`, i quadri da cui sono ridisegnati gli sfondi del gioco desktop e web (ADR 0056):
 `original-picture.png` è il quadro come è uscito, `original-layer-*` gli strati della neve. Il quadro del
-bosco PixelLab non è riuscito a dividerlo. L'Amiga non li usa ancora.
+bosco PixelLab non è riuscito a dividerlo. Per l'Amiga lo divide `forest/planes.py` in quattro piani che si
+ripetono, `clouds.png`, `hills.png`, `woods.png` e `meadow.png`: toglie le due querce, che attraversavano tre
+piani, e dove il quadro si ricuce usa i tratti ridipinti da PixelLab il 2 gennaio 2027, `original-joint-*.png`.
+Il gioco per Amiga non li usa ancora.
 
 ## La schermata iniziale
 
