@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Generato da tools/water_art.py: non modificarlo a mano. I colori del sapone, che girano piano dentro il vetro. -->
+  <defs>
+    <radialGradient id="c0"><stop offset="0" stop-color="#ffb3dd" stop-opacity="0.9129284946790072"/><stop offset="0.5" stop-color="#ffb3dd" stop-opacity="0.639049946275305"/><stop offset="1" stop-color="#ffb3dd" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c1"><stop offset="0" stop-color="#d3b6ff" stop-opacity="0.9357995914723856"/><stop offset="0.5" stop-color="#d3b6ff" stop-opacity="0.6550597140306699"/><stop offset="1" stop-color="#d3b6ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c2"><stop offset="0" stop-color="#a5c9ff" stop-opacity="0.6266350014703507"/><stop offset="0.5" stop-color="#a5c9ff" stop-opacity="0.43864450102924546"/><stop offset="1" stop-color="#a5c9ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c3"><stop offset="0" stop-color="#9df0f2" stop-opacity="0.7413550913039197"/><stop offset="0.5" stop-color="#9df0f2" stop-opacity="0.5189485639127438"/><stop offset="1" stop-color="#9df0f2" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c4"><stop offset="0" stop-color="#c2f7c9" stop-opacity="0.9994644382393185"/><stop offset="0.5" stop-color="#c2f7c9" stop-opacity="0.6996251067675229"/><stop offset="1" stop-color="#c2f7c9" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c5"><stop offset="0" stop-color="#fff3ae" stop-opacity="0.7698748825199109"/><stop offset="0.5" stop-color="#fff3ae" stop-opacity="0.5389124177639376"/><stop offset="1" stop-color="#fff3ae" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c6"><stop offset="0" stop-color="#ffd0b5" stop-opacity="0.6139425003151078"/><stop offset="0.5" stop-color="#ffd0b5" stop-opacity="0.42975975022057544"/><stop offset="1" stop-color="#ffd0b5" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rim"><stop offset="0" stop-color="#000000" stop-opacity="1"/><stop offset="0.6" stop-color="#000000" stop-opacity="1"/><stop offset="0.74" stop-color="#4a4a4a" stop-opacity="1"/><stop offset="0.9" stop-color="#e0e0e0" stop-opacity="1"/><stop offset="1" stop-color="#ffffff" stop-opacity="1"/></radialGradient>
+    <mask id="edge"><circle cx="128" cy="128" r="117" fill="url(#rim)"/></mask>
+  </defs>
+  <g mask="url(#edge)"><circle cx="228.0" cy="128.0" r="84" fill="url(#c0)"/><circle cx="190.3" cy="206.2" r="84" fill="url(#c1)"/><circle cx="105.7" cy="225.5" r="84" fill="url(#c2)"/><circle cx="37.9" cy="171.4" r="84" fill="url(#c3)"/><circle cx="37.9" cy="84.6" r="84" fill="url(#c4)"/><circle cx="105.7" cy="30.5" r="84" fill="url(#c5)"/><circle cx="190.3" cy="49.8" r="84" fill="url(#c6)"/></g>
+</svg>

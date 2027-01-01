@@ -40,7 +40,15 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.blink,
         art.gnam,
         art.z,
-        art.bubble,
+        art.bubble_film,
+        art.bubble_glass,
+        art.water_pool,
+        art.water_veil,
+        art.water_ray,
+        art.water_wave_back,
+        art.water_wave_front,
+        art.water_drop,
+        art.water_glint,
         art.plate,
         art.bridge,
         art.bridge_end,
@@ -116,7 +124,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        52 + Place::ALL.len() * (16 * 2 + 2)
+        60 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len() + place.ornaments().len())

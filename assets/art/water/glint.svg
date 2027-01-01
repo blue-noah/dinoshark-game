@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48">
+  <!-- Generato da tools/water_art.py: non modificarlo a mano. Un riflesso: due lenti di luce, una più corta. -->
+  <defs>
+    <linearGradient id="lens" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <g fill="url(#lens)"><path d="M6 20 Q44 12 82 20 Q44 28 6 20Z"/><path d="M34 34 Q62 29 90 34 Q62 39 34 34Z"/></g>
+</svg>
