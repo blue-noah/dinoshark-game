@@ -113,7 +113,8 @@
       };
       // Il browser tiene l'audio spento finché non si tocca la pagina (ADR 0022): si tiene nota
       // dei contesti audio che il gioco apre e li si riaccende a ogni tocco o tasto, anche dopo che
-      // iOS li ha sospesi tornando dalla Home.
+      // iOS li ha sospesi tornando dalla Home. Con la pagina nascosta tacciono: il gioco è fermo, ma la
+      // musica andrebbe avanti da sola, e da un'altra scheda non si potrebbe spegnere.
       const audioContexts = [];
       for (const name of ["AudioContext", "webkitAudioContext"]) {
         if (!(name in window)) continue;
@@ -121,6 +122,7 @@
           construct(target, args) {
             const context = new target(...args);
             audioContexts.push(context);
+            if (document.hidden) context.suspend();
             return context;
           },
         });
@@ -133,6 +135,10 @@
       for (const event of ["pointerdown", "touchend", "keydown"]) {
         addEventListener(event, wakeAudio, { capture: true, passive: true });
       }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) return wakeAudio();
+        for (const context of audioContexts) context.suspend();
+      });
       // Il gioco ha preso la tela: via il dinoshark che saltella.
       addEventListener("TrunkApplicationStarted", () => document.getElementById("loading").remove());
       if ("serviceWorker" in navigator) {
