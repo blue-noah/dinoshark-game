@@ -7,9 +7,11 @@
 use dinoshark_amiga_beach::art::{HORIZON_LINE, MOMENTS, Moment, SCENERY_COLORS, SPRITE_COLORS};
 use dinoshark_amiga_beach::light::{DAY_STEPS, hazy, mix, sky, tint};
 
+use crate::shade::tone;
+
 /// Il posto 0 è trasparente per gli sprite e per le copie del motore dei comandi.
 pub const SKY_FIRST: u8 = 1;
-pub const SKY: u8 = 32;
+pub const SKY: u8 = 20;
 /// Le stelle: di giorno hanno il colore del cielo che hanno intorno.
 pub const STARS_FIRST: u8 = SKY_FIRST + SKY;
 pub const STARS: u8 = 8;
@@ -22,11 +24,11 @@ pub const HEAVEN: u8 = 13;
 pub const SCENERY: u8 = 14;
 pub const CREATURES: u8 = 15;
 
-/// Il gradino del cielo nella riga `line` del livello.
+/// Il gradino del cielo nel punto `(x, line)` del livello: tra un gradino e l'altro i punti si mescolano.
 #[must_use]
-pub fn sky_step(line: usize) -> u8 {
+pub fn sky_step(x: usize, line: usize) -> u8 {
     let horizon = HORIZON_LINE.unsigned_abs() as usize;
-    u8::try_from(line * usize::from(SKY - 1) / horizon).map_or(SKY - 1, |step| step.min(SKY - 1))
+    u8::try_from(tone(line, horizon, usize::from(SKY), (x, line))).unwrap_or(SKY - 1)
 }
 
 /// Il colore di un gradino del cielo.

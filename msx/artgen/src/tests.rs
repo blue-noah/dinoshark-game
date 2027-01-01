@@ -3,6 +3,8 @@ use dinoshark_amiga_beach::art::MOMENTS;
 use crate::palette::{
     CREATURES, PICTURE_FIRST, Picture, SCENERY, SIGNS, SKY, SKY_FIRST, STARS_FIRST, bytes, sky_step,
 };
+use crate::scenery::{earth, water_colour};
+use crate::shade::{PARTS, along, blend, tone};
 use crate::sheet::{BYTES, Sheet};
 
 /// Un disegno di `width` × `height` punti, tutti del colore `code`.
@@ -12,11 +14,12 @@ fn block(width: usize, height: usize, code: u8) -> Vec<Vec<u8>> {
 
 #[test]
 fn given_the_lines_of_the_sky_when_going_down_then_the_steps_grow_and_stop_at_the_last() {
-    let steps: Vec<u8> = (0..256).map(sky_step).collect();
+    // Una riga sola di ogni gruppo di quattro: dentro il gruppo i gradini si mescolano.
+    let steps: Vec<u8> = (0..256).step_by(4).map(|line| sky_step(0, line)).collect();
 
     assert_eq!(steps[0], 0);
     assert!(steps.is_sorted());
-    assert_eq!(steps[255], SKY - 1);
+    assert_eq!(steps.last(), Some(&(SKY - 1)));
 }
 
 #[test]
@@ -142,4 +145,61 @@ fn given_too_many_drawings_when_writing_the_sheet_then_it_says_so() {
     }
 
     assert!(sheet.bytes().is_err());
+}
+
+#[test]
+fn given_a_point_between_two_tones_when_shading_a_square_then_both_are_there_in_proportion() {
+    let square = |at| {
+        (0..PARTS)
+            .map(|point| tone(at, 64, 2, (point % 4, point / 4)))
+            .sum::<usize>()
+    };
+
+    assert_eq!([0, 16, 32, 64, 99].map(square), [0, 4, 8, PARTS, PARTS]);
+}
+
+#[test]
+fn given_two_colours_when_blending_them_then_the_ends_are_those_colours() {
+    let (from, to) = (0x10_2030, 0xF0_E0D0);
+
+    assert_eq!(blend(from, to, 0, 5), from);
+    assert_eq!(blend(from, to, 4, 5), to);
+    assert_eq!(blend(from, to, 0, 1), from);
+}
+
+#[test]
+fn given_some_stops_when_looking_along_them_then_outside_the_colour_stays_the_same() {
+    let stops = [(10, 0x00_0000), (20, 0x64_6464)];
+
+    assert_eq!(along(&stops, 0), 0x00_0000);
+    assert_eq!(along(&stops, 15), 0x32_3232);
+    assert_eq!(along(&stops, 99), 0x64_6464);
+    assert_eq!(along(&[], 5), 0);
+}
+
+#[test]
+fn given_the_ground_when_going_down_then_only_the_flat_earth_changes_and_gets_darker() {
+    let light = |depth| {
+        let colour = earth(2, 0, depth % 32, depth).unwrap();
+        (colour >> 16) + (colour >> 8 & 0xFF) + (colour & 0xFF)
+    };
+
+    assert!(light(0) > light(32) && light(32) > light(63));
+    assert_eq!(earth(4, 0, 0, 0), None);
+}
+
+#[test]
+fn given_the_edges_of_a_tile_of_earth_when_another_follows_then_the_patches_go_on() {
+    for y in 0..32 {
+        assert_eq!(earth(2, 0, y, 40), earth(2, 32, y, 40));
+    }
+}
+
+#[test]
+fn given_the_water_of_a_pit_when_going_down_then_it_gets_darker_and_the_rays_are_lighter() {
+    let blue = |depth| water_colour(14, 0, depth).unwrap();
+
+    assert!(blue(8) & 0xFF > blue(60) & 0xFF);
+    assert!(water_colour(1, 0, 20).unwrap() >> 16 > blue(20) >> 16);
+    assert_eq!(water_colour(0, 0, 20), None);
 }

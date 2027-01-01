@@ -6,10 +6,11 @@
 
 use dinoshark_amiga_artgen::Image;
 use dinoshark_amiga_beach::TILE;
-use dinoshark_amiga_beach::art::{Stamp, symbol, tile_stamp, water_stamp};
+use dinoshark_amiga_beach::art::{OPEN_TOP, Stamp, open_sides, symbol, tile_stamp, water_stamp};
 use dinoshark_core::{Level, Tile};
 
 use crate::palette::{Picture, SCENERY, SKY_FIRST, STARS, STARS_FIRST, sky_step};
+use crate::scenery::{Painter, earth, water_colour};
 
 pub const SIDE: usize = TILE.unsigned_abs() as usize;
 /// Le righe di caselle del livello: 256 punti, quanto una pagina della VRAM.
@@ -81,12 +82,6 @@ pub struct Backdrop {
     points: Vec<u8>,
 }
 
-/// Un piano dello sfondo: il disegno e quanto prende il colore dell'orizzonte, in 256esimi.
-pub struct Plane {
-    pub image: Image,
-    pub haze: u32,
-}
-
 /// Il motivo si ripete ogni 8 caselle, uno schermo: il doppio non starebbe in una pagina. Comincia dal
 /// punto [`START`] del disegno, dove la fine e l'inizio si somigliano e la giunta non si vede, e ci restano
 /// il faro e la nuvola grande.
@@ -99,26 +94,22 @@ impl Backdrop {
     /// # Errors
     ///
     /// Se i colori sono troppi.
-    pub fn new(planes: &[Plane], picture: &mut Picture) -> Result<Self, String> {
+    pub fn new(planes: [Image; 4], picture: &mut Picture) -> Result<Self, String> {
+        let painter = Painter::new(planes, START, WIDTH);
         let mut points = Vec::with_capacity(WIDTH * HEIGHT);
         for y in 0..HEIGHT {
             for x in 0..WIDTH {
-                points.push(Self::point(planes, picture, x, y)?);
+                points.push(Self::point(&painter, picture, x, y)?);
             }
         }
         Ok(Self { points })
     }
 
-    fn point(planes: &[Plane], picture: &mut Picture, x: usize, y: usize) -> Result<u8, String> {
-        for plane in planes.iter().rev() {
-            let across = (START + x) % plane.image.width;
-            let [red, green, blue, alpha] = plane.image.pixels[y * plane.image.width + across];
-            if alpha >= 128 {
-                let colour = u32::from(red) << 16 | u32::from(green) << 8 | u32::from(blue);
-                return picture.place(colour, plane.haze);
-            }
+    fn point(painter: &Painter, picture: &mut Picture, x: usize, y: usize) -> Result<u8, String> {
+        if let Some((colour, haze)) = painter.point(x, y) {
+            return picture.place(colour, haze);
         }
-        let step = sky_step(y);
+        let step = sky_step(x, y);
         // Le stelle stanno nelle prime tre righe di caselle, sempre negli stessi punti di ogni casella.
         let star = y < 3 * SIDE && is_star(x % SIDE, y) && step / 2 < STARS;
         Ok(if star {
@@ -144,50 +135,38 @@ fn is_star(x: usize, y: usize) -> bool {
     [(5, 9), (22, 20), (13, 41), (28, 55), (3, 66), (18, 83)].contains(&(x, y))
 }
 
-/// I punti di `stamp`, con 0 dov'è trasparente.
-fn stamped(stamp: &Stamp) -> Cell {
-    stamp
-        .rows
-        .iter()
-        .flat_map(|row| {
-            let codes = row
-                .bytes()
-                .map(symbol)
-                .map(|code| if code == 0 { 0 } else { SCENERY << 4 | code });
-            let mut codes: Vec<u8> = codes.collect();
-            if stamp.mirrored {
-                codes.reverse();
-            }
-            codes
-        })
-        .collect()
+/// I punti di `stamp`, con 0 dov'è trasparente. La terra, `depth` righe sotto l'erba, ha i suoi toni.
+fn stamped(stamp: &Stamp, depth: Option<usize>, picture: &mut Picture) -> Result<Cell, String> {
+    let mut out = Vec::with_capacity(SIDE * SIDE);
+    for (y, row) in stamp.rows.iter().enumerate() {
+        let mut codes: Vec<u8> = row.bytes().map(symbol).collect();
+        if stamp.mirrored {
+            codes.reverse();
+        }
+        for (x, code) in codes.into_iter().enumerate() {
+            let soil = depth.and_then(|depth| earth(code, x, y, depth + y));
+            out.push(match soil {
+                Some(colour) => picture.place(colour, 0)?,
+                None if code == 0 => 0,
+                None => SCENERY << 4 | code,
+            });
+        }
+    }
+    Ok(out)
 }
 
-/// L'acqua delle buche (ADR 0061): sull'Amiga i suoi colori li cambia il copper riga per riga, qui il blu si
-/// fa più scuro ogni mezza casella.
-const WATER: [u32; 4] = [0x4F_B8E0, 0x3A_98D2, 0x2C_7ABC, 0x24_62A6];
-/// I raggi di luce, di quanto sono più chiari, e i riflessi con il loro codice nel disegno.
-const RAYS: u32 = 0x12_1410;
-const GLINTS: [(u8, u32); 3] = [(0x6, 0x7F_D4F2), (0xA, 0xA8_E8F8), (0xB, 0xD8_F8FF)];
-
-/// La casella d'acqua nella colonna `x`, `depth` caselle sotto quella in cima.
+/// La casella d'acqua nella colonna `x`, `depth` caselle sotto quella in cima (ADR 0061 e 0070).
 fn water(x: i32, depth: i32, picture: &mut Picture) -> Result<Cell, String> {
     // Sul fondo basta una delle due metà del motivo: le caselle sono contate.
     let stamp = water_stamp(if depth > 0 { 0 } else { x }, depth);
+    let above = depth.unsigned_abs() as usize * SIDE;
     let mut out = Vec::new();
-    for (row, codes) in stamp.rows.iter().enumerate() {
-        let below = depth.unsigned_abs() as usize * 2 + row / (SIDE / 2);
-        let blue = WATER[below.min(WATER.len() - 1)];
-        for code in codes.bytes().map(symbol) {
-            let glint = GLINTS.iter().find(|(one, _)| *one == code);
-            out.push(match code {
-                0 => 0,
-                0xE => picture.place(blue, 0)?,
-                1 => picture.place(blue + RAYS, 0)?,
-                _ => match glint {
-                    Some((_, colour)) => picture.place(*colour, 0)?,
-                    None => SCENERY << 4 | code,
-                },
+    for (y, codes) in stamp.rows.iter().enumerate() {
+        for (x, code) in codes.bytes().map(symbol).enumerate() {
+            out.push(match water_colour(code, x, above + y) {
+                Some(colour) => picture.place(colour, 0)?,
+                None if code == 0 => 0,
+                None => SCENERY << 4 | code,
             });
         }
     }
@@ -211,7 +190,12 @@ pub fn map(
     for x in 0..level.width() {
         for row in 0..ROWS {
             let y = i32::try_from(ROWS - 1 - row).unwrap_or(0);
-            let mut front = tile_stamp(level, x, y).map(|stamp| stamped(&stamp));
+            // Sotto una casella con l'erba la terra continua a scurirsi da dove era arrivata.
+            let depth = (level.tile(x, y) == Tile::Solid)
+                .then(|| usize::from(open_sides(level, x, y) & OPEN_TOP == 0) * SIDE);
+            let mut front = tile_stamp(level, x, y)
+                .map(|stamp| stamped(&stamp, depth, picture))
+                .transpose()?;
             let wet = pits
                 .iter()
                 .find(|pit| (pit.left..pit.right).contains(&x) && y <= pit.top);
