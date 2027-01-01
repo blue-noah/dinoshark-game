@@ -2,6 +2,8 @@
 
 pub mod cells;
 pub mod palette;
+pub mod scenery;
+pub mod shade;
 pub mod sheet;
 
 #[cfg(test)]
