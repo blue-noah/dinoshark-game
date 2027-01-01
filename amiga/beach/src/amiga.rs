@@ -20,6 +20,7 @@ use crate::copper;
 use crate::effects::{self, Effect, Effects, Night, Scene};
 use crate::gait::Gait;
 use crate::gallery::{DINOSHARK_WIDTH, ROWS};
+use crate::glitter::{self, Glitter, Pace};
 use crate::heaven::{self, Heaven, Sky};
 use crate::joystick::{Keyboard, Launch, Stick};
 use crate::light;
@@ -694,6 +695,17 @@ fn sky(
     Sky::of_day(simulation.day_progress(), night, dark, frames)
 }
 
+/// Quanto è accesa la luna, da 0 a 256: cresce con gli ultimi momenti della notte e cala con l'alba.
+fn moonlight(dawn: Option<(u32, usize)>, moment: Option<usize>) -> u32 {
+    let steps = MOMENTS.len() - 1 - light::MOONRISE;
+    let lit = match (dawn, moment) {
+        (Some((step, _)), _) => light::SUNRISE.saturating_sub(step),
+        (None, Some(moment)) => u32::try_from(moment.saturating_sub(light::MOONRISE)).unwrap_or(0),
+        (None, None) => 0,
+    };
+    256 * lit / u32::try_from(steps).unwrap_or(1)
+}
+
 /// Mette `sky` nello sfondo all'indirizzo `background`, dietro a nuvole e colline, con le fasce lette
 /// come dice `back` e lo schermo salito di `lift` righe. Restituisce se ha disegnato.
 fn show_heaven(heaven: &mut Heaven, background: u32, sky: Sky, back: &[Fetch], lift: i32) -> bool {
@@ -742,6 +754,8 @@ struct Day {
     pool: Pool,
     /// Il sole, la luna e le stelle.
     heaven: Heaven,
+    /// Il loro riflesso sul mare.
+    glitter: Glitter,
     ticks: u32,
     exec: u32,
     /// La lista del copper, in Chip.
@@ -820,6 +834,7 @@ impl Day {
             lighting: None,
             pool,
             heaven,
+            glitter: Glitter::default(),
             ticks: 0,
             exec,
             list: 0,
@@ -1234,6 +1249,14 @@ impl Day {
         );
         let sky = self.sky(simulation);
         show_heaven(&mut self.heaven, self.background, sky, &back, 0);
+        let power = glitter::power(sky, moonlight(self.dawn, self.moment));
+        let pace = if self.on(Feature::Glitter) {
+            Pace::All
+        } else {
+            Pace::Turns
+        };
+        self.glitter
+            .show(copper.words(), layout, (sky, power), self.frames, pace);
         // Dietro al riepilogo l'acqua torna del colore del mattino.
         if self.dawn.is_some() {
             self.pool.light(&MOMENTS, 0);
@@ -1312,6 +1335,19 @@ impl Day {
                 self.pool.light(&MOMENTS, moment);
             }
             self.light(copper, layout, moment);
+        }
+        if let Some(simulation) = &self.simulation {
+            let sky = self.sky(simulation);
+            let power = glitter::power(sky, moonlight(self.dawn, self.moment));
+            let pace = if self.on(Feature::Glitter) {
+                Pace::All
+            } else if self.night > 0 || free && self.lighting.is_none() {
+                Pace::Turns
+            } else {
+                Pace::Wait
+            };
+            self.glitter
+                .show(copper.words(), layout, (sky, power), self.frames, pace);
         }
         let waves = self.on(Feature::Water).then_some(self.frames);
         self.pool.show_earth(copper.words(), layout, self.view.0);

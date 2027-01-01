@@ -43,6 +43,8 @@ const ARC: i32 = 112;
 const SET: u32 = 20;
 /// L'angolo in alto a sinistra della luna sullo schermo.
 const MOON_PLACE: (i32, i32) = (84, 26);
+/// Il punto dello schermo sotto al centro della luna.
+pub const MOON_X: i32 = MOON_PLACE.0 + 10;
 /// Le stelle sullo schermo: lontane tra loro e dalla luna, e mai sotto la fascia delle nuvole.
 const STARS: [(i32, i32); 22] = [
     (14, 18),
@@ -82,6 +84,12 @@ pub enum Sky {
     Empty,
     /// La luna e le stelle; quella che manca un attimo, perché luccica.
     Night(usize),
+}
+
+/// A che punto della giornata, da 0 a 256, il sole ha il centro nel punto `x`.
+#[must_use]
+pub const fn sun_progress(x: i32) -> i32 {
+    256 * (x - FROM) / (TO - FROM)
 }
 
 /// Quanto è alto il sole sull'orizzonte, da 0 a 256, con la giornata a `progress` 256esimi: il seno

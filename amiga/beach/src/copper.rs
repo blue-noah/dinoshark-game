@@ -81,7 +81,7 @@ pub struct Layout {
     modulo: usize,
     /// Per ogni fascia dello sfondo dopo la prima, il primo posto della sua finestra, nella riga
     /// prima di quella in cui comincia quando è più in alto; le altre righe seguono ogni
-    /// [`WINDOW_STEP`] parole.
+    /// [`window_step`] parole.
     windows: [usize; BANDS.len()],
     /// Di quante righe è scesa adesso ogni fascia.
     drops: [usize; BANDS.len()],
@@ -91,6 +91,8 @@ pub struct Layout {
     scenery: [u16; SCENERY_COLORS.len()],
     background: [[u16; BAND_COLOURS]; BANDS.len()],
     sprites: [u16; SPRITE_COLORS.len()],
+    /// Dove comincia ogni striscia del riflesso sul mare: la sua prima attesa.
+    glints: [u16; GLINTS],
     /// Dove comincia la parte dell'acqua delle buche: la sua prima attesa.
     pool: usize,
 }
@@ -102,6 +104,147 @@ impl Layout {
         let wrap = if row < POOL_WRAP { 0 } else { WRAP.len() };
         self.pool + POOL_STEP * row + wrap + 3
     }
+
+    /// Di quante righe è sceso il mare.
+    #[must_use]
+    pub const fn sea_drop(&self) -> usize {
+        self.drops[SEA]
+    }
+
+    /// Il colore `pen` della fascia `band`, contato da 1, com'è adesso nella lista `words`.
+    #[must_use]
+    pub fn colour(&self, words: &[u16], band: usize, pen: usize) -> u32 {
+        let at = usize::from(self.background[band][pen - 1]);
+        whole(words[at], words[at + 4])
+    }
+
+    /// Fa cominciare nei punti `clocks` le parti della striscia `index` del riflesso.
+    pub fn aim_glint(&self, words: &mut [u16], index: usize, clocks: [u16; 4]) {
+        let at = usize::from(self.glints[index]);
+        let row = beam(glint_line(index), 0) & 0xFF00;
+        let Some(part) = words.get_mut(at..at + GLINT_WORDS) else {
+            return;
+        };
+        for (step, clock) in clocks.into_iter().enumerate() {
+            part[4 * step] = row | clock;
+        }
+    }
+
+    /// Dà alla striscia `index` i suoi colori; con `None` la spegne.
+    pub fn paint_glint(&self, words: &mut [u16], index: usize, ink: Option<&Ink>) {
+        let at = usize::from(self.glints[index]);
+        let Some(part) = words.get_mut(at..at + GLINT_WORDS) else {
+            return;
+        };
+        let Some(ink) = ink else {
+            for register in GLINT_MOVES {
+                part[register] = register::NO_OP;
+            }
+            return;
+        };
+        for (register, value) in GLINT_MOVES.into_iter().zip(ink.values) {
+            part[register] = ink.register;
+            part[register + 1] = value;
+        }
+    }
+}
+
+#[cfg(test)]
+impl Layout {
+    /// Dove comincia la striscia `index` del riflesso.
+    pub(crate) fn glint(&self, index: usize) -> usize {
+        usize::from(self.glints[index])
+    }
+}
+
+/// I colori di una striscia del riflesso, già nelle parole del copper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ink {
+    /// Il registro del colore che cambia.
+    register: u16,
+    /// L'alone, il centro, ancora l'alone e l'acqua. Accesi bastano i 12 bit alti, che il chipset copia nei
+    /// bassi; l'acqua li ha tutti.
+    values: [u16; 5],
+}
+
+impl Ink {
+    /// La striscia che cambia il colore `pen` del mare, che è `water`.
+    #[must_use]
+    pub fn new(pen: usize, rim: u32, core: u32, water: u32) -> Self {
+        let offset = u16::try_from(2 * (SLOT_COLOURS[SEA % 2] + pen - 1)).unwrap_or(0);
+        let (rim, (high, low)) = (halves(rim).0, halves(water));
+        Self {
+            register: register::COLOR00 + offset,
+            values: [rim, halves(core).0, rim, high, low],
+        }
+    }
+}
+
+/// Il punto `x` dello schermo come lo conta il copper.
+#[must_use]
+pub fn clock(x: i32) -> u16 {
+    beam(0, x) & 0xFF
+}
+
+/// La fascia del mare, e le strisce del riflesso del sole: nelle righe della finestra del mare e in
+/// quelle libere sotto. In mezzo il copper carica la tavolozza delle dune e non fa in tempo; più giù
+/// ci sono le dune.
+const SEA: usize = 2;
+const GLINT_WINDOW: usize = window_rows(SEA);
+const GLINT_FIRST: usize = BANDS[SEA].line - 1;
+const GLINT_BELOW: core::ops::Range<usize> =
+    GLINT_FIRST + GLINT_WINDOW + 2..BANDS[SEA + 1].line - 1;
+pub const GLINTS: usize = GLINT_WINDOW + GLINT_BELOW.end - GLINT_BELOW.start;
+/// Le parole di una striscia: quattro attese, ognuna con la sua `MOVE`, e le altre tre `MOVE` dell'acqua.
+const GLINT_WORDS: usize = 4 * 4 + 3 * 2;
+/// Dove stanno, in una striscia, i registri dei suoi colori.
+const GLINT_MOVES: [usize; 5] = [2, 6, 10, 14, 18];
+
+/// La riga dello schermo della striscia `index` di [`GLINTS`].
+#[must_use]
+pub const fn glint_line(index: usize) -> usize {
+    if index < GLINT_WINDOW {
+        GLINT_FIRST + index
+    } else {
+        GLINT_BELOW.start + index - GLINT_WINDOW
+    }
+}
+
+/// La striscia della riga `line`, se ce n'è una.
+#[must_use]
+pub const fn glint_at(line: usize) -> Option<usize> {
+    if line >= GLINT_FIRST && line < GLINT_FIRST + GLINT_WINDOW {
+        Some(line - GLINT_FIRST)
+    } else if line >= GLINT_BELOW.start && line < GLINT_BELOW.end {
+        Some(GLINT_WINDOW + line - GLINT_BELOW.start)
+    } else {
+        None
+    }
+}
+
+/// Quante righe ha la finestra della fascia `band`: vedi [`window`].
+const fn window_rows(band: usize) -> usize {
+    backdrop::drop(BANDS[band], MOST_LIFT) + 2
+}
+
+/// La prima parola di un'attesa del punto `x` nella riga `line`, che sta prima della 255 del pennello. Il
+/// copper conta 2 punti alla volta e cambia il colore qualche punto dopo.
+fn beam(line: usize, x: i32) -> u16 {
+    let row = u16::try_from(TOP + i32::try_from(line).unwrap_or(0)).unwrap_or(0) & 0xFF;
+    let clock = u16::try_from((x + LEFT - COPPER_DELAY) / 2).unwrap_or(0);
+    row << 8 | clock & 0xFE | 1
+}
+/// Il punto del pennello del bordo sinistro dello schermo, e quanti punti passano tra la fine
+/// dell'attesa e il colore nuovo.
+const LEFT: i32 = 0x81;
+const COPPER_DELAY: i32 = 16;
+
+/// Il colore a 24 bit dalle sue due metà.
+fn whole(high: u16, low: u16) -> u32 {
+    [8, 4, 0].into_iter().fold(0, |out, shift| {
+        let nibble = |half: u16| u32::from(half >> shift & 0xF);
+        out << 8 | nibble(high) << 4 | nibble(low)
+    })
 }
 
 /// Le parole di una riga dell'acqua e della terra: l'attesa e dieci `MOVE`; e la riga dell'acqua prima della quale il
@@ -148,6 +291,7 @@ pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
         scenery: [0; SCENERY_COLORS.len()],
         background: [[0; BAND_COLOURS]; BANDS.len()],
         sprites: [0; SPRITE_COLORS.len()],
+        glints: [0; GLINTS],
         pool: 0,
     };
     list.0.extend([START << 8 | 0x07, 0xFFFE]);
@@ -273,8 +417,19 @@ const BACK_MODULO: u16 = (backdrop::ROW_BYTES - FETCH_BYTES) as u16;
 
 /// Le parole di una riga di una finestra: l'attesa, i due posti e le quattro `MOVE` del cielo.
 const WINDOW_STEP: usize = 2 + 2 * 2 + 4 * 2;
+
+/// Le parole di una riga della finestra della fascia `band`: in quella del mare c'è anche il riflesso.
+const fn window_step(band: usize) -> usize {
+    if band == SEA {
+        WINDOW_STEP + GLINT_WORDS
+    } else {
+        WINDOW_STEP
+    }
+}
 /// Dal primo posto di una riga ai suoi due valori di `BPLCON3`, dentro le `MOVE` del cielo.
 const WINDOW_CONTROLS: [usize; 2] = [4 + 3, 4 + 7];
+/// E a quelli della striscia del riflesso, che viene dopo.
+const GLINT_CONTROLS: [usize; 2] = [4 + 8 + 17, 4 + 8 + 21];
 
 /// La fascia la cui finestra comprende la riga `line`, e se la riga ne è l'ultima.
 fn window(line: usize) -> Option<(usize, bool)> {
@@ -290,7 +445,7 @@ fn window(line: usize) -> Option<(usize, bool)> {
 /// Fa cominciare la fascia `band` `drop` righe sotto la sua prima riga, invece che `old` righe sotto:
 /// riscrive i registri dei posti e la tavolozza delle righe in mezzo.
 fn slide(words: &mut [u16], start: usize, band: usize, old: usize, drop: usize) {
-    let at = |row: usize| start + WINDOW_STEP * row;
+    let at = |row: usize| start + window_step(band) * row;
     words[at(old)] = register::NO_OP;
     words[at(old + 1)] = register::NO_OP;
     words[at(old + 1) + 2] = register::NO_OP;
@@ -307,6 +462,11 @@ fn slide(words: &mut [u16], start: usize, band: usize, old: usize, drop: usize) 
         let [first, second] = WINDOW_CONTROLS.map(|control| at(row) + control);
         words[first] = SLOT_BASES[slot] | LOCT;
         words[second] = SLOT_BASES[slot];
+        if band == SEA {
+            let [first, second] = GLINT_CONTROLS.map(|control| at(row) + control);
+            words[first] = SLOT_BASES[slot] | LOCT;
+            words[second] = SLOT_BASES[slot];
+        }
     }
 }
 
@@ -367,10 +527,11 @@ pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim)
         let jump = rows * backdrop::ROW_BYTES.cast_signed() + aim.back[band].offset.cast_signed()
             - aim.back[band - 1].offset.cast_signed();
         let value = i32::from(BACK_MODULO) + i32::try_from(jump).unwrap_or(0);
-        let at = start + WINDOW_STEP * drop;
+        let step = window_step(band);
+        let at = start + step * drop;
         words[at + 1] = u16::try_from(value.rem_euclid(0x1_0000)).unwrap_or(0);
-        words[at + WINDOW_STEP + 1] = aim.front.front() | aim.back[band].back();
-        words[at + WINDOW_STEP + 3] = BACK_MODULO;
+        words[at + step + 1] = aim.front.front() | aim.back[band].back();
+        words[at + step + 3] = BACK_MODULO;
     }
     layout.drops = drops;
 }
@@ -462,6 +623,9 @@ impl List {
                 }
             }
             layout.sky[at] = place(self.colour(0, 0));
+            if let Some(index) = glint_at(at) {
+                layout.glints[index] = place(self.glint(at));
+            }
             // Finita la finestra, la fascia di prima non si vede più: la sua tavolozza prende i
             // colori della fascia dopo. In una riga ce ne sta metà: tutti insieme farebbero cambiare il
             // cielo della riga dopo a metà schermo.
@@ -483,6 +647,19 @@ impl List {
         let beam = TOP + i32::try_from(line).unwrap_or(0);
         let row = u16::try_from(beam & 0xFF).unwrap_or(0);
         self.0.extend([row << 8 | 0x07, 0xFFFE]);
+    }
+
+    /// La striscia del riflesso nella riga `line`, spenta; restituisce dove sta la sua prima attesa.
+    fn glint(&mut self, line: usize) -> usize {
+        let at = self.0.len();
+        for _ in 0..4 {
+            self.0.extend([beam(line, 0), 0xFFFE]);
+            self.mov(register::NO_OP, 0);
+        }
+        self.mov(register::BPLCON3, self.1 | LOCT);
+        self.mov(register::NO_OP, 0);
+        self.mov(register::BPLCON3, self.1);
+        at
     }
 
     /// Le righe dell'acqua delle buche: in ognuna il blu, i raggi, uno dei tre riflessi, a turno, e la terra,
