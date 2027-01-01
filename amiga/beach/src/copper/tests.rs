@@ -365,3 +365,22 @@ fn given_the_list_when_aiming_at_planes_of_another_width_then_the_modulo_follows
         assert_eq!(moved(&words, register::BPL1PTH + 2), Some(low));
     }
 }
+
+#[test]
+fn given_the_sky_when_reading_the_list_then_every_line_has_time_to_finish_before_the_next() {
+    let (words, _) = build(Geometry::new(72, 9), [0; 8]);
+    // Una riga dura 227 tempi e una `MOVE` ne prende 4: se sfora, il cielo della riga dopo arriva tardi.
+    let mut moves = 0;
+    let mut line = 0;
+    for [first, second] in instructions(&words).into_iter().skip(1) {
+        if first & 1 == 0 {
+            moves += 1;
+            continue;
+        }
+        if second == 0xFFFE && (TOP + 1..TOP + 155).contains(&line) {
+            assert!(4 * moves < 220, "riga {}: {moves} MOVE", line - TOP);
+        }
+        moves = 0;
+        line = i32::from(first >> 8);
+    }
+}
