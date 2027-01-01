@@ -1,27 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Un pezzo di ponte arcobaleno: si ripete in orizzontale, il dinoshark cammina sul bordo alto. -->
+  <!-- Generato da tools/bridge_art.py: non modificarlo a mano. Un pezzo di ponte arcobaleno: si ripete in orizzontale. -->
   <defs>
-    <linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#fff6d6" stop-opacity="0.6"/>
-      <stop offset="1" stop-color="#fff6d6" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="puff" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e4def2"/>
-    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffeccb"/></linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d6" stop-opacity="0.55"/><stop offset="1" stop-color="#fff6d6" stop-opacity="0"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a7f"/><stop offset="0.35" stop-color="#e8404f"/><stop offset="0.7" stop-color="#e8404f"/><stop offset="1" stop-color="#c8283c"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb063"/><stop offset="0.35" stop-color="#fa8a33"/><stop offset="0.7" stop-color="#fa8a33"/><stop offset="1" stop-color="#e56a1f"/></linearGradient>
+    <linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffec8a"/><stop offset="0.35" stop-color="#ffd23f"/><stop offset="0.7" stop-color="#ffd23f"/><stop offset="1" stop-color="#f5b52c"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9be36c"/><stop offset="0.35" stop-color="#5cc043"/><stop offset="0.7" stop-color="#5cc043"/><stop offset="1" stop-color="#3fa23a"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2ff"/><stop offset="0.35" stop-color="#4a80ea"/><stop offset="0.7" stop-color="#4a80ea"/><stop offset="1" stop-color="#345fc4"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c489f0"/><stop offset="0.35" stop-color="#9a4fd0"/><stop offset="0.7" stop-color="#9a4fd0"/><stop offset="1" stop-color="#7a34ae"/></linearGradient>
   </defs>
-  <rect x="0" y="73" width="128" height="34" fill="url(#glow)"/>
-  <rect x="0" y="0" width="128" height="7" fill="#fffbe6"/>
-  <rect x="0" y="7" width="128" height="11" fill="#ff8e86"/>
-  <rect x="0" y="18" width="128" height="11" fill="#fc9e47"/>
-  <rect x="0" y="29" width="128" height="11" fill="#ffd84a"/>
-  <rect x="0" y="40" width="128" height="11" fill="#75d079"/>
-  <rect x="0" y="51" width="128" height="11" fill="#65bdff"/>
-  <rect x="0" y="62" width="128" height="11" fill="#d59bff"/>
-  <rect x="0" y="8" width="128" height="4" fill="#ffffff" opacity="0.45"/>
-  <rect x="0" y="70" width="128" height="3" fill="#ffffff" opacity="0.35"/>
-  <g fill="#ffffff" opacity="0.85">
-    <path d="M30 20 Q31.2 26.8 38 28 Q31.2 29.2 30 36 Q28.8 29.2 22 28 Q28.8 26.8 30 20 Z"/>
-    <path d="M96 46 Q96.9 51.1 102 52 Q96.9 52.9 96 58 Q95.1 52.9 90 52 Q95.1 51.1 96 46 Z"/>
-  </g>
+  <rect y="88" width="128" height="22" fill="url(#glow)"/>
+  <rect width="128" height="16" fill="url(#edge)"/>
+  <rect y="16" width="128" height="12" fill="url(#red)"/>
+  <rect y="28" width="128" height="12" fill="url(#orange)"/>
+  <rect y="40" width="128" height="12" fill="url(#yellow)"/>
+  <rect y="52" width="128" height="12" fill="url(#green)"/>
+  <rect y="64" width="128" height="12" fill="url(#blue)"/>
+  <rect y="76" width="128" height="12" fill="url(#violet)"/>
+  <rect y="88" width="128" height="4" fill="#fff2d8"/>
+  <g fill="#ffffff" opacity="0.9"><path d="M34 27 Q35.05 32.95 41 34 Q35.05 35.05 34 41 Q32.95 35.05 27 34 Q32.95 32.95 34 27 Z"/><path d="M94 51 Q95.05 56.95 101 58 Q95.05 59.05 94 65 Q92.95 59.05 87 58 Q92.95 56.95 94 51 Z"/><path d="M62 78 Q62.6 81.4 66 82 Q62.6 82.6 62 86 Q61.4 82.6 58 82 Q61.4 81.4 62 78 Z"/></g>
 </svg>

@@ -68,7 +68,10 @@ fn given_a_level_when_painting_it_then_its_tiles_sit_at_the_bottom_of_the_screen
 
     // Ogni casella del fondo occupa le ultime 32 righe dello schermo, punto per punto.
     for x in 0..4 {
-        let stamp = tile_stamp(&level, x, 0).unwrap();
+        let stamp = match level.tile(x, 0) {
+            Tile::Bridge => bridge_stamp(&level, x, 0, true),
+            _ => tile_stamp(&level, x, 0).unwrap(),
+        };
         for (row, line) in (224..256).enumerate() {
             for column in 0..32 {
                 // Dove il ponte è trasparente si vede l'acqua della buca.
@@ -208,9 +211,9 @@ fn given_a_level_with_pits_when_painting_it_then_they_hold_water_and_the_bridges
         assert_tile(&planes, geometry, (x, y), water_stamp(x, 1 - y), 0);
     }
     // Sotto il ponte, che copre le righe in alto della sua casella, si vede l'acqua.
-    let bridge = tile_stamp(&level, 6, 1).unwrap();
+    let bridge = bridge_stamp(&level, 6, 1, true);
     for x in [6, 7] {
-        assert_tile(&planes, geometry, (x, 1), water_stamp(x, 0), 26);
+        assert_tile(&planes, geometry, (x, 1), water_stamp(x, 0), 28);
     }
     let top = geometry.lines - 64;
     assert_eq!(

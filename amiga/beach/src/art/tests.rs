@@ -15,8 +15,8 @@ fn given_every_scenery_drawing_when_reading_it_then_it_has_its_size_and_known_sy
     for ground in drawings::GROUNDS {
         assert_drawing(ground, 32, 32);
     }
-    assert_drawing(&drawings::BRIDGE, 32, 32);
-    assert_drawing(&drawings::BRIDGE_END, 32, 32);
+    assert_drawing(drawings::BRIDGES[0], 32, 32);
+    assert_drawing(drawings::BRIDGES[1], 32, 32);
     // Ogni combinazione di lati liberi ha la sua casella; la seconda variante cambia almeno la
     // terra piena, con i sassi.
     let first = &drawings::GROUNDS[..16];
@@ -126,7 +126,7 @@ fn placed(stamp: Option<Stamp>) -> Option<(&'static [&'static str], i32, i32, bo
 fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() {
     let level = Level::from_ascii("S....\n===B.\n#####").unwrap();
     let ground = 16 * ground_variant(0, 0) + usize::from(open_sides(&level, 0, 0));
-    let bridge_end: &[&str] = &drawings::BRIDGE_END;
+    let [bridge, bridge_end, ..]: [&[&str]; 4] = drawings::BRIDGES.map(|tile| &tile[..]);
 
     assert_eq!(
         placed(tile_stamp(&level, 0, 0)),
@@ -138,7 +138,7 @@ fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() 
     );
     assert_eq!(
         placed(tile_stamp(&level, 1, 1)),
-        Some((&drawings::BRIDGE[..], 0, 0, false))
+        Some((bridge, 0, 0, false))
     );
     assert_eq!(
         placed(tile_stamp(&level, 2, 1)),

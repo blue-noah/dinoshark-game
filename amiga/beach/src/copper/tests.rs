@@ -309,10 +309,10 @@ fn check(words: &[u16], front: Fetch, back: [Fetch; BANDS.len()], lift: i32, mom
         let first = 17 + 16 * slot;
         let wanted = band_colours(index, moment);
         assert_eq!(colours[first..first + 15], wanted, "{name}");
-        // Lo scenario resta com'è in tutte le righe, tranne i colori dell'acqua, e il cielo è quello della riga.
+        // Lo scenario resta com'è in tutte le righe, tranne i colori dell'acqua, della terra e dei ponti, e il cielo è quello della riga.
         let water = |pen: usize| {
             line >= pool::FIRST
-                && ([pool::WATER, pool::RAY, pool::EARTH].contains(&pen)
+                && ([pool::WATER, pool::RAY, pool::EARTH, pool::BOW].contains(&pen)
                     || pool::GLINTS.contains(&pen))
         };
         let scenery = lit(SCENERY_COLORS, moment.light);
