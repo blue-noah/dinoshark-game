@@ -59,8 +59,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: SDCC and zsh
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends sdcc zsh
+      - name: SDCC, ImageMagick and zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends sdcc imagemagick zsh
       - name: The Rust for the Z80
         run: msx/tools/rust-z80.sh "$RUNNER_TEMP/rust-z80"
       - name: The cartridge
