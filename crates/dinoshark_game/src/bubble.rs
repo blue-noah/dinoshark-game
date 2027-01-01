@@ -151,7 +151,8 @@ fn age_bubbles(
                 .map(|way| (centre + way * RADIUS, way * POP_SPEED));
             spawn_drops(&mut commands, feet.y, drops);
         }
-        if bubble.0 == BUBBLE_TICKS + POP_TICKS {
+        // In acqua non svanisce piano: resterebbe vuota davanti alla sponda.
+        if wet.0 || bubble.0 == BUBBLE_TICKS + POP_TICKS {
             commands.entity(entity).despawn();
         }
     }

@@ -22,7 +22,7 @@ uscivano.
 - **La bolla contiene tutto il dinoshark** e lo tiene sollevato da terra. Trema, i colori del sapone le girano
   dentro mentre i riflessi stanno fermi, e alla fine scoppia in goccioline e lo lascia scendere. Dura poco più di
   un secondo, e intanto si gioca già.
-- **Chi ricade subito in acqua la fa scoppiare.** Ce n'è sempre una sola.
+- **Chi ricade subito in acqua la fa scoppiare**, e sparisce nello stesso istante. Ce n'è sempre una sola.
 - **I disegni li scrive `tools/water_art.py`.**
 
 ## Conseguenze
