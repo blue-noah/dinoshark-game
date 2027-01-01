@@ -100,6 +100,17 @@ impl Fixed {
         }
     }
 
+    /// `self` nel verso di `direction`: fermo con 0, all'indietro se è negativa. È il prodotto per -1, 0
+    /// o 1 senza la moltiplicazione, che uno Z80 fa a mano, un bit alla volta (ADR 0076).
+    #[must_use]
+    pub const fn toward(self, direction: i32) -> Self {
+        match direction {
+            0 => Self::ZERO,
+            ..0 => Self(-self.0),
+            _ => self,
+        }
+    }
+
     /// La metà, arrotondata verso il basso.
     #[must_use]
     pub const fn half(self) -> Self {
@@ -109,7 +120,30 @@ impl Fixed {
     /// Il valore a ogni passo di qualcosa che vale `self` al secondo.
     #[must_use]
     pub const fn per_tick(self) -> Self {
+        #[cfg(target_arch = "z80")]
+        if let Some(part) = sixtieth(self.0.unsigned_abs()) {
+            return Self(part).with_sign_of(self);
+        }
         Self(self.0 / TICKS_PER_SECOND)
+    }
+
+    /// La casella che contiene la coordinata, come [`Fixed::floor`], in 16 bit: quanti ne ha la parte
+    /// intera. I confronti che si fanno a ogni passo costano la metà a una macchina a 8 bit (ADR 0076).
+    #[must_use]
+    #[allow(clippy::cast_possible_truncation, reason = "la parte intera ha 16 bit")]
+    pub(crate) const fn tile(self) -> i16 {
+        (self.0 >> FRACTION_BITS) as i16
+    }
+
+    /// Le cifre binarie dopo la virgola: quanto la coordinata è dentro la sua casella.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "sono i 16 bit bassi"
+    )]
+    pub(crate) const fn fraction(self) -> u16 {
+        self.0 as u16
     }
 
     /// Il quadrato, per confrontare distanze senza radici.
@@ -123,6 +157,40 @@ impl Fixed {
     pub const fn midpoint(self, other: Self) -> Self {
         Self(self.0.midpoint(other.0))
     }
+}
+
+/// Un sessantesimo di `value`, per difetto, se `value` è meno di 60 unità: più di ogni velocità del gioco.
+///
+/// Lo Z80 non sa dividere, e la divisione a 32 bit gli costa quanto mezzo passo della simulazione. Ma
+/// 65 536 = 60 × 1092 + 16 e 256 = 60 × 4 + 16: restano somme a 16 bit e una tabella (ADR 0076).
+#[cfg(any(target_arch = "z80", test))]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "si prendono i byte uno a uno"
+)]
+const fn sixtieth(value: u32) -> Option<i32> {
+    const LARGEST_REST: usize = 59 * 16 + 255;
+    /// I sessantesimi di un resto, quattro valori per posto.
+    const PARTS: [u8; LARGEST_REST / 4 + 1] = {
+        let mut parts = [0; LARGEST_REST / 4 + 1];
+        let mut at = 0;
+        while at < parts.len() {
+            parts[at] = (at / 15) as u8;
+            at += 1;
+        }
+        parts
+    };
+    let units = (value >> 16) as u16;
+    if units >= 60 {
+        return None;
+    }
+    let (high, low) = ((value as u16) >> 8, value as u16 & 0xFF);
+    // Ogni unità vale 1092 sessantesimi e avanza 16; ogni 256 ne vale 4 e avanza 16.
+    let rest = (units << 4) + (high << 4) + low;
+    let (carried, rest) = (rest >> 8, rest & 0xFF);
+    let rest = (carried << 4) + rest;
+    let whole = (units << 10) + (units << 6) + (units << 2) + (high << 2) + (carried << 2);
+    Some((whole + PARTS[(rest >> 2) as usize] as u16) as i32)
 }
 
 /// Il valore in decimale, come un `f32`: per i messaggi.

@@ -1,7 +1,6 @@
 //! Il controller cinematico del dinoshark: un passo di movimento come funzione pura (ADR 0003, ADR 0004).
 
 use alloc::vec::Vec;
-use core::ops::RangeInclusive;
 
 use glam::IVec2;
 
@@ -47,6 +46,71 @@ pub struct Dinoshark {
     jump_held: bool,
     last_safe_position: FixedVec2,
     ticks_since_pushed: Option<u32>,
+    memory: Memory,
+}
+
+/// Ciò che il passo prima ha già guardato nel livello, che non cambia: finché il corpo sta nelle stesse
+/// caselle la risposta è la stessa, e guardare di nuovo costa (ADR 0076).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Memory {
+    /// Le colonne sotto i piedi in cui il dinoshark era fermo a terra.
+    footing: Option<(i16, i16)>,
+    /// La riga, e le colonne, in cui in volo non ha trovato né pavimento né soffitto.
+    open: Option<(i16, i16, i16)>,
+    /// La colonna davanti e le righe del corpo in cui non c'era un muro.
+    clear: Option<(i16, i16, i16)>,
+    /// L'ultima casella in cui era il centro del corpo, se non c'era un letto.
+    awake: Option<(i16, i16)>,
+    /// L'ultima velocità orizzontale e il suo spostamento in un passo.
+    stride: (Fixed, Fixed),
+}
+
+/// Ciò che è successo al dinoshark in un passo, nell'ordine in cui è successo. Quasi sempre niente: la
+/// lista degli eventi, che chiede memoria, si fa solo se c'è qualcosa da dire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "ogni evento può esserci o no, insieme agli altri"
+)]
+pub(crate) struct Moves {
+    jumped: bool,
+    bumped: Option<IVec2>,
+    landed: bool,
+    reached_bed: bool,
+    fell_in_pit: bool,
+}
+
+impl Moves {
+    pub(crate) fn events(self) -> Vec<Event> {
+        let happened = [
+            self.jumped.then_some(Event::Jumped),
+            self.bumped.map(Event::Bumped),
+            self.landed.then_some(Event::Landed),
+            self.reached_bed.then_some(Event::ReachedBed),
+            self.fell_in_pit.then_some(Event::FellInPit),
+        ];
+        happened.into_iter().flatten().collect()
+    }
+}
+
+/// Ciò che i parametri danno a ogni passo: le divisioni si fanno una volta.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Steps {
+    ground_acceleration: Fixed,
+    air_acceleration: Fixed,
+    gravity: Fixed,
+    apex_gravity: Fixed,
+}
+
+impl Steps {
+    pub(crate) fn new(tuning: &Tuning) -> Self {
+        Self {
+            ground_acceleration: tuning.ground_acceleration.per_tick(),
+            air_acceleration: tuning.air_acceleration.per_tick(),
+            gravity: tuning.gravity.per_tick(),
+            apex_gravity: (tuning.gravity * tuning.apex_gravity_multiplier).per_tick(),
+        }
+    }
 }
 
 impl Dinoshark {
@@ -62,6 +126,7 @@ impl Dinoshark {
             jump_held: false,
             last_safe_position: position,
             ticks_since_pushed: None,
+            memory: Memory::default(),
         }
     }
 
@@ -127,9 +192,16 @@ impl Dinoshark {
     }
 
     /// Il centro del corpo è sopra una casella di questo tipo.
-    fn is_over(&self, tile: Tile, level: &Level, body: FixedVec2) -> bool {
+    /// Il centro del corpo è sul letto.
+    fn is_in_bed(&mut self, level: &Level, body: FixedVec2) -> bool {
         let center = self.center(body);
-        level.tile(tile_of(center.x), tile_of(center.y)) == tile
+        let (column, row) = (center.x.tile(), center.y.tile());
+        if self.memory.awake == Some((column, row)) {
+            return false;
+        }
+        let in_bed = level.tile(column.into(), row.into()) == Tile::Bed;
+        self.memory.awake = (!in_bed).then_some((column, row));
+        in_bed
     }
 
     fn rescue_from_pit(&mut self) {
@@ -150,97 +222,139 @@ pub fn step(
     tuning: &Tuning,
 ) -> (Dinoshark, Vec<Event>) {
     let mut next = *current;
-    let mut events = Vec::new();
-    next.ticks_since_pushed = current
-        .ticks_since_pushed
-        .map(|ticks| ticks.saturating_add(1));
+    let moves = next.advance(intent, level, tuning, &Steps::new(tuning));
+    (next, moves.events())
+}
 
-    // Mentre vola via spinto, il dinoshark non ascolta i comandi: il salto resta com'era.
-    let out_of_control = current.out_of_control(tuning);
-    let jump = if out_of_control {
-        current.jump_held
-    } else {
-        intent.jump
-    };
-    if !out_of_control {
-        // Vicino al letto il dinoshark rallenta: la giornata finisce con calma.
-        let near_bed = level.bed().is_some_and(|bed| {
-            bed.distance_squared(current.position) < tuning.bed_slow_distance.squared()
-        });
-        let top_speed = if near_bed {
-            tuning.bed_walk_speed
+impl Dinoshark {
+    /// Come [`step`], sul posto.
+    pub(crate) fn advance(
+        &mut self,
+        intent: Intent,
+        level: &Level,
+        tuning: &Tuning,
+        steps: &Steps,
+    ) -> Moves {
+        let was_grounded = self.grounded;
+        let mut moves = Moves::default();
+        // Mentre vola via spinto, il dinoshark non ascolta i comandi: il salto resta com'era.
+        let out_of_control = self.out_of_control(tuning);
+        self.ticks_since_pushed = self.ticks_since_pushed.map(|ticks| ticks.saturating_add(1));
+        let jump = if out_of_control {
+            self.jump_held
         } else {
-            tuning.run_speed
+            intent.jump
         };
-        let acceleration = if current.grounded {
-            tuning.ground_acceleration
-        } else {
-            tuning.air_acceleration
-        };
-        next.velocity.x = approach(
-            next.velocity.x,
-            top_speed * intent.horizontal.sign(),
-            acceleration.per_tick(),
-        );
-    }
-
-    let released = !jump && current.jump_held;
-    next.remember_jump_button(jump);
-    if next.can_jump(tuning) {
-        next.jump(tuning);
-        events.push(Event::Jumped);
-    }
-    if released {
-        // Lasciando il tasto mentre sale il salto si accorcia; in discesa non cambia nulla.
-        next.velocity.y = next
-            .velocity
-            .y
-            .min(next.velocity.y * tuning.jump_cut_multiplier);
-    }
-
-    let at_apex = !next.grounded && jump && next.velocity.y.abs() < tuning.apex_speed_threshold;
-    let gravity = if at_apex {
-        tuning.gravity * tuning.apex_gravity_multiplier
-    } else {
-        tuning.gravity
-    };
-    next.velocity.y = (next.velocity.y - gravity.per_tick()).max(-tuning.max_fall_speed);
-
-    move_horizontally(&mut next, level, tuning.body_size);
-    if let Some(tile) = move_vertically(&mut next, level, tuning.body_size) {
-        events.push(Event::Bumped(tile));
-    }
-
-    if next.grounded {
-        if !current.grounded {
-            events.push(Event::Landed);
+        if !out_of_control {
+            // Vicino al letto il dinoshark rallenta: la giornata finisce con calma.
+            let top_speed = if self.is_near_bed(level, tuning) {
+                tuning.bed_walk_speed
+            } else {
+                tuning.run_speed
+            };
+            let acceleration = if was_grounded {
+                steps.ground_acceleration
+            } else {
+                steps.air_acceleration
+            };
+            self.velocity.x = approach(
+                self.velocity.x,
+                top_speed.toward(intent.horizontal.sign()),
+                acceleration,
+            );
         }
-        next.ticks_since_grounded = 0;
-        next.last_safe_position = next.position;
-    } else {
-        next.ticks_since_grounded = next.ticks_since_grounded.saturating_add(1);
+
+        let released = !jump && self.jump_held;
+        self.remember_jump_button(jump);
+        if self.can_jump(tuning) {
+            self.jump(tuning);
+            moves.jumped = true;
+        }
+        if released {
+            // Lasciando il tasto mentre sale il salto si accorcia; in discesa non cambia nulla.
+            self.velocity.y = self
+                .velocity
+                .y
+                .min(self.velocity.y * tuning.jump_cut_multiplier);
+        }
+
+        // A terra la gravità la annulla il pavimento: se sotto i piedi non è cambiato niente non serve rifarla.
+        let resting = was_grounded && self.grounded && self.velocity.y == Fixed::ZERO;
+        move_horizontally(self, level, tuning.body_size);
+        let footing = columns_under(self.position.x, tuning.body_size);
+        if !(resting && self.memory.footing == Some(footing)) {
+            self.fall(jump, tuning, steps);
+            moves.bumped = move_vertically(self, level, footing, tuning.body_size);
+            self.memory.footing = self.grounded.then_some(footing);
+        }
+
+        if self.grounded {
+            moves.landed = !was_grounded;
+            self.ticks_since_grounded = 0;
+            self.last_safe_position = self.position;
+        } else {
+            self.ticks_since_grounded = self.ticks_since_grounded.saturating_add(1);
+        }
+
+        moves.reached_bed = self.is_in_bed(level, tuning.body_size);
+        if i32::from(self.position.y.tile()) < -tuning.pit_depth {
+            self.rescue_from_pit();
+            moves.fell_in_pit = true;
+        }
+
+        moves
     }
 
-    if next.is_over(Tile::Bed, level, tuning.body_size) {
-        events.push(Event::ReachedBed);
+    /// Il letto è a meno di [`Tuning::bed_slow_distance`]. La distanza costa tre moltiplicazioni: si calcola
+    /// solo nelle colonne intorno al letto.
+    fn is_near_bed(&self, level: &Level, tuning: &Tuning) -> bool {
+        level.bed().is_some_and(|bed| {
+            let columns = i32::from(bed.x.tile().abs_diff(self.position.x.tile()));
+            columns <= tuning.bed_slow_distance.floor() + 1
+                && bed.distance_squared(self.position) < tuning.bed_slow_distance.squared()
+        })
     }
 
-    if tile_of(next.position.y) < -tuning.pit_depth {
-        next.rescue_from_pit();
-        events.push(Event::FellInPit);
+    /// Lo spostamento orizzontale di un passo: la velocità cambia di rado, e la divisione non si rifà.
+    fn stride(&mut self) -> Fixed {
+        let (speed, stride) = self.memory.stride;
+        if speed == self.velocity.x {
+            return stride;
+        }
+        let stride = self.velocity.x.per_tick();
+        self.memory.stride = (self.velocity.x, stride);
+        stride
     }
 
-    (next, events)
+    /// La gravità di un passo, più debole in cima al salto con il tasto `jump` premuto.
+    fn fall(&mut self, jump: bool, tuning: &Tuning, steps: &Steps) {
+        let at_apex = !self.grounded && jump && self.velocity.y.abs() < tuning.apex_speed_threshold;
+        let gravity = if at_apex {
+            steps.apex_gravity
+        } else {
+            steps.gravity
+        };
+        self.velocity.y = (self.velocity.y - gravity).max(-tuning.max_fall_speed);
+    }
 }
 
 /// Avvicina `value` a `target` di al più `max_delta`.
 fn approach(value: Fixed, target: Fixed, max_delta: Fixed) -> Fixed {
-    value + (target - value).clamp(-max_delta, max_delta)
+    if value == target {
+        return value;
+    }
+    value + (target - value).max(-max_delta).min(max_delta)
 }
 
 /// Le caselle coperte dall'intervallo `[min, max]`, escluse quelle appena toccate sul bordo.
-fn tiles_between(min: Fixed, max: Fixed) -> RangeInclusive<i32> {
-    tile_of(min + EPSILON)..=tile_of(max - EPSILON)
+fn tiles_between(min: Fixed, max: Fixed) -> (i16, i16) {
+    ((min + EPSILON).tile(), (max - EPSILON).tile())
+}
+
+/// Le colonne, prima e ultima, sotto un corpo con il centro in `x`.
+fn columns_under(x: Fixed, body: FixedVec2) -> (i16, i16) {
+    let half_width = body.x.half();
+    tiles_between(x - half_width, x + half_width)
 }
 
 /// La casella che contiene la coordinata.
@@ -250,22 +364,27 @@ pub(crate) const fn tile_of(coordinate: Fixed) -> i32 {
 
 /// Il bordo di una casella dal lato da cui arriva chi va verso `ahead` (+1 o -1): quello sinistro
 /// o in basso andando avanti, quello destro o in alto tornando indietro.
-fn near_edge(tile: i32, ahead: i32) -> Fixed {
-    Fixed::from_int(tile) + Fixed::HALF * (1 - ahead)
+fn near_edge(tile: i16, ahead: i32) -> Fixed {
+    Fixed::from_int(tile.into()) + Fixed::HALF - Fixed::HALF.toward(ahead)
 }
 
 /// Sposta il dinoshark in orizzontale e lo ferma contro il primo blocco solido davanti a sé.
 fn move_horizontally(dinoshark: &mut Dinoshark, level: &Level, body: FixedVec2) {
-    let dx = dinoshark.velocity.x.per_tick();
+    let dx = dinoshark.stride();
     dinoshark.position.x += dx;
     // +1 verso destra, -1 verso sinistra.
     let ahead = dx.direction();
     let half_width = body.x.half();
-    let column = tile_of(dinoshark.position.x + half_width * ahead);
-    let rows = tiles_between(dinoshark.position.y, dinoshark.position.y + body.y);
-    if rows.into_iter().any(|row| level.is_solid(column, row)) {
-        dinoshark.position.x = near_edge(column, ahead) - half_width * ahead;
+    let column = (dinoshark.position.x + half_width.toward(ahead)).tile();
+    let (low, high) = tiles_between(dinoshark.position.y, dinoshark.position.y + body.y);
+    if dinoshark.memory.clear == Some((column, low, high)) {
+        return;
+    }
+    if (low..=high).any(|row| level.is_solid(column.into(), row.into())) {
+        dinoshark.position.x = near_edge(column, ahead) - half_width.toward(ahead);
         dinoshark.velocity.x = Fixed::ZERO;
+    } else {
+        dinoshark.memory.clear = Some((column, low, high));
     }
 }
 
@@ -274,7 +393,12 @@ fn move_horizontally(dinoshark: &mut Dinoshark, level: &Level, body: FixedVec2) 
 ///
 /// Restituisce la casella colpita con la testa, se salendo ha urtato un soffitto: la più vicina al
 /// centro del dinoshark.
-fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: FixedVec2) -> Option<IVec2> {
+fn move_vertically(
+    dinoshark: &mut Dinoshark,
+    level: &Level,
+    footing: (i16, i16),
+    body: FixedVec2,
+) -> Option<IVec2> {
     let before = dinoshark.position.y;
     let dy = dinoshark.velocity.y.per_tick();
     dinoshark.position.y += dy;
@@ -283,31 +407,35 @@ fn move_vertically(dinoshark: &mut Dinoshark, level: &Level, body: FixedVec2) ->
     let rising = ahead == 1;
     // Salendo conta la testa, scendendo i piedi.
     let reach = if rising { body.y } else { Fixed::ZERO };
-    let row = tile_of(dinoshark.position.y + reach);
-    let half_width = body.x.half();
-    let columns = tiles_between(
-        dinoshark.position.x - half_width,
-        dinoshark.position.x + half_width,
-    );
-    let from_above = !rising && before >= Fixed::from_int(row + 1) - EPSILON;
-    let stops = |column| {
-        level.is_solid(column, row) || from_above && level.tile(column, row) == Tile::Bridge
-    };
+    let row = (dinoshark.position.y + reach).tile();
     dinoshark.grounded = false;
+    let around = Some((row, footing.0, footing.1));
+    if dinoshark.memory.open == around {
+        return None;
+    }
+    let from_above = !rising && before >= Fixed::from_int(i32::from(row) + 1) - EPSILON;
+    let stops = |column: i16| {
+        let tile = level.tile(column.into(), row.into());
+        tile == Tile::Solid || from_above && tile == Tile::Bridge
+    };
     let x = dinoshark.position.x;
-    let hit = columns
+    let hit = (footing.0..=footing.1)
         .filter(|column| stops(*column))
-        .min_by_key(|column| distance(*column, x))?;
+        .min_by_key(|column| distance(*column, x));
+    let Some(hit) = hit else {
+        dinoshark.memory.open = around;
+        return None;
+    };
     dinoshark.position.y = near_edge(row, ahead) - reach;
     dinoshark.velocity.y = Fixed::ZERO;
     dinoshark.grounded = !rising;
     // Si colpisce da sotto solo salendo: chi sale non atterra.
-    (!dinoshark.grounded).then_some(IVec2::new(hit, row))
+    rising.then_some(IVec2::new(hit.into(), row.into()))
 }
 
 /// Distanza orizzontale tra il centro di una colonna e `x`.
-fn distance(column: i32, x: Fixed) -> Fixed {
-    (Fixed::from_int(column) + Fixed::HALF - x).abs()
+fn distance(column: i16, x: Fixed) -> Fixed {
+    (Fixed::from_int(column.into()) + Fixed::HALF - x).abs()
 }
 
 #[cfg(test)]

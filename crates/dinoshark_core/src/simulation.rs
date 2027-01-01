@@ -3,7 +3,7 @@
 use alloc::{string::String, vec, vec::Vec};
 use glam::IVec2;
 
-use crate::controller::{Dinoshark, Event, step, tile_of};
+use crate::controller::{Dinoshark, Event, Moves, Steps, tile_of};
 use crate::critter::{CRITTER_SIZE, Critter};
 use crate::fixed::{Fixed, FixedVec2, overlap};
 use crate::food::Food;
@@ -16,13 +16,21 @@ use crate::tuning::Tuning;
 pub struct Simulation {
     level: Level,
     tuning: Tuning,
+    /// Ciò che `tuning` dà a ogni passo, calcolato una volta.
+    steps: Steps,
     dinoshark: Dinoshark,
     critters: Vec<Critter>,
     tick: u64,
     day_over: bool,
     eaten: Vec<bool>,
     meal: Vec<Food>,
-    day_progress: Fixed,
+    /// La coordinata più vicina al letto fra quelle toccate finora: la divisione che ne fa la parte di
+    /// giornata si fa solo quando qualcuno la chiede.
+    farthest: Fixed,
+    /// I cibi ancora da mangiare che il dinoshark può toccare finché non cambia colonna, e la colonna per
+    /// cui vale.
+    near_foods: Vec<usize>,
+    near_column: Option<i16>,
 }
 
 impl Simulation {
@@ -41,6 +49,7 @@ impl Simulation {
             .collect();
         Self {
             level,
+            steps: Steps::new(&tuning),
             tuning,
             dinoshark,
             critters,
@@ -48,20 +57,27 @@ impl Simulation {
             day_over: false,
             eaten,
             meal: Vec::new(),
-            day_progress: Fixed::ZERO,
+            farthest: dinoshark.position.x,
+            near_foods: Vec::new(),
+            near_column: None,
         }
     }
 
     /// Avanza di un passo. Il letto viene segnalato solo la prima volta che lo si raggiunge.
     pub fn step(&mut self, intent: Intent) -> Vec<Event> {
-        let before = self.dinoshark;
-        let (dinoshark, mut events) = step(&self.dinoshark, intent, &self.level, &self.tuning);
-        self.dinoshark = dinoshark;
-        for critter in &mut self.critters {
-            *critter = critter.step(&self.level);
+        let height_before = self.dinoshark.position.y;
+        let (moves, any_near) = self.move_everyone(intent);
+        let mut events = if moves == Moves::default() {
+            Vec::new()
+        } else {
+            moves.events()
+        };
+        if !events.is_empty() {
+            self.purify_bumped(&mut events);
         }
-        self.purify_bumped(&mut events);
-        self.meet_critters(&before, &mut events);
+        if any_near {
+            self.meet_critters(height_before, &mut events);
+        }
         self.tick += 1;
         if self.day_over {
             events.retain(|event| *event != Event::ReachedBed);
@@ -73,29 +89,56 @@ impl Simulation {
         events
     }
 
+    /// Il dinoshark e gli animaletti si muovono, ognuno per conto suo: che cosa è successo al dinoshark, e se
+    /// qualcuno gli è vicino. È il grosso di ogni passo: niente qui dentro chiede memoria o può andare in
+    /// panico ([`Level::tile`]).
+    #[inline(never)]
+    fn move_everyone(&mut self, intent: Intent) -> (Moves, bool) {
+        let moves = self
+            .dinoshark
+            .advance(intent, &self.level, &self.tuning, &self.steps);
+        // Due corpi larghi meno di una casella si toccano solo da una colonna all'altra, e chi è spinto si
+        // sposta di meno di una colonna: oltre due colonne nessuno si guarda.
+        let west = self.dinoshark.position.x.tile() - 2;
+        let mut any_near = false;
+        for critter in &mut self.critters {
+            critter.advance(&self.level);
+            any_near |= (critter.position.x.tile() - west).cast_unsigned() <= 4;
+        }
+        (moves, any_near)
+    }
+
     /// Il tempo passa con la strada fatta verso il letto, mai con l'orologio, e non torna
     /// indietro.
     fn advance_time(&mut self) {
-        let start = self.level.start().x;
+        let x = self.dinoshark.position.x;
+        self.farthest = if self.road() < Fixed::ZERO {
+            self.farthest.min(x)
+        } else {
+            self.farthest.max(x)
+        };
+    }
+
+    /// La strada dalla partenza al letto, o alla fine del livello: negativa se il letto è indietro.
+    fn road(&self) -> Fixed {
         let far_edge = Fixed::from_int(self.level.width()) - Fixed::HALF;
         let bed = self.level.bed().map_or(far_edge, |bed| bed.x);
-        let road = bed - start;
-        // Con il letto proprio sopra la partenza la strada è zero: non c'è niente da dividere e la
-        // giornata resta dov'è.
-        if road != Fixed::ZERO {
-            let walked =
-                ((self.dinoshark.position.x - start) / road).clamp(Fixed::ZERO, Fixed::ONE);
-            self.day_progress = self.day_progress.max(walked);
-        }
-        if self.day_over {
-            self.day_progress = Fixed::ONE;
-        }
+        bed - self.level.start().x
     }
 
     /// Quanto è avanzata la giornata: 0 al risveglio, 1 a letto.
     #[must_use]
     pub fn day_progress(&self) -> Fixed {
-        self.day_progress
+        if self.day_over {
+            return Fixed::ONE;
+        }
+        // Con il letto proprio sopra la partenza la strada è zero: non c'è niente da dividere e la
+        // giornata resta al risveglio.
+        let road = self.road();
+        if road == Fixed::ZERO {
+            return Fixed::ZERO;
+        }
+        ((self.farthest - self.level.start().x) / road).clamp(Fixed::ZERO, Fixed::ONE)
     }
 
     /// Il rettangolo del corpo del dinoshark: angolo in basso a sinistra e in alto a destra.
@@ -117,9 +160,8 @@ impl Simulation {
             })
             .collect();
         for tile in bumped {
-            let platform = self.level.platform_of(tile);
             for (index, critter) in self.critters.iter_mut().enumerate() {
-                if critter.demonic && platform.contains(&critter.standing_on()) {
+                if critter.demonic && self.level.same_platform(tile, critter.standing_on()) {
                     critter.purify();
                     events.push(Event::Purified(index));
                 }
@@ -131,38 +173,55 @@ impl Simulation {
     /// tocca in un altro modo, l'animaletto lo spinge via e se ne va dall'altra parte.
     ///
     /// Un animaletto normale è solido: cadendoci sopra si rimbalza piano, di lato lo si spinge.
-    fn meet_critters(&mut self, before: &Dinoshark, events: &mut Vec<Event>) {
-        for index in 0..self.critters.len() {
-            let critter = self.critters[index];
-            let touching = overlap(self.body(), critter.bounds());
-            // Un angioletto non tocca più nessuno.
-            let angel = critter.species.flies() && !critter.demonic;
-            if !touching || angel {
-                continue;
-            }
-            let above = before.position.y >= critter.position.y + CRITTER_SIZE.y.half();
-            let rising = self.dinoshark.velocity.y > Fixed::ZERO;
-            if above && !rising {
-                let speed = if critter.demonic {
-                    self.critters[index].purify();
-                    events.push(Event::Purified(index));
-                    self.tuning.bounce_speed
-                } else {
-                    self.tuning.soft_bounce_speed
-                };
-                self.dinoshark.bounce(speed);
-                events.push(Event::Bounced);
-            } else if above {
-                // Risale dopo un rimbalzo e si sta staccando: spingerlo di lato lo farebbe
-                // scivolare via, anche dentro un muro.
-            } else if !critter.demonic {
-                self.shove(index);
-            } else if !self.dinoshark.shielded(&self.tuning) {
-                let away = (self.dinoshark.position.x - critter.position.x).direction();
-                self.dinoshark.push(away, &self.tuning);
-                self.critters[index].direction = -away;
-                events.push(Event::Pushed);
-            }
+    fn meet_critters(&mut self, height_before: Fixed, events: &mut Vec<Event>) {
+        let mut from = 0;
+        while let Some(index) = self.next_neighbour(from) {
+            self.meet_critter(index, height_before, events);
+            from = index + 1;
+        }
+    }
+
+    /// Il primo animaletto da `from` in poi nella colonna del dinoshark o in una accanto.
+    fn next_neighbour(&self, from: usize) -> Option<usize> {
+        let west = self.dinoshark.position.x.tile() - 1;
+        let mut critters = self.critters.get(from..)?.iter();
+        let found =
+            critters.position(|critter| (critter.position.x.tile() - west).cast_unsigned() <= 2)?;
+        Some(from + found)
+    }
+
+    /// Il dinoshark e l'animaletto `index`, se si toccano.
+    #[inline(never)]
+    fn meet_critter(&mut self, index: usize, height_before: Fixed, events: &mut Vec<Event>) {
+        let critter = self.critters[index];
+        let touching = overlap(self.body(), critter.bounds());
+        // Un angioletto non tocca più nessuno.
+        let angel = critter.species.flies() && !critter.demonic;
+        if !touching || angel {
+            return;
+        }
+        let above = height_before >= critter.position.y + CRITTER_SIZE.y.half();
+        let rising = self.dinoshark.velocity.y > Fixed::ZERO;
+        if above && !rising {
+            let speed = if critter.demonic {
+                self.critters[index].purify();
+                events.push(Event::Purified(index));
+                self.tuning.bounce_speed
+            } else {
+                self.tuning.soft_bounce_speed
+            };
+            self.dinoshark.bounce(speed);
+            events.push(Event::Bounced);
+        } else if above {
+            // Risale dopo un rimbalzo e si sta staccando: spingerlo di lato lo farebbe
+            // scivolare via, anche dentro un muro.
+        } else if !critter.demonic {
+            self.shove(index);
+        } else if !self.dinoshark.shielded(&self.tuning) {
+            let away = (self.dinoshark.position.x - critter.position.x).direction();
+            self.dinoshark.push(away, &self.tuning);
+            self.critters[index].turn(-away);
+            events.push(Event::Pushed);
         }
     }
 
@@ -191,16 +250,43 @@ impl Simulation {
 
     /// Mangia i cibi che il dinoshark tocca.
     fn eat(&mut self, events: &mut Vec<Event>) {
+        let column = self.dinoshark.position.x.tile();
+        if self.near_column != Some(column) {
+            self.near_column = Some(column);
+            self.look_for_foods(i32::from(column));
+        }
+        if !self.near_foods.is_empty() {
+            self.taste(events);
+        }
+    }
+
+    /// Tiene da parte i cibi che il corpo, con il margine intorno, può toccare dalla colonna `column`: gli
+    /// altri non si guardano finché il dinoshark non ci arriva.
+    fn look_for_foods(&mut self, column: i32) {
+        let margin = (self.tuning.body_size.x.half() + self.tuning.food_reach).floor() + 1;
+        self.near_foods.clear();
+        for (index, (tile, _)) in self.level.foods().iter().enumerate() {
+            if (tile.x - column).abs() <= margin && !self.eaten[index] {
+                self.near_foods.push(index);
+            }
+        }
+    }
+
+    /// Mangia, fra i cibi vicini, quelli che tocca.
+    fn taste(&mut self, events: &mut Vec<Event>) {
         let reach = FixedVec2::new(self.tuning.food_reach, self.tuning.food_reach);
         let body = self.body();
-        for (index, (tile, food)) in self.level.foods().iter().enumerate() {
+        for &index in &self.near_foods {
+            let (tile, food) = &self.level.foods()[index];
+            if self.eaten[index] {
+                continue;
+            }
             let corner = FixedVec2::from_tile(*tile);
             let food_box = (
                 corner - reach,
                 corner + FixedVec2::from_tile(IVec2::ONE) + reach,
             );
-            let touching = overlap(body, food_box);
-            if touching && !self.eaten[index] {
+            if overlap(body, food_box) {
                 self.eaten[index] = true;
                 self.meal.push(*food);
                 events.push(Event::Ate(*food));

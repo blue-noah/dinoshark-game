@@ -34,6 +34,11 @@ pub struct Level {
     width: i32,
     height: i32,
     tiles: Vec<Tile>,
+    /// Dove comincia ogni riga di `tiles`, dal basso: una somma al posto di una moltiplicazione.
+    rows: Vec<usize>,
+    /// Il numero della piattaforma di ogni casella solida, uguale per quelle che si toccano di lato o
+    /// sopra; 0 per le altre.
+    platforms: Vec<u8>,
     start: FixedVec2,
     foods: Vec<(IVec2, Food)>,
     critters: Vec<(IVec2, Species)>,
@@ -156,7 +161,9 @@ impl Level {
         let mut level = Self {
             width: to_i32(width),
             height: to_i32(height),
+            platforms: number_platforms(&tiles, width),
             tiles,
+            rows: (0..height).map(|y| y * width).collect(),
             start: FixedVec2::from_tile(IVec2::new(to_i32(start_x), to_i32(start_y)))
                 + FixedVec2::new(Fixed::HALF, Fixed::ZERO),
             foods,
@@ -253,6 +260,14 @@ impl Level {
         platform
     }
 
+    /// Le due caselle sono solide e della stessa piattaforma: come cercare la seconda in
+    /// [`Level::platform_of`] della prima, senza visitarla.
+    #[must_use]
+    pub(crate) fn same_platform(&self, a: IVec2, b: IVec2) -> bool {
+        let number = |at| self.index(at).map_or(0, |index| self.platforms[index]);
+        number(a) != 0 && number(a) == number(b)
+    }
+
     /// Le buche del livello, da sinistra.
     #[must_use]
     pub fn pits(&self) -> Vec<Pit> {
@@ -320,11 +335,13 @@ impl Level {
         if x < 0 || x >= self.width {
             return Tile::Solid;
         }
-        if y < 0 || y >= self.height {
-            return Tile::Empty;
-        }
-        // Gli indici sono già nei limiti della griglia, quindi non negativi.
-        self.tiles[usize::try_from(y * self.width + x).unwrap_or_default()]
+        // Senza indici che possono andare in panico: solo così il compilatore dello Z80 sa che chi passa di
+        // qui non rientra, e tiene le sue variabili in memoria fissa (ADR 0076).
+        let row = usize::try_from(y).ok().and_then(|y| self.rows.get(y));
+        row.zip(usize::try_from(x).ok())
+            .and_then(|(start, x)| self.tiles.get(start + x))
+            .copied()
+            .unwrap_or(Tile::Empty)
     }
 
     #[must_use]
@@ -334,6 +351,36 @@ impl Level {
 }
 
 /// I livelli sono piccoli: le dimensioni stanno sempre in un `i32`.
+/// Il numero della piattaforma di ogni casella di `tiles`, righe di `width` caselle ([`Level::same_platform`]).
+fn number_platforms(tiles: &[Tile], width: usize) -> Vec<u8> {
+    let mut numbers = vec![0; tiles.len()];
+    let mut last = 0;
+    for at in 0..tiles.len() {
+        if tiles[at] != Tile::Solid {
+            continue;
+        }
+        let left = if at % width == 0 { 0 } else { numbers[at - 1] };
+        let below = at.checked_sub(width).map_or(0, |below| numbers[below]);
+        numbers[at] = match (left, below) {
+            (0, 0) => {
+                last += 1;
+                last
+            }
+            (0, number) | (number, 0) => number,
+            (left, below) => {
+                // Due piattaforme si uniscono qui: prendono lo stesso numero.
+                for number in &mut numbers[..at] {
+                    if *number == below {
+                        *number = left;
+                    }
+                }
+                left
+            }
+        };
+    }
+    numbers
+}
+
 fn to_i32(value: usize) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
@@ -618,5 +665,19 @@ S.....
         assert_eq!(level.platform_of(IVec2::new(0, 5)), [] as [IVec2; 0]);
         assert_eq!(level.platform_of(IVec2::new(0, -1)), [] as [IVec2; 0]);
         assert_eq!(level.platform_of(IVec2::new(6, 0)), [] as [IVec2; 0]);
+    }
+
+    #[test]
+    fn given_every_level_when_comparing_two_tiles_then_same_platform_agrees_with_visiting_it() {
+        // Una U, che si unisce solo in basso a destra, un'isola e una casella che tocca solo di spigolo.
+        let level = Level::from_ascii("#.#.S#\n#.#.#.\n###...").unwrap();
+        let tiles = || (-1..7).flat_map(|x| (-1..4).map(move |y| IVec2::new(x, y)));
+
+        for a in tiles() {
+            let platform = level.platform_of(a);
+            for b in tiles() {
+                assert_eq!(level.same_platform(a, b), platform.contains(&b), "{a} {b}");
+            }
+        }
     }
 }

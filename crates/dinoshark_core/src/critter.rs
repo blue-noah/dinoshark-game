@@ -118,6 +118,35 @@ pub struct Critter {
     pub home: FixedVec2,
     /// Quanto corre da demoniaco rispetto alla velocità della sua specie: dipende dalla difficoltà.
     pub pace: Fixed,
+    /// Lo spostamento di ognuno di quei passi, con il segno della direzione.
+    pub(crate) stride: Fixed,
+    /// Quanto è lungo un passo, con il carattere di adesso: una moltiplicazione e una divisione che si
+    /// fanno una volta.
+    pub(crate) length: Option<Fixed>,
+    /// Per quanti passi ancora il bordo davanti resta nella colonna in cui ha visto che può andare: fino
+    /// ad allora non c'è niente da riguardare.
+    pub(crate) free_steps: u16,
+}
+
+/// Quanti passi di `stride` verso `direction` un bordo, a `fraction` dall'inizio della sua casella, fa
+/// senza uscirne.
+fn steps_in_column(fraction: u16, direction: i32, stride: Fixed) -> u16 {
+    let room = if direction < 0 {
+        fraction
+    } else {
+        u16::MAX - fraction
+    };
+    steps_within(Fixed::from_raw(i32::from(room)), stride)
+}
+
+/// Quanti passi di `stride` stanno in `room`, al massimo quelli di una casella: con due numeri a 16 bit la
+/// divisione costa poco anche a uno Z80.
+fn steps_within(room: Fixed, stride: Fixed) -> u16 {
+    let room = u16::try_from(room.raw()).unwrap_or(u16::MAX);
+    u16::try_from(stride.raw())
+        .ok()
+        .and_then(|stride| room.checked_div(stride))
+        .unwrap_or(0)
 }
 
 impl Critter {
@@ -134,6 +163,9 @@ impl Critter {
             demonic: true,
             home: position,
             pace: Fixed::ONE,
+            free_steps: 0,
+            stride: Fixed::ZERO,
+            length: None,
         }
     }
 
@@ -152,22 +184,58 @@ impl Critter {
     #[must_use]
     pub fn step(&self, level: &Level) -> Self {
         let mut next = *self;
-        if self.species.flies() && !self.demonic {
-            next.position.y += RISE_SPEED.per_tick();
-            return next;
+        next.advance(level);
+        next
+    }
+
+    /// Come [`Critter::step`], sul posto.
+    pub(crate) fn advance(&mut self, level: &Level) {
+        if self.free_steps == 0 {
+            self.look_ahead(level);
+        } else {
+            self.free_steps -= 1;
+            self.position.x += self.stride;
         }
-        let x = self.position.x + self.speed().per_tick() * self.direction;
+    }
+
+    /// Un passo in cui guarda dove sta andando: uno ogni casella, o quando qualcosa è cambiato.
+    #[inline(never)]
+    fn look_ahead(&mut self, level: &Level) {
+        if self.species.flies() && !self.demonic {
+            self.position.y += RISE_SPEED.per_tick();
+            return;
+        }
+        let stride = match self.length {
+            Some(length) => length,
+            None => *self.length.insert(self.speed().per_tick()),
+        };
+        let x = self.position.x + stride.toward(self.direction);
         let free = if self.species.flies() {
             self.can_fly(x, self.direction, level)
         } else {
             self.can_stand(x, self.direction, level)
         };
         if free {
-            next.position.x = x;
+            self.position.x = x;
+            self.stride = stride.toward(self.direction);
+            let edge = x + CRITTER_SIZE.x.half().toward(self.direction);
+            let steps = steps_in_column(edge.fraction(), self.direction, stride);
+            self.free_steps = if self.species.flies() {
+                // Chi vola si ferma anche al confine del suo giro.
+                let room = PATROL - (x - self.home.x).toward(self.direction);
+                steps.min(steps_within(room, stride))
+            } else {
+                steps
+            };
         } else {
-            next.direction = -self.direction;
+            self.direction = -self.direction;
         }
-        next
+    }
+
+    /// Da ora va verso `direction`.
+    pub(crate) fn turn(&mut self, direction: i32) {
+        self.direction = direction;
+        self.free_steps = 0;
     }
 
     /// Spostato di `dx` da chi lo spinge, l'animaletto si allontana in quella direzione; se lì
@@ -178,14 +246,14 @@ impl Critter {
         let moved = self.can_stand(x, direction, level);
         if moved {
             self.position.x = x;
-            self.direction = direction;
+            self.turn(direction);
         }
         moved
     }
 
     /// Con il centro in `x`, il lato verso `direction` non entra in un muro e ha terra sotto.
     fn can_stand(&self, x: Fixed, direction: i32, level: &Level) -> bool {
-        let column = tile_of(x + CRITTER_SIZE.x.half() * direction);
+        let column = tile_of(x + CRITTER_SIZE.x.half().toward(direction));
         let row = self.row();
         let floor = level.tile(column, row - 1);
         !level.is_solid(column, row) && matches!(floor, Tile::Solid | Tile::Bridge)
@@ -193,7 +261,7 @@ impl Critter {
 
     /// Con il centro in `x`, il lato verso `direction` non entra in un muro e casa è vicina.
     fn can_fly(&self, x: Fixed, direction: i32, level: &Level) -> bool {
-        let column = tile_of(x + CRITTER_SIZE.x.half() * direction);
+        let column = tile_of(x + CRITTER_SIZE.x.half().toward(direction));
         !level.is_solid(column, self.row()) && (x - self.home.x).abs() <= PATROL
     }
 
@@ -205,6 +273,8 @@ impl Critter {
     /// Il potere demoniaco se ne va: da ora l'animaletto è normale.
     pub fn purify(&mut self) {
         self.demonic = false;
+        self.free_steps = 0;
+        self.length = None;
     }
 
     /// La casella su cui l'animaletto è appoggiato.
