@@ -1,6 +1,6 @@
 # Dinoshark
 
-Un platform 2D per bambini di cinque anni: il dinoshark attraversa spiaggia, bosco e neve, mangia frutta e verdura dei colori dell'arcobaleno e la sera va a dormire. Niente parole che un bambino debba leggere, niente tempo che scade; ogni cosa che succede ha il suo versetto, e i cibi suonano la nota del loro colore. I progressi si salvano da soli, e dalla mappa dei mondi (il pulsante in alto a sinistra, o il tasto M) si può ripartire dal mondo che si vuole. Si comincia toccando la schermata iniziale o saltando; lì un adulto può scegliere la difficoltà con le frecce. Il suono si spegne con l'iconcina in alto a destra, o con il tasto V.
+Un platform 2D per bambini di cinque anni: il dinoshark attraversa spiaggia, bosco e neve, mangia frutta e verdura dei colori dell'arcobaleno e la sera va a dormire. Niente parole che un bambino debba leggere, niente tempo che scade; ogni cosa che succede ha il suo versetto, e i cibi suonano la nota del loro colore. I progressi si salvano da soli, e dalla mappa dei mondi (il pulsante in alto a sinistra, o il tasto M) si può ripartire dal mondo che si vuole. Si comincia toccando la schermata iniziale o saltando; lì un adulto può scegliere la difficoltà con le frecce, e Esc riporta lì. Il suono si spegne con l'iconcina in alto a destra, o con il tasto V. Sul computer Q chiude il gioco, dopo averlo chiesto.
 
 **Gioca nel browser:** https://blue-noah.github.io/dinoshark-game/
 

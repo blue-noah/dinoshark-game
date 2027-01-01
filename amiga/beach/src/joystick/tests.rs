@@ -1,3 +1,5 @@
+use dinoshark_controls::Key;
+
 use super::*;
 
 /// La porta A del CIA-A a riposo: fuoco non premuto.
@@ -108,8 +110,8 @@ fn given_escape_when_watching_the_keyboard_then_it_is_seen_only_while_held() {
     assert!(keyboard.escape());
     keyboard.watch(serial(0xC5));
     assert!(!keyboard.escape());
-    keyboard.watch(serial(0x20));
-    assert_eq!(keyboard.stick(), Stick::default());
+    keyboard.watch(serial(0x23));
+    assert_eq!(keyboard.stick(), Stick::default(), "F non fa niente");
 }
 
 #[test]
@@ -150,30 +152,71 @@ fn given_the_command_line_when_it_says_how_then_the_game_starts_that_way() {
     for (arguments, launch) in cases {
         assert_eq!(Launch::read(arguments), launch);
     }
+    assert_eq!(Launch::Title.difficulty(), Difficulty::Easy);
+    assert_eq!(Launch::Watch.difficulty(), Difficulty::Easy);
+    assert_eq!(Launch::read(b"gioca").difficulty(), Difficulty::Normal);
+    assert_eq!(
+        Launch::read(b"prova difficile").difficulty(),
+        Difficulty::Hard
+    );
+}
+
+/// Il codice del tasto sull'Amiga.
+fn amiga(key: Key) -> u8 {
+    key.amiga().unwrap()
+}
+
+/// Una tastiera su cui si è premuto e lasciato `key`.
+fn tapped(key: Key) -> Keyboard {
+    let mut keyboard = Keyboard::new(serial(0xFF));
+    keyboard.watch(serial(amiga(key)));
+    keyboard.watch(serial(amiga(key) | RELEASED));
+    keyboard
 }
 
 #[test]
-fn given_m_or_v_when_pressed_then_the_sound_changes_once() {
-    for key in [M, V] {
-        let serial = |code: u8| (!code).rotate_left(1);
-        let mut keyboard = Keyboard::new(serial(SPACE | RELEASED));
-
-        keyboard.watch(serial(key));
-        keyboard.watch(serial(key | RELEASED));
-
+fn given_the_orders_when_pressed_then_each_is_heard_once() {
+    for key in [Key::M, Key::V] {
+        let mut keyboard = tapped(key);
         assert!(keyboard.sound());
-        assert!(!keyboard.sound());
+        assert!(!keyboard.sound() && !keyboard.settings() && !keyboard.quit());
     }
+    let mut keyboard = tapped(Key::S);
+    assert!(keyboard.settings());
+    assert!(!keyboard.settings() && !keyboard.sound() && !keyboard.quit());
+    let mut keyboard = tapped(Key::Q);
+    assert!(keyboard.quit());
+    assert!(!keyboard.quit() && !keyboard.sound() && !keyboard.settings());
 }
 
 #[test]
-fn given_s_when_pressed_then_the_settings_open_once() {
-    let serial = |code: u8| (!code).rotate_left(1);
-    let mut keyboard = Keyboard::new(serial(SPACE | RELEASED));
+fn given_the_question_when_a_key_is_pressed_then_only_y_says_yes_and_the_space_bar_says_nothing() {
+    assert_eq!(tapped(Key::Y).answer(), Some(true));
+    assert_eq!(tapped(Key::N).answer(), Some(false));
+    assert_eq!(tapped(Key::Escape).answer(), Some(false));
+    for key in [Key::Space, Key::Enter, Key::Q, Key::Left] {
+        assert_eq!(tapped(key).answer(), None, "{key:?}");
+    }
+    let mut both = tapped(Key::Y);
+    both.watch(serial(amiga(Key::N)));
+    assert_eq!(both.answer(), Some(false), "nel dubbio si resta");
+}
 
-    keyboard.watch(serial(S));
-    keyboard.watch(serial(S | RELEASED));
+#[test]
+fn given_two_keys_for_the_same_side_when_one_is_released_then_the_other_still_counts() {
+    let mut keyboard = Keyboard::new(serial(0xFF));
+    keyboard.watch(serial(amiga(Key::D)));
+    keyboard.watch(serial(amiga(Key::Right)));
+    keyboard.watch(serial(amiga(Key::D) | RELEASED));
 
-    assert!(keyboard.settings());
-    assert!(!keyboard.settings() && !keyboard.sound());
+    assert!(keyboard.stick().right && !keyboard.stick().left);
+}
+
+#[test]
+fn given_every_key_that_jumps_when_held_then_the_dinoshark_jumps() {
+    for key in ways(Platform::Amiga, Action::Jump).concat() {
+        let mut keyboard = Keyboard::new(serial(0xFF));
+        keyboard.watch(serial(amiga(key)));
+        assert!(keyboard.stick().intent().jump, "{key:?}");
+    }
 }

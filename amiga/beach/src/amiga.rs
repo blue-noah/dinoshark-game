@@ -396,7 +396,7 @@ extern "C" fn run() -> i32 {
     let launch = Launch::read(&arguments(exec));
     // I conti si leggono prima di prendere lo schermo, quando il sistema è ancora tutto acceso.
     let records = Records::load(Disk::open(exec));
-    let code = show(exec, graphics, launch, level, records);
+    let code = show(exec, graphics, launch, &level, records);
     // SAFETY: CloseLibrary(a1 = libreria) di una libreria aperta qui.
     unsafe { call(exec, CLOSE_LIBRARY, 0, 0, 0, graphics) };
     code
@@ -445,11 +445,12 @@ impl Drop for Takeover {
 }
 
 /// Spegne lo schermo del sistema, mostra la schermata iniziale, gioca la giornata sul nostro e poi
-/// riaccende il suo.
+/// riaccende il suo. Da una partita cominciata dalla schermata iniziale si torna lì, finché non si
+/// chiede di uscire (ADR 0092).
 ///
 /// Lo schermo del sistema si spegne prima di preparare il nostro: sull'A1200 di serie tutta la
 /// memoria è Chip, e i suoi bitplane lascerebbero al processore pochi cicli per disegnare il livello.
-fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records) -> i32 {
+fn show(exec: u32, graphics: u32, launch: Launch, level: &Level, mut records: Records) -> i32 {
     // SAFETY: le funzioni di graphics.library, con i loro argomenti.
     let old_view = unsafe { read_volatile((graphics + ACTI_VIEW) as *const u32) };
     unsafe {
@@ -457,25 +458,43 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    let outcome = perform(exec, graphics, launch, level, records);
+    let mut difficulty = launch.difficulty();
+    let outcome = loop {
+        match perform(exec, graphics, (launch, difficulty), level.clone(), records) {
+            Ok(Some(outcome)) if outcome.titled && !outcome.day.quit => {
+                report(&outcome);
+                // Il resto della partita restituisce qui la sua memoria: serve alla schermata.
+                difficulty = outcome.day.difficulty;
+                records = outcome.day.records;
+            }
+            outcome => break outcome,
+        }
+    };
     // SAFETY: come sopra.
     unsafe {
         call(graphics, LOAD_VIEW, 0, 0, 0, old_view);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
         call(graphics, WAIT_TOF, 0, 0, 0, 0);
     }
-    let outcome = match outcome {
-        Ok(Some(outcome)) => outcome,
-        Ok(None) => return 0,
+    match outcome {
+        Ok(Some(outcome)) => {
+            report(&outcome);
+            if outcome.day.days > 0 { 0 } else { 5 }
+        }
+        Ok(None) => 0,
         Err(Trouble::Memory) => {
             print(b"Dinoshark: not enough Chip memory\n\0", 0, 0);
-            return 20;
+            20
         }
         Err(Trouble::Disk) => {
             print(b"Dinoshark: cannot read dinoshark.dat\n\0", 0, 0);
-            return 20;
+            20
         }
-    };
+    }
+}
+
+/// Scrive com'è andata una partita, per le misure.
+fn report(outcome: &Outcome) {
     let day = &outcome.day;
     print(
         b"spiaggia: %ld quadri, %ld passi\n\0",
@@ -523,7 +542,6 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records
         day.cost.average(),
         day.cost.percent(),
     );
-    if day.days > 0 { 0 } else { 5 }
 }
 
 /// Com'è andata la partita, e quanto è costata.
@@ -536,6 +554,8 @@ struct Outcome {
     busiest: u32,
     /// I byte di Chip ancora liberi con tutto lo schermo pronto.
     chip_left: u32,
+    /// Si è cominciato dalla schermata iniziale.
+    titled: bool,
 }
 
 /// Perché non si può giocare.
@@ -548,16 +568,12 @@ enum Trouble {
 fn perform(
     exec: u32,
     graphics: u32,
-    launch: Launch,
+    (launch, difficulty): (Launch, Difficulty),
     level: Level,
     mut records: Records,
 ) -> Result<Option<Outcome>, Trouble> {
     let preparing = frames();
-    let (difficulty, play) = match launch {
-        Launch::Title | Launch::Watch => (Difficulty::default(), true),
-        Launch::Play(difficulty) => (difficulty, true),
-        Launch::Pilot(difficulty) => (difficulty, false),
-    };
+    let play = !matches!(launch, Launch::Pilot(_));
     let machine = machine(exec);
     let mut stage = Stage::new(exec, level, difficulty).ok_or(Trouble::Memory)?;
     let mut takeover = Takeover::new(exec, graphics);
@@ -607,12 +623,18 @@ fn perform(
     takeover.hold();
     // SAFETY: AvailMem(d1 = requisiti) di exec.library.
     let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
+    // La giornata prende il posto delle tabelle della schermata, non quello dopo.
+    if let Some(screen) = &mut screen {
+        screen.forget();
+    }
     let day = Day::new(&mut stage, play, (exec, machine), records, paula);
     let since = pressed.unwrap_or(preparing);
+    let titled = screen.is_some();
     // La schermata iniziale restituisce la sua memoria quando si vede il livello.
     let outcome = play_days(day, stage, takeover, screen, since);
     Ok(Some(Outcome {
         chip_left,
+        titled,
         ..outcome
     }))
 }
@@ -669,6 +691,7 @@ fn play_days(
         elapsed,
         busiest,
         chip_left: 0,
+        titled: false,
     }
 }
 
@@ -802,6 +825,8 @@ struct Day {
     view: (i32, bool),
     /// Il prossimo quadro, calcolato alla fine di quello prima.
     next: Option<Picture>,
+    /// Si è chiesto di uscire dal programma, non solo dalla partita.
+    quit: bool,
 }
 
 impl Day {
@@ -815,7 +840,7 @@ impl Day {
         if let Some(paula) = &mut paula {
             paula.band.start_day();
         }
-        let (level, difficulty) = (stage.level.clone(), stage.difficulty);
+        let (level, difficulty) = (stage.level().clone(), stage.difficulty);
         let erased = vec![false; level.foods().len()];
         let effects = Effects::new(&level);
         let pool = Pool::new(&level);
@@ -875,6 +900,7 @@ impl Day {
             held: None,
             view: (0, false),
             next: None,
+            quit: false,
         }
     }
 
@@ -916,6 +942,17 @@ impl Day {
             }
             if keyboard.settings() {
                 self.settings();
+                keyboard = Keyboard::new(read_cia(CIA_A_SDR));
+                before = None;
+                continue;
+            }
+            if keyboard.quit() {
+                let asked = frames();
+                self.quit = options::confirm_quit(self.exec, self.list, self.paula.as_mut());
+                self.away += frames().wrapping_sub(asked) & 0x00FF_FFFF;
+                if self.quit {
+                    break;
+                }
                 keyboard = Keyboard::new(read_cia(CIA_A_SDR));
                 before = None;
                 continue;

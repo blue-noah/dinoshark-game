@@ -218,3 +218,33 @@ fn settings_picture() {
         std::fs::write(format!("{folder}/{name}.ppm"), picture).unwrap();
     }
 }
+
+#[test]
+fn given_the_question_when_drawing_it_then_everything_stays_inside_its_panel() {
+    let mut planes = vec![0; BYTES];
+
+    paint_question(&mut planes);
+
+    let (left, top) = QUESTION_AT;
+    let (wide, high) = QUESTION_SIZE;
+    let mut pens = [0_usize; 8];
+    for y in 0..LINES {
+        for x in 0..SCREEN_WIDTH as usize {
+            let pen: usize = (0..PLANES)
+                .map(|plane| {
+                    let byte = planes[plane * PLANE_BYTES + y * ROW_BYTES + x / 8];
+                    usize::from(byte >> (7 - x % 8) & 1) << plane
+                })
+                .sum();
+            let inside = (left..left + wide).contains(&x) && (top..top + high).contains(&y);
+            assert!(pen == 0 || inside, "{x}, {y}");
+            pens[pen] += 1;
+        }
+    }
+    for pen in [PANEL, PAPER, DIM, GREEN, GOLD, INK] {
+        assert!(pens[usize::from(pen)] > 0, "manca il colore {pen}");
+    }
+    for (_, word, x, _) in ANSWERS {
+        assert!(x + 30 + 2 * length(word) < left + wide - 3);
+    }
+}

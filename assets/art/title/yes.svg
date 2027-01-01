@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 344 122">
+<!-- Generato da tools/title_art.py: non modificarlo a mano. -->
+<defs>
+<linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-8" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#fff3d6"/><stop offset="1" stop-color="#ffd99a"/></linearGradient>
+</defs>
+<g transform="translate(132 27)"><path d="M0 0L24 38L48 0M24 38V76" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(207 27)"><path d="M40 0H0V76H40M0 38H31" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(274 27)"><path d="M45 14C38 -6 3 -5 3 19C3 40 47 35 47 57C47 82 7 83 0 63" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(132 22)"><path d="M0 0L24 38L48 0M24 38V76" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(207 22)"><path d="M40 0H0V76H40M0 38H31" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(274 22)"><path d="M45 14C38 -6 3 -5 3 19C3 40 47 35 47 57C47 82 7 83 0 63" fill="none" stroke="#2a0a4e" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(132 22)"><path d="M0 0L24 38L48 0M24 38V76" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(207 22)"><path d="M40 0H0V76H40M0 38H31" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(274 22)"><path d="M45 14C38 -6 3 -5 3 19C3 40 47 35 47 57C47 82 7 83 0 63" fill="none" stroke="url(#g0)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="4" y="13" width="98" height="103" rx="26" fill="#2a0a4e"/>
+<rect x="12" y="21" width="82" height="78" rx="19" fill="url(#g0)"/>
+<g transform="translate(38.6 37) scale(0.6)"><path d="M0 0L24 38L48 0M24 38V76" fill="none" stroke="#2a0a4e" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

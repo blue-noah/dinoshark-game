@@ -133,7 +133,10 @@ impl Screen {
         records: &mut Records,
         watch: Option<u32>,
     ) -> Exit {
+        // Tornando da una partita resta la difficoltà che si era scelta.
         let mut title = Title::default();
+        title.difficulty = stage.difficulty;
+        title::write_label(self.planes.bytes(), self.patches.bytes(), title.difficulty);
         let mut swaying = Swaying::default();
         let fast = self.machine.is_reference();
         // I quadri passati nelle impostazioni.
@@ -199,6 +202,16 @@ impl Screen {
                 away += frames().wrapping_sub(opened) & 0x00FF_FFFF;
                 continue;
             }
+            if keyboard.quit() && !title.begun() {
+                let asked = frames();
+                if options::confirm_quit(self.exec, self.copper.address, paula.as_deref_mut()) {
+                    break Exit::Quit;
+                }
+                title.pause();
+                keyboard = Keyboard::new(read_cia(CIA_A_SDR));
+                away += frames().wrapping_sub(asked) & 0x00FF_FFFF;
+                continue;
+            }
             if title.begun() && pressed.is_none() {
                 pressed = Some(frames());
                 if let Some(paula) = &mut paula {
@@ -222,10 +235,7 @@ impl Screen {
             if let (Step::Begin, Some(_), Some(since)) = (step, ready, pressed) {
                 break Exit::Play { since };
             }
-            if loader.failed()
-                || keyboard.escape()
-                || watch.is_some_and(|frames| title.frame >= frames)
-            {
+            if loader.failed() || watch.is_some_and(|frames| title.frame >= frames) {
                 break Exit::Quit;
             }
         };
@@ -246,6 +256,12 @@ impl Screen {
             swayed,
         );
         exit
+    }
+
+    /// La schermata resta com'è finché non la si sostituisce: i colori che la animano non servono più.
+    pub fn forget(&mut self) {
+        self.shades.forget();
+        self.layout.forget();
     }
 
     /// Apre le impostazioni, e poi applica quello che riguarda il livello e l'icona del suono.

@@ -2,22 +2,16 @@
 //! un movimento e un salto.
 
 use bevy::prelude::*;
+use dinoshark_controls::Action;
 use dinoshark_core::{Horizontal, Intent};
 
 use crate::day::PlayerIntent;
+use crate::keys::held;
 use crate::touch::TouchControls;
 
 /// Sotto questa inclinazione la levetta analogica conta come ferma.
 pub const STICK_DEAD_ZONE: f32 = 0.4;
 
-const LEFT_KEYS: [KeyCode; 2] = [KeyCode::ArrowLeft, KeyCode::KeyA];
-const RIGHT_KEYS: [KeyCode; 2] = [KeyCode::ArrowRight, KeyCode::KeyD];
-const JUMP_KEYS: [KeyCode; 4] = [
-    KeyCode::Space,
-    KeyCode::ArrowUp,
-    KeyCode::KeyW,
-    KeyCode::Enter,
-];
 const JUMP_BUTTONS: [GamepadButton; 2] = [GamepadButton::South, GamepadButton::East];
 
 /// Aggiorna l'intenzione del giocatore prima di ogni passo fisso.
@@ -47,12 +41,12 @@ pub(crate) fn read_player_intent(
     intent.set_if_neq(PlayerIntent(intent_now));
 }
 
-/// L'intenzione espressa dalla tastiera: frecce o A/D per muoversi, spazio, su, W o invio per saltare.
+/// L'intenzione espressa dalla tastiera. Nel titolo e sulla mappa gli stessi tasti scelgono.
 #[must_use]
 pub fn intent_from_keyboard(keys: &ButtonInput<KeyCode>) -> Intent {
-    let left = keys.any_pressed(LEFT_KEYS);
-    let right = keys.any_pressed(RIGHT_KEYS);
-    Intent::new(horizontal(left, right), keys.any_pressed(JUMP_KEYS))
+    let left = held(keys, Action::Walk, 0);
+    let right = held(keys, Action::Walk, 1);
+    Intent::new(horizontal(left, right), held(keys, Action::Jump, 0))
 }
 
 /// L'intenzione espressa da un gamepad: levetta sinistra o croce, e il tasto in basso o a destra.

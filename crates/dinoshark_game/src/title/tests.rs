@@ -205,16 +205,21 @@ fn app(title: TitleScreen) -> (App, Entity) {
 /// Come [`app`], con i disegni arrivati e il velo già andato.
 fn open_app() -> (App, Entity) {
     let (mut app, window) = app(TitleScreen::opening());
+    wait_for_scene(&mut app);
+    (app, window)
+}
+
+/// Aspetta che arrivino i disegni e che il velo se ne vada.
+fn wait_for_scene(app: &mut App) {
     let deadline = Instant::now() + Duration::from_mins(1);
-    while title(&app).phase == Phase::Loading && Instant::now() < deadline {
+    while !matches!(title(app).phase, Phase::Open(_)) && Instant::now() < deadline {
         app.update();
         std::thread::yield_now();
     }
     for _ in 0..6 {
         app.update();
     }
-    assert!(matches!(title(&app).phase, Phase::Open(_)));
-    (app, window)
+    assert!(matches!(title(app).phase, Phase::Open(_)));
 }
 
 fn title(app: &App) -> TitleScreen {
@@ -317,6 +322,83 @@ fn given_the_title_when_choosing_the_difficulty_and_jumping_then_the_scene_goes_
         app.world().resource::<TitleArt>().letters,
         [] as [[Handle<Image>; 3]; 0]
     );
+}
+
+#[test]
+fn given_the_game_when_asking_for_the_title_then_the_veil_covers_it_before_the_scene_shows() {
+    let mut title = TitleScreen {
+        phase: Phase::Returning(0.0),
+        ..TitleScreen::default()
+    };
+    assert!(title.is_up() && title.has_music() && !title.shows_scene());
+    assert!(title.veil() < 0.01);
+
+    title.advance(VEIL_SECONDS / 2.0, true);
+    assert!((title.veil() - 0.5).abs() < 0.01);
+    title.advance(VEIL_SECONDS, true);
+
+    assert_eq!(title.phase, Phase::Loading);
+    assert!(title.shows_scene());
+}
+
+/// Si comincia dal titolo, e si aspetta che se ne vada.
+fn start_playing(app: &mut App, window: Entity) {
+    press(app, window, KeyCode::Space);
+    for _ in 0..10 {
+        app.update();
+    }
+    assert_eq!(title(app).phase, Phase::Gone);
+}
+
+#[test]
+fn given_the_game_when_escape_is_pressed_then_the_title_comes_back_and_starts_again() {
+    let (mut app, window) = open_app();
+    press(&mut app, window, KeyCode::ArrowRight);
+    start_playing(&mut app, window);
+
+    key(&mut app, window, KeyCode::Escape, ButtonState::Pressed);
+    assert!(matches!(title(&app).phase, Phase::Returning(_)));
+    assert!(app.world().resource::<Paused>().0);
+    assert_eq!(count::<Piece>(&mut app), Piece::all().len());
+    let seen = app
+        .world_mut()
+        .query::<(&Piece, &Sprite)>()
+        .iter(app.world())
+        .filter(|(piece, sprite)| **piece != Piece::Veil && sprite.color.alpha() > 0.0)
+        .count();
+    assert_eq!(seen, 0, "sotto il velo si vede ancora il gioco");
+    key(&mut app, window, KeyCode::Escape, ButtonState::Released);
+    wait_for_scene(&mut app);
+
+    assert_eq!(count::<TitleRoot>(&mut app), 1);
+    assert_eq!(count::<Music>(&mut app), 1);
+    assert_eq!(title(&app).difficulty, Difficulty::Normal);
+    start_playing(&mut app, window);
+    assert_eq!(count::<TitleRoot>(&mut app), 0);
+    assert!(!app.world().resource::<Paused>().0);
+}
+
+#[test]
+fn given_the_map_open_when_escape_is_pressed_then_only_the_map_closes() {
+    let (mut app, window) = open_app();
+    start_playing(&mut app, window);
+    press(&mut app, window, KeyCode::KeyM);
+    assert!(app.world().resource::<WorldMap>().open);
+
+    press(&mut app, window, KeyCode::Escape);
+
+    assert!(!app.world().resource::<WorldMap>().open);
+    assert_eq!(title(&app).phase, Phase::Gone);
+}
+
+#[test]
+fn given_the_title_when_escape_is_pressed_then_it_stays() {
+    let (mut app, window) = open_app();
+
+    press(&mut app, window, KeyCode::Escape);
+
+    assert!(matches!(title(&app).phase, Phase::Open(_)));
+    assert_eq!(count::<TitleRoot>(&mut app), 1);
 }
 
 #[test]

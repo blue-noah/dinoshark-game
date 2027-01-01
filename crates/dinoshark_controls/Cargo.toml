@@ -1,0 +1,11 @@
+[package]
+name = "dinoshark_controls"
+description = "I tasti del gioco: una tabella sola per tutte le versioni e per il sito, senza std e senza dipendenze (ADR 0092)."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

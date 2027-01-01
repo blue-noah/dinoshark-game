@@ -53,10 +53,11 @@ impl Larder {
 }
 
 pub struct Stage {
-    /// Il livello com'è disegnato, e alla difficoltà scelta.
-    drawn: Level,
-    pub level: Level,
+    /// Il livello alla difficoltà scelta, e alle altre. Si preparano subito: fatti dopo, resterebbero
+    /// nell'arena sopra la schermata iniziale, che non potrebbe restituire la sua memoria.
+    levels: [Level; Difficulty::ALL.len()],
     pub difficulty: Difficulty,
+    /// Le stesse a ogni difficoltà: cambiano solo i ponti.
     pits: alloc::vec::Vec<Pit>,
     pub geometry: Geometry,
     pub planes: Memory,
@@ -96,11 +97,9 @@ impl Stage {
         let (list, layout) = copper::build(geometry, sprites.pointers());
         let mut copper = Memory::chip(exec, 2 * list.len())?;
         copper.words().copy_from_slice(&list);
-        let level = difficulty.level(drawn.clone());
         Some(Self {
-            pits: level.pits(),
-            level,
-            drawn,
+            pits: drawn.pits(),
+            levels: Difficulty::ALL.map(|difficulty| difficulty.level(drawn.clone())),
             difficulty,
             geometry,
             planes,
@@ -122,14 +121,17 @@ impl Stage {
         })
     }
 
+    /// Il livello alla difficoltà scelta.
+    pub fn level(&self) -> &Level {
+        &self.levels[self.difficulty.index()]
+    }
+
     /// Cambia la difficoltà: il livello si ridipinge da capo.
     pub fn choose(&mut self, difficulty: Difficulty) {
         if self.difficulty == difficulty {
             return;
         }
         self.difficulty = difficulty;
-        self.level = difficulty.level(self.drawn.clone());
-        self.pits = self.level.pits();
         if self.painted > 0 {
             self.dirty = self.geometry.bytes();
             self.wiped = 0;
@@ -163,7 +165,7 @@ impl Stage {
         };
         self.starved = false;
         for food in Food::ALL {
-            if self.drawn.foods().iter().any(|(_, other)| *other == food) {
+            if self.level().foods().iter().any(|(_, other)| *other == food) {
                 let offset = u32::try_from(food.index() * pantry::FOOD_BYTES).unwrap_or(0);
                 loader.ask(Part::Moving, data::moving(food), moving.address + offset);
             }
@@ -212,7 +214,7 @@ impl Stage {
             self.wiped = end;
             return Work::Done;
         }
-        let level = (&self.level, &self.pits[..]);
+        let level = (&self.levels[self.difficulty.index()], &self.pits[..]);
         let painted = self.painted == level_parts(level.0, level.1);
         let can_paint = self.painted < first_food(level.0, level.1) || loader.has(Part::Foods);
         if !painted && can_paint {

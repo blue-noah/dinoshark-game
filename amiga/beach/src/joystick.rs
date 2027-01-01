@@ -5,25 +5,43 @@
 //!
 //! L'ultimo tasto della tastiera resta nel registro seriale del CIA-A, negato e ruotato di un bit:
 //! lo legge il sistema, e si può rileggere. Guardandolo spesso si seguono le pressioni e i rilasci
-//! delle frecce, della barra e di Esc, e la tastiera fa da joystick.
+//! dei tasti, e la tastiera fa da joystick. Quali tasti, lo dice [`dinoshark_controls`].
 
+use dinoshark_controls::{Action, Platform, ways};
 use dinoshark_core::{Difficulty, Horizontal, Intent};
 
 /// Il bit del fuoco della porta 2 nella porta A del CIA-A.
-const FIRE: u8 = 0x80;
+const BUTTON: u8 = 0x80;
 /// I codici dei tasti premuti: rilasciati hanno anche il bit 7.
 const RELEASED: u8 = 0x80;
-const SPACE: u8 = 0x40;
-const ESCAPE: u8 = 0x45;
-/// M e V, che spengono e riaccendono il suono, come nel gioco.
-const M: u8 = 0x37;
-const V: u8 = 0x34;
-/// S, che apre e chiude le impostazioni.
-const S: u8 = 0x21;
-const CURSOR_UP: u8 = 0x4C;
-const CURSOR_DOWN: u8 = 0x4D;
-const CURSOR_RIGHT: u8 = 0x4E;
-const CURSOR_LEFT: u8 = 0x4F;
+
+/// I codici di `action` verso `place`, un bit per codice; da [`dinoshark_controls`], mentre si compila.
+const fn codes(action: Action, place: usize) -> u128 {
+    let ways = ways(Platform::Amiga, action);
+    let mut codes = 0;
+    let mut way = 0;
+    while way < ways.len() {
+        codes |= match ways[way][place].amiga() {
+            Some(code) => 1 << code,
+            None => 0,
+        };
+        way += 1;
+    }
+    codes
+}
+
+const LEFT: u128 = codes(Action::Walk, 0);
+const RIGHT: u128 = codes(Action::Walk, 1);
+const UP: u128 = codes(Action::ChooseRow, 0);
+const DOWN: u128 = codes(Action::ChooseRow, 1);
+/// La freccia su salta anche lei, ma nelle impostazioni sceglie: conta come la leva in su.
+const FIRE: u128 = codes(Action::Jump, 0) & !UP;
+const ESCAPE: u128 = codes(Action::ToTitle, 0);
+const SOUND: u128 = codes(Action::Sound, 0);
+const SETTINGS: u128 = codes(Action::OpenSettings, 0);
+const QUIT: u128 = codes(Action::Quit, 0);
+const YES: u128 = codes(Action::Yes, 0);
+const NO: u128 = codes(Action::No, 0);
 
 /// Che cosa tiene premuto il giocatore.
 // Le quattro direzioni e il fuoco sono cinque interruttori indipendenti, come nel joystick.
@@ -47,7 +65,7 @@ impl Stick {
             right: bit(1),
             up: bit(9) != bit(8),
             down: bit(1) != bit(0),
-            fire: cia & FIRE == 0,
+            fire: cia & BUTTON == 0,
         }
     }
 
@@ -87,7 +105,7 @@ pub fn key_code(serial: u8) -> u8 {
     !serial.rotate_right(1)
 }
 
-/// La tastiera usata come joystick: le frecce, la barra per saltare, Esc per uscire.
+/// La tastiera usata come joystick: le frecce, la barra per saltare, Esc per tornare indietro.
 ///
 /// Vede solo l'ultimo tasto, quindi va guardata spesso: due tasti cambiati tra un'occhiata e
 /// l'altra contano come il solo secondo.
@@ -95,10 +113,9 @@ pub fn key_code(serial: u8) -> u8 {
 pub struct Keyboard {
     /// L'ultimo codice visto, per accorgersi di quando cambia.
     last: u8,
-    held: Stick,
-    escape: bool,
-    sound: bool,
-    settings: bool,
+    /// I tasti giù, e quelli premuti che nessuno ha ancora chiesto: un bit per codice.
+    down: u128,
+    fresh: u128,
 }
 
 impl Keyboard {
@@ -118,40 +135,63 @@ impl Keyboard {
             return;
         }
         self.last = code;
-        let pressed = code & RELEASED == 0;
-        match code & !RELEASED {
-            CURSOR_LEFT => self.held.left = pressed,
-            CURSOR_RIGHT => self.held.right = pressed,
-            CURSOR_UP => self.held.up = pressed,
-            CURSOR_DOWN => self.held.down = pressed,
-            SPACE => self.held.fire = pressed,
-            ESCAPE => self.escape = pressed,
-            M | V => self.sound |= pressed,
-            S => self.settings |= pressed,
-            _ => {}
+        let key = 1 << (code & !RELEASED);
+        if code & RELEASED == 0 {
+            self.down |= key;
+            self.fresh |= key;
+        } else {
+            self.down &= !key;
         }
     }
 
-    /// Le frecce e la barra tenute premute, come un joystick.
+    /// I tasti per muoversi e saltare tenuti premuti, come un joystick.
     #[must_use]
     pub fn stick(self) -> Stick {
-        self.held
+        let held = |keys: u128| self.down & keys != 0;
+        Stick {
+            left: held(LEFT),
+            right: held(RIGHT),
+            up: held(UP),
+            down: held(DOWN),
+            fire: held(FIRE),
+        }
     }
 
-    /// È stato premuto M o V dall'ultima volta che si è chiesto.
+    /// Uno di `keys` è stato premuto dall'ultima volta che si è chiesto.
+    fn asked(&mut self, keys: u128) -> bool {
+        let asked = self.fresh & keys != 0;
+        self.fresh &= !keys;
+        asked
+    }
+
+    /// Si è chiesto di spegnere o riaccendere il suono.
     pub fn sound(&mut self) -> bool {
-        core::mem::take(&mut self.sound)
+        self.asked(SOUND)
     }
 
-    /// È stato premuto S dall'ultima volta che si è chiesto.
+    /// Si sono chieste le impostazioni.
     pub fn settings(&mut self) -> bool {
-        core::mem::take(&mut self.settings)
+        self.asked(SETTINGS)
+    }
+
+    /// Si è chiesto di uscire.
+    pub fn quit(&mut self) -> bool {
+        self.asked(QUIT)
+    }
+
+    /// Che cosa si è risposto alla domanda, se si è risposto.
+    pub fn answer(&mut self) -> Option<bool> {
+        if self.asked(NO) {
+            Some(false)
+        } else {
+            self.asked(YES).then_some(true)
+        }
     }
 
     /// Esc è premuto.
     #[must_use]
     pub fn escape(self) -> bool {
-        self.escape
+        self.down & ESCAPE != 0
     }
 }
 
@@ -169,6 +209,15 @@ pub enum Launch {
 }
 
 impl Launch {
+    /// La difficoltà da cui si parte.
+    #[must_use]
+    pub fn difficulty(self) -> Difficulty {
+        match self {
+            Self::Title | Self::Watch => Difficulty::default(),
+            Self::Play(difficulty) | Self::Pilot(difficulty) => difficulty,
+        }
+    }
+
     /// La difficoltà è `facile` o `difficile`; senza, si gioca com'è disegnato il livello.
     #[must_use]
     pub fn read(arguments: &[u8]) -> Self {

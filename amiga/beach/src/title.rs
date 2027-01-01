@@ -195,6 +195,24 @@ pub struct Layout {
     sea: [Vec<Slot>; SEA_TONES.len()],
 }
 
+impl Shades {
+    /// Restituisce la memoria delle tabelle: da qui non c'è più niente da animare.
+    pub fn forget(&mut self) {
+        self.letters = Default::default();
+        self.start = Vec::new();
+    }
+}
+
+impl Layout {
+    /// Come [`Shades::forget`].
+    pub fn forget(&mut self) {
+        self.palette = Vec::new();
+        self.letters = Default::default();
+        self.start = Default::default();
+        self.sea = Default::default();
+    }
+}
+
 struct List(Vec<u16>);
 
 impl List {

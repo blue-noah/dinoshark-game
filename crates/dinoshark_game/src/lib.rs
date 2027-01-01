@@ -20,6 +20,7 @@ pub mod food;
 pub mod frame;
 pub mod ground;
 pub mod input;
+pub mod keys;
 pub mod level_asset;
 pub mod map;
 pub mod numbers;
@@ -27,6 +28,7 @@ pub mod ornament;
 pub mod palette;
 pub mod parallax;
 pub mod place;
+pub mod quit;
 pub mod recap;
 pub mod save;
 pub mod shadow;
@@ -90,6 +92,9 @@ impl Plugin for GamePlugin {
             sound_switch::SoundSwitchPlugin,
             title::TitlePlugin,
         ));
+        // Nel browser si chiude la scheda: uscire lascerebbe la pagina ferma.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_plugins(quit::QuitPlugin);
     }
 }
 

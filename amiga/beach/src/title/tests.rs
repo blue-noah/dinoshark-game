@@ -390,3 +390,21 @@ fn given_the_letters_when_they_sway_then_only_the_rows_of_the_title_change() {
         assert!(before == after || (20..110).contains(&row), "riga {row}");
     }
 }
+
+#[test]
+fn given_the_screen_gone_when_forgetting_its_tables_then_no_memory_is_left_behind() {
+    let (mut shades, (_, mut layout)) = (Shades::default(), build(0x1_0000));
+    assert!(shades.letters.iter().all(|letter| letter.capacity() > 0));
+
+    shades.forget();
+    layout.forget();
+
+    assert!(shades.letters.iter().all(|letter| letter.capacity() == 0));
+    assert_eq!(shades.start.capacity() + layout.palette.capacity(), 0);
+    let slots = layout
+        .letters
+        .iter()
+        .chain(&layout.start)
+        .chain(&layout.sea);
+    assert!(slots.into_iter().all(|slots| slots.capacity() == 0));
+}
