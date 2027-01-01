@@ -8,6 +8,11 @@ use crate::anim::{Frame, frame_path};
 use crate::drawing::{self, SvgSettings};
 use crate::place::Place;
 
+/// I nomi dei disegni delle isole, nell'ordine dei mondi.
+const ISLANDS: [&str; 7] = [
+    "red", "orange", "yellow", "green", "blue", "violet", "rainbow",
+];
+
 /// Il disegno di ogni cosa che si vede.
 #[derive(Resource, Default, Debug, Clone)]
 pub struct Art {
@@ -42,8 +47,8 @@ pub struct Art {
     /// Il pulsante della mappa dei mondi, l'isola da colorare, quella arcobaleno e un passo del
     /// sentiero.
     pub map_button: Handle<Image>,
-    pub map_island: Handle<Image>,
-    pub map_rainbow: Handle<Image>,
+    /// Le isole della mappa, una per mondo.
+    pub map_islands: Vec<Handle<Image>>,
     pub map_dot: Handle<Image>,
     /// Le dieci cifre dei numeri, il cesto dei cibi, il cuore degli animaletti e i due cartelli del
     /// riepilogo della sera.
@@ -184,6 +189,15 @@ impl Art {
     #[must_use]
     pub fn frame(&self, frame: Frame) -> Handle<Image> {
         self.frames.get(frame.index()).cloned().unwrap_or_default()
+    }
+
+    /// L'isola del mondo `world` sulla mappa; quella vuota se non è ancora caricata.
+    #[must_use]
+    pub fn island(&self, world: u32) -> Handle<Image> {
+        self.map_islands
+            .get(world as usize)
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// La casella di terra del posto con i lati liberi `open`, nella variante `variant`; se la
@@ -382,8 +396,11 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
         touch_knob: plain("art/touch_knob.svg"),
         touch_jump: plain("art/touch_jump.svg"),
         map_button: plain("art/map/button.svg"),
-        map_island: rounded("art/map/island.svg"),
-        map_rainbow: rounded("art/map/rainbow.svg"),
+        // Le isole hanno già le loro luci (ADR 0090).
+        map_islands: ISLANDS
+            .iter()
+            .map(|world| plain(&format!("art/map/{world}.svg")))
+            .collect(),
         map_dot: plain("art/map/dot.svg"),
         digits: (0..10)
             .map(|digit| plain(&format!("art/score/digit_{digit}.svg")))

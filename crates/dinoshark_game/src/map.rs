@@ -16,15 +16,17 @@ use crate::art::Art;
 use crate::day::{Journey, Paused, PlayerIntent, Totals, WorldChosen};
 use crate::input::read_player_intent;
 use crate::numbers::{ICON_RATIO, Number, TotalsLine, WriteNumbers};
-use crate::palette::{VEIL, rainbow};
+use crate::palette::VEIL;
 use crate::title::{TitleScreen, up};
 use crate::touch::{IDLE_ALPHA, MAP_BUTTON_SIZE, SafeArea, Screen, TouchControls};
-use crate::view::spawn_camera;
+use crate::view::{DINOSHARK_SIZE, spawn_camera};
 
 /// I mondi sulla mappa: i sei colorati e quello arcobaleno.
 pub const WORLDS: u32 = RAINBOW_WORLD + 1;
 /// L'isola scelta è un po' più grande delle altre.
 pub const SELECTED_SCALE: f32 = 1.2;
+/// Quanto spazio c'è ai due lati del sentiero, in isole: a sinistra della prima ci sta il dinoshark.
+const MARGIN: f32 = 0.1;
 /// Passi del sentiero tra un'isola e la successiva.
 pub const DOTS_BETWEEN: u32 = 3;
 /// Davanti a tutto, anche ai comandi touch.
@@ -108,11 +110,11 @@ impl WorldMap {
 }
 
 /// Il lato di un'isola, in punti: le sette isole stanno nella larghezza sicura, e non sono mai più
-/// alte di un quarto dello schermo.
+/// alte di tre decimi dello schermo.
 #[must_use]
 #[allow(clippy::cast_precision_loss, reason = "i mondi sono sette")]
 pub fn island_size(screen: &Screen) -> f32 {
-    (safe_width(screen) / WORLDS as f32 * 0.8).min(screen.size.y * 0.25)
+    (step(screen) * 0.98).min(screen.size.y * 0.3)
 }
 
 /// Dove sta l'isola del mondo `world`, in punti: da sinistra a destra, su un sentiero che sale e
@@ -120,11 +122,11 @@ pub fn island_size(screen: &Screen) -> f32 {
 #[must_use]
 #[allow(clippy::cast_precision_loss, reason = "i mondi sono sette")]
 pub fn island(screen: &Screen, world: u32) -> Vec2 {
-    let step = safe_width(screen) / WORLDS as f32;
     let middle = (screen.safe.top + screen.size.y - screen.safe.bottom) / 2.0;
-    let rise = if world.is_multiple_of(2) { -0.35 } else { 0.35 };
+    // Un po' sotto la metà: sopra c'è il pulsante della mappa.
+    let rise = if world.is_multiple_of(2) { -0.25 } else { 0.45 };
     Vec2::new(
-        screen.safe.left + step * (world as f32 + 0.5),
+        screen.safe.left + step(screen) * (world as f32 + 0.5 + MARGIN / 2.0),
         middle + rise * island_size(screen),
     )
 }
@@ -135,7 +137,8 @@ pub fn island_at(screen: &Screen, point: Vec2) -> Option<u32> {
     (0..WORLDS).find(|world| point.distance(island(screen, *world)) <= island_size(screen) / 2.0)
 }
 
-/// Dove sta il passo `dot` del sentiero, in punti: [`DOTS_BETWEEN`] passi tra un'isola e l'altra.
+/// Dove sta il passo `dot` del sentiero, in punti: [`DOTS_BETWEEN`] passi tra un'isola e l'altra, nello
+/// spazio libero tra la terra delle due.
 #[must_use]
 #[allow(
     clippy::cast_precision_loss,
@@ -143,12 +146,19 @@ pub fn island_at(screen: &Screen, point: Vec2) -> Option<u32> {
 )]
 pub fn dot(screen: &Screen, dot: u32) -> Vec2 {
     let from = dot / DOTS_BETWEEN;
-    let along = (dot % DOTS_BETWEEN + 1) as f32 / (DOTS_BETWEEN + 1) as f32;
+    let along = 0.4 + 0.2 * (dot % DOTS_BETWEEN) as f32 / (DOTS_BETWEEN - 1) as f32;
     island(screen, from).lerp(island(screen, from + 1), along)
+        + Vec2::new(0.0, island_size(screen) * 0.25)
 }
 
 /// I passi del sentiero, tra la prima isola e l'ultima.
 pub const DOTS: u32 = (WORLDS - 1) * DOTS_BETWEEN;
+
+/// Quanto un'isola dista dalla successiva, in orizzontale.
+#[allow(clippy::cast_precision_loss, reason = "i mondi sono sette")]
+fn step(screen: &Screen) -> f32 {
+    safe_width(screen) / (WORLDS as f32 + MARGIN)
+}
 
 fn safe_width(screen: &Screen) -> f32 {
     screen.size.x - screen.safe.left - screen.safe.right
@@ -199,11 +209,21 @@ pub enum MapPart {
     Dinoshark,
 }
 
+impl MapPart {
+    /// Larghezza e altezza del disegno, per un'altezza di uno: solo il dinoshark non è quadrato.
+    fn shape(self) -> Vec2 {
+        match self {
+            Self::Dinoshark => DINOSHARK_SIZE / DINOSHARK_SIZE.y,
+            _ => Vec2::ONE,
+        }
+    }
+}
+
 /// Il contenitore della mappa, figlio della telecamera.
 #[derive(Component, Debug)]
 pub struct MapRoot;
 
-/// Come appare un pezzo della mappa: centro e lato in punti dello schermo, e se si vede.
+/// Come appare un pezzo della mappa: centro e altezza in punti dello schermo, e se si vede.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
     pub center: Vec2,
@@ -228,17 +248,19 @@ pub fn look(part: MapPart, map: &WorldMap, progress: Progress, screen: &Screen) 
             shown(island(screen, world), size * SELECTED_SCALE)
         }
         MapPart::Island(world) => shown(island(screen, world), size),
+        // Accanto alla casetta: più in alto, su un telefono, coprirebbe il pulsante della mappa.
         MapPart::Star(world) => Look {
             shown: has_star(progress, world),
             ..shown(
-                island(screen, world) - Vec2::new(0.0, size * 0.55),
+                island(screen, world) - Vec2::new(0.34, 0.25) * size,
                 size * 0.3,
             )
         },
-        MapPart::Dot(index) => shown(dot(screen, index), size * 0.12),
+        MapPart::Dot(index) => shown(dot(screen, index), size * 0.08),
+        // Sul prato, accanto alla porta: la casetta si vede tutta.
         MapPart::Dinoshark => shown(
-            island(screen, map.selected) - Vec2::new(0.0, size * 0.5),
-            size * 0.9,
+            island(screen, map.selected) + Vec2::new(-0.3, 0.1) * size,
+            size * 0.34,
         ),
     }
 }
@@ -345,15 +367,11 @@ fn spawn_map(mut commands: Commands, art: Res<Art>, camera: Single<Entity, With<
         );
     }
     for world in 0..WORLDS {
-        let island = Progress::color_of(world).map_or_else(
-            || Sprite::from_image(art.map_rainbow.clone()),
-            |color| Sprite {
-                image: art.map_island.clone(),
-                color: rainbow(color),
-                ..default()
-            },
+        part(
+            MapPart::Island(world),
+            Sprite::from_image(art.island(world)),
+            0.2,
         );
-        part(MapPart::Island(world), island, 0.2);
         part(
             MapPart::Star(world),
             Sprite::from_image(art.star.clone()),
@@ -449,7 +467,7 @@ fn draw_map(
         let at = screen.to_view(look.center);
         transform.translation.x = at.x;
         transform.translation.y = at.y;
-        sprite.custom_size = Some(Vec2::splat(look.size * screen.tiles_per_point()));
+        sprite.custom_size = Some(part.shape() * look.size * screen.tiles_per_point());
         visibility.set_if_neq(if look.shown {
             Visibility::Inherited
         } else {

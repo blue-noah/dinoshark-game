@@ -69,7 +69,7 @@ fn given_any_screen_when_placing_the_islands_then_they_go_left_to_right_inside_t
         let size = island_size(&screen);
         let islands: Vec<Vec2> = (0..WORLDS).map(|world| island(&screen, world)).collect();
 
-        assert!(size <= screen.size.y * 0.25);
+        assert!(size <= screen.size.y * 0.3);
         for pair in islands.windows(2) {
             assert!(pair[0].x < pair[1].x);
             assert!((pair[0].y - pair[1].y).abs() > size * 0.5, "{pair:?}");
@@ -90,8 +90,8 @@ fn given_a_narrow_or_a_wide_screen_when_sizing_the_islands_then_the_shorter_side
         ..PLAIN
     };
 
-    assert!((island_size(&PLAIN) - 800.0 / 7.0 * 0.8).abs() < 1e-3);
-    assert!((island_size(&wide) - 100.0).abs() < 1e-3);
+    assert!((island_size(&PLAIN) - 800.0 / 7.1 * 0.98).abs() < 1e-3);
+    assert!((island_size(&wide) - 120.0).abs() < 1e-3);
 }
 
 #[test]
@@ -112,11 +112,15 @@ fn given_the_path_when_placing_its_dots_then_they_sit_evenly_between_one_island_
     let first = island(&PLAIN, 0);
     let second = island(&PLAIN, 1);
 
-    assert_eq!(dot(&PLAIN, 0), first.lerp(second, 0.25));
-    assert_eq!(dot(&PLAIN, 2), first.lerp(second, 0.75));
-    assert_eq!(
+    let earth = Vec2::new(0.0, island_size(&PLAIN) * 0.25);
+    let near = |dot: Vec2, wanted: Vec2| assert!(dot.distance(wanted) < 1e-2, "{dot} {wanted}");
+
+    near(dot(&PLAIN, 0), first.lerp(second, 0.4) + earth);
+    near(dot(&PLAIN, 1), first.lerp(second, 0.5) + earth);
+    near(dot(&PLAIN, 2), first.lerp(second, 0.6) + earth);
+    near(
         dot(&PLAIN, DOTS - 1),
-        island(&PLAIN, WORLDS - 2).lerp(island(&PLAIN, WORLDS - 1), 0.75)
+        island(&PLAIN, WORLDS - 2).lerp(island(&PLAIN, WORLDS - 1), 0.6) + earth,
     );
 }
 
@@ -261,7 +265,8 @@ fn given_some_plates_lit_when_drawing_the_stars_then_finished_worlds_have_one_an
 }
 
 #[test]
-fn given_the_map_open_when_drawing_it_then_the_chosen_island_is_bigger_with_the_dinoshark_above() {
+fn given_the_map_open_when_drawing_it_then_the_chosen_island_is_bigger_with_the_dinoshark_by_its_door()
+ {
     let map = open_on(2);
     let progress = Progress::from_days_completed(DAYS_PER_WORLD);
     let size = island_size(&PLAIN);
@@ -270,8 +275,10 @@ fn given_the_map_open_when_drawing_it_then_the_chosen_island_is_bigger_with_the_
     assert_eq!(look(MapPart::Island(2)).size, size * SELECTED_SCALE);
     assert_eq!(look(MapPart::Island(3)).size, size);
     assert_eq!(look(MapPart::Island(3)).center, island(&PLAIN, 3));
-    assert!(look(MapPart::Dinoshark).center.y < island(&PLAIN, 2).y);
-    assert_eq!(look(MapPart::Dinoshark).center.x, island(&PLAIN, 2).x);
+    let dinoshark = look(MapPart::Dinoshark);
+    let nose = dinoshark.center.x + dinoshark.size * MapPart::Dinoshark.shape().x / 2.0;
+    assert!(nose < island(&PLAIN, 2).x);
+    assert!(nose > island(&PLAIN, 2).x - size / 2.0);
     assert!(look(MapPart::Star(0)).shown);
     assert!(!look(MapPart::Star(1)).shown);
     assert!(look(MapPart::Star(1)).center.y < island(&PLAIN, 1).y);
@@ -503,6 +510,48 @@ fn given_a_gamepad_when_start_is_pressed_then_the_map_opens() {
     app.update();
 
     assert!(map(&app).open);
+}
+
+#[test]
+fn given_the_first_world_when_the_dinoshark_stands_by_its_door_then_it_is_inside_the_safe_screen() {
+    for screen in [PLAIN, PHONE] {
+        let look = look(
+            MapPart::Dinoshark,
+            &open_on(0),
+            Progress::default(),
+            &screen,
+        );
+        let half = look.size * MapPart::Dinoshark.shape().x / 2.0;
+
+        assert!(look.center.x - half >= screen.safe.left, "{screen:?}");
+    }
+}
+
+#[test]
+fn given_a_phone_when_the_first_world_is_finished_then_its_star_is_clear_of_the_map_button() {
+    let small = Screen {
+        size: Vec2::new(667.0, 375.0),
+        ..PLAIN
+    };
+    for screen in [small, PHONE] {
+        let star = look(MapPart::Star(0), &open_on(2), Progress::default(), &screen);
+        let between =
+            (star.center.y - star.size / 2.0) - (screen.map_button().y + MAP_BUTTON_SIZE / 2.0);
+
+        assert!(between >= -1.0, "{screen:?}: {between}");
+    }
+}
+
+#[test]
+fn given_the_map_open_when_drawing_it_then_only_the_dinoshark_is_wider_than_tall() {
+    let (mut app, window) = app();
+
+    press_m(&mut app, window);
+
+    let (_, island, _) = drawn(&mut app, MapPart::Island(1));
+    let (_, dinoshark, _) = drawn(&mut app, MapPart::Dinoshark);
+    assert_eq!(island.x, island.y);
+    assert!((dinoshark.x / dinoshark.y - 1.5).abs() < 1e-3);
 }
 
 #[test]
