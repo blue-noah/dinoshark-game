@@ -8,7 +8,7 @@ const NOON: Fixed = Fixed::from_raw(Fixed::ONE.raw() / 4);
 
 /// Come [`Heaven::show`], con il terreno scorso di `ground` quarti di punto al quadro `frames`.
 fn show(heaven: &mut Heaven, planes: &mut [u32], sky: Sky, ground: i32, frames: u32) {
-    heaven.show(planes, sky, &backdrop::fetches(ground, frames), 0);
+    heaven.show(planes, (sky, 0), &backdrop::fetches(ground, frames), 0);
 }
 
 fn sky() -> Vec<u32> {
@@ -46,7 +46,7 @@ fn points(rows: &[&str], tone: char) -> usize {
 
 #[test]
 fn given_the_shapes_when_reading_them_then_every_row_fits_one_word() {
-    for row in SUN.iter().chain(&MOON) {
+    for row in SUN.iter().flatten().chain(MOON.iter().flatten()) {
         assert!(row.len() <= 32 && row.chars().all(|point| ".12".contains(point)));
     }
 }
@@ -61,8 +61,8 @@ fn given_an_empty_sky_when_the_sun_is_high_then_it_is_all_there() {
         0,
         0,
     );
-    assert_eq!(count(&planes, DISC), points(&SUN, '2'));
-    assert_eq!(count(&planes, RIM), points(&SUN, '1'));
+    assert_eq!(count(&planes, DISC), points(&SUN[0], '2'));
+    assert_eq!(count(&planes, RIM), points(&SUN[0], '1'));
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn given_a_scrolling_sky_when_showing_the_sun_then_it_stays_still_on_the_screen(
     for (ground, frames) in [(0, 0), (4000, 0), (4000, 1000), (9000, 7000)] {
         show(&mut heaven, &mut planes, Sky::Sun(100, 60), ground, frames);
         // La riga in mezzo al sole, e il suo primo punto.
-        let edge = SUN[SUN.len() / 2].find(|point| point != '.').unwrap();
+        let edge = SUN[0][SUN[0].len() / 2].find(|point| point != '.').unwrap();
         assert_eq!(
             left(&planes, ground, frames),
             100 - 16 + i32::try_from(edge).unwrap()
@@ -135,7 +135,7 @@ fn given_the_sun_on_the_horizon_when_drawing_then_the_sea_hides_the_lower_half()
         0,
         0,
     );
-    let upper = &SUN[..SUN.len() / 2];
+    let upper = &SUN[0][..SUN[0].len() / 2];
     assert_eq!(count(&planes, DISC), points(upper, '2'));
     assert_eq!(count(&planes, RIM), points(upper, '1'));
     show(
@@ -168,7 +168,7 @@ fn given_a_dark_sky_when_drawing_then_the_moon_shines_and_every_star_takes_its_t
     assert!(missing.into_iter().all(|seen| seen));
     let (mut planes, mut heaven) = start();
     show(&mut heaven, &mut planes, Sky::Night(1), 0, 0);
-    assert_eq!(count(&planes, DISC), points(&MOON, '2'));
+    assert_eq!(count(&planes, DISC), points(&MOON[0], '2'));
     let big = STARS.len().div_ceil(BIG);
     assert_eq!(count(&planes, STAR), 5 * big + STARS.len() - big - 1);
 }
@@ -230,9 +230,10 @@ fn given_any_path_when_the_sky_moves_then_it_is_as_if_drawn_from_scratch() {
         let back = backdrop::fetches(ground, frames);
         let progress = Fixed::from_raw(Fixed::ONE.raw() / 400 * step.min(400));
         let sky = Sky::of_day(progress, frames.saturating_sub(400), step > 440, frames);
-        heaven.show(&mut planes, sky, &back, lift);
+        let face = face(sky, frames, 7);
+        heaven.show(&mut planes, (sky, face), &back, lift);
         let mut fresh = clean.clone();
-        Heaven::new(&clean).show(&mut fresh, sky, &back, lift);
+        Heaven::new(&clean).show(&mut fresh, (sky, face), &back, lift);
         assert!(planes == fresh, "passo {step}: {sky:?}");
     }
 }
@@ -242,14 +243,14 @@ fn given_the_sky_switched_off_and_on_when_showing_then_it_empties_and_fills_agai
     for sky in [Sky::of_day(NOON, 0, false, 0), Sky::Night(3)] {
         let (mut planes, mut heaven) = start();
         let back = backdrop::fetches(0, 0);
-        assert!(!heaven.show(&mut planes, Sky::Empty, &back, 0));
-        assert!(heaven.show(&mut planes, sky, &back, 0));
+        assert!(!heaven.show(&mut planes, (Sky::Empty, 0), &back, 0));
+        assert!(heaven.show(&mut planes, (sky, 0), &back, 0));
         let full = planes.clone();
-        assert!(heaven.show(&mut planes, Sky::Empty, &back, 0));
+        assert!(heaven.show(&mut planes, (Sky::Empty, 0), &back, 0));
         assert!(planes.iter().all(|long| *long == 0));
         // Spento, lo schermo che scorre non gli costa niente.
-        assert!(!heaven.show(&mut planes, Sky::Empty, &backdrop::fetches(900, 9), 4));
-        assert!(heaven.show(&mut planes, sky, &back, 0));
+        assert!(!heaven.show(&mut planes, (Sky::Empty, 0), &backdrop::fetches(900, 9), 4));
+        assert!(heaven.show(&mut planes, (sky, 0), &back, 0));
         assert_eq!(planes, full);
     }
 }
@@ -265,9 +266,32 @@ fn given_the_sun_when_the_screen_climbs_and_scrolls_then_nothing_is_left_behind(
         let sun = Sky::of_day(progress, step.saturating_sub(200), false, step);
         let lift = [0, 3, 9, 20, 34, 41, 30, 12][(step / 2 % 8) as usize];
         let back = backdrop::fetches(way * 13, step);
-        heaven.show(&mut planes, sun, &back, lift);
+        let face = face(sun, step, 3);
+        heaven.show(&mut planes, (sun, face), &back, lift);
         let mut fresh = clean.clone();
-        Heaven::new(&clean).show(&mut fresh, sun, &back, lift);
+        Heaven::new(&clean).show(&mut fresh, (sun, face), &back, lift);
         assert!(planes == fresh, "quadro {step}");
     }
+}
+
+#[test]
+fn given_the_hours_when_they_pass_then_the_sun_turns_and_winks_and_the_moon_breathes() {
+    let seen = |sky, pace| {
+        let mut faces: Vec<usize> = (0..2000).map(|frames| face(sky, frames, pace)).collect();
+        faces.sort_unstable();
+        faces.dedup();
+        faces
+    };
+    for pace in [1, 24] {
+        assert_eq!(
+            seen(Sky::Sun(100, 60), pace),
+            (0..SUN.len()).collect::<Vec<_>>()
+        );
+    }
+    assert_eq!(seen(Sky::Night(0), 1), (0..MOON.len()).collect::<Vec<_>>());
+    assert_eq!(seen(Sky::Empty, 1), [0]);
+    // I quadri sono tutti diversi, ma il bordo della luna non si muove.
+    assert!((1..SUN.len()).all(|at| SUN[at] != SUN[at - 1]));
+    let edge = |moon: &[&str]| points(moon, '.');
+    assert_eq!(edge(&MOON[0]), edge(&MOON[1]));
 }

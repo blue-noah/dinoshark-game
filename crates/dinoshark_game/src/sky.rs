@@ -20,6 +20,14 @@ const SKY_WIDTH: f32 = 64.0;
 const SKY_Z: f32 = -900.0;
 const SUN_SIZE: f32 = 3.2;
 const MOON_SIZE: f32 = 2.4;
+/// Un giro dei raggi del sole, e ogni quanto fa l'occhiolino e per quanto, in secondi.
+const SUN_TURN_SECONDS: f32 = 40.0;
+const WINK_EVERY: f32 = 7.0;
+const WINK_SECONDS: f32 = 0.6;
+/// Un respiro della luna, in secondi, di quanto si gonfia e di quanto si dondola, in radianti.
+const MOON_BREATH_SECONDS: f32 = 4.0;
+const MOON_SWELL: f32 = 0.03;
+const MOON_SWAY: f32 = 0.05;
 const STAR_SIZE: f32 = 0.22;
 /// Il riflesso sul mare: stretto e lungo fino alla spiaggia.
 const GLITTER_SIZE: Vec2 = Vec2::new(1.8, 3.2);
@@ -33,6 +41,10 @@ pub struct SkyImage(pub Handle<Image>);
 /// Il sole.
 #[derive(Component)]
 pub struct Sun;
+
+/// I raggi del sole, che gli girano dietro.
+#[derive(Component)]
+pub struct SunRays;
 
 /// Il riflesso del sole sul mare.
 #[derive(Component)]
@@ -60,7 +72,13 @@ impl Plugin for SkyPlugin {
         app.add_systems(Startup, spawn_sky.after(crate::view::spawn_camera))
             .add_systems(
                 PostUpdate,
-                (paint_sky, place_sun, place_glitter, show_the_night)
+                (
+                    paint_sky,
+                    place_sun,
+                    turn_the_rays,
+                    place_glitter,
+                    show_the_night,
+                )
                     .before(TransformSystems::Propagate),
             );
     }
@@ -111,6 +129,18 @@ pub fn twinkle(phase: f32, seconds: f32) -> f32 {
     0.7 + 0.3 * (seconds * 2.0 + phase).sin()
 }
 
+/// Il sole fa l'occhiolino adesso?
+#[must_use]
+pub fn winking(seconds: f32) -> bool {
+    seconds.rem_euclid(WINK_EVERY) > WINK_EVERY - WINK_SECONDS
+}
+
+/// Il respiro della luna dopo `seconds`, da -1 a 1: sopra lo zero ha la bocca aperta.
+#[must_use]
+pub fn moon_breath(seconds: f32) -> f32 {
+    (seconds * std::f32::consts::TAU / MOON_BREATH_SECONDS).sin()
+}
+
 pub(crate) fn spawn_sky(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
@@ -152,6 +182,15 @@ pub(crate) fn spawn_sky(
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, -95.0),
+        children![(
+            SunRays,
+            Sprite {
+                image: art.sun_rays.clone(),
+                custom_size: Some(Vec2::splat(SUN_SIZE)),
+                ..default()
+            },
+            Transform::from_xyz(0.0, 0.0, -0.5),
+        )],
     ));
     commands.spawn((
         Glitter,
@@ -172,7 +211,8 @@ pub(crate) fn spawn_sky(
             color: Color::NONE,
             ..default()
         },
-        Transform::from_xyz(0.0, 0.0, -94.0),
+        // Davanti alle nuvole, che se no le passano sul viso: sembra che ci dorma sopra.
+        Transform::from_xyz(0.0, 0.0, -59.0),
     ));
 }
 
@@ -197,6 +237,8 @@ fn paint_sky(
 
 fn place_sun(
     daylight: Res<Daylight>,
+    time: Res<Time>,
+    art: Res<Art>,
     camera: Single<&Transform, (With<Camera2d>, Without<Sun>)>,
     mut sun: Single<(&mut Transform, &mut Sprite), With<Sun>>,
 ) {
@@ -204,6 +246,23 @@ fn place_sun(
     let position = sun_position(daylight.progress);
     transform.translation.x = camera.translation.x + position.x;
     transform.translation.y = layer_y(position.y, camera.translation.y, HORIZON_RISE);
+    sprite.color = sun_color(daylight.progress).with_alpha(1.0 - daylight.darkness);
+    sprite.image = if winking(time.elapsed_secs()) {
+        art.sun_wink.clone()
+    } else {
+        art.sun.clone()
+    };
+}
+
+/// I raggi girano piano, in senso orario, del colore del sole.
+fn turn_the_rays(
+    daylight: Res<Daylight>,
+    time: Res<Time>,
+    mut rays: Single<(&mut Transform, &mut Sprite), With<SunRays>>,
+) {
+    let (transform, sprite) = &mut *rays;
+    let turn = time.elapsed_secs_wrapped() / SUN_TURN_SECONDS;
+    transform.rotation = Quat::from_rotation_z(-std::f32::consts::TAU * turn);
     sprite.color = sun_color(daylight.progress).with_alpha(1.0 - daylight.darkness);
 }
 
@@ -227,6 +286,7 @@ fn place_glitter(
 fn show_the_night(
     daylight: Res<Daylight>,
     time: Res<Time>,
+    art: Res<Art>,
     camera: Single<&Transform, (With<Camera2d>, Without<Moon>)>,
     mut moon: Single<(&mut Transform, &mut Sprite), With<Moon>>,
     mut stars: Query<(&Star, &mut Sprite), Without<Moon>>,
@@ -235,6 +295,14 @@ fn show_the_night(
     transform.translation.x = camera.translation.x + 3.5;
     transform.translation.y = layer_y(HORIZON_Y + 3.6, camera.translation.y, HORIZON_RISE);
     sprite.color = Color::WHITE.with_alpha(daylight.darkness);
+    let breath = moon_breath(time.elapsed_secs());
+    transform.scale = Vec3::splat(1.0 + MOON_SWELL * breath);
+    transform.rotation = Quat::from_rotation_z(MOON_SWAY * breath);
+    sprite.image = if breath > 0.0 {
+        art.moon_breath.clone()
+    } else {
+        art.moon.clone()
+    };
     for (star, mut sprite) in &mut stars {
         let shine = twinkle(star.phase, time.elapsed_secs()) * daylight.darkness;
         sprite.color = Color::WHITE.with_alpha(shine);

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Generato da tools/sun_art.py: non modificarlo a mano. Il gioco lo colora secondo l'ora. -->
+  <defs>
+    <radialGradient id="disc" gradientUnits="userSpaceOnUse" cx="116" cy="110" r="62">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#fff7da"/>
+      <stop offset="1" stop-color="#ffe3a0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="42.2" fill="url(#disc)" stroke="#ffc65a" stroke-width="2.5"/>
+  <path d="M95.9 116.6 Q102.0 99.0 119.6 94.1" fill="none" stroke="#ffffff" stroke-width="4.6" stroke-linecap="round" opacity="0.9"/>
+  <ellipse cx="100.3" cy="134.6" rx="6.4" ry="4.4" fill="#ff9d6b" opacity="0.6"/><ellipse cx="155.7" cy="134.6" rx="6.4" ry="4.4" fill="#ff9d6b" opacity="0.6"/><path d="M102.0 122.3 Q110.4 106.4 118.8 122.3" fill="none" stroke="#d9792b" stroke-width="5.6" stroke-linecap="round"/><path d="M136.8 117.4 Q145.6 121.0 154.4 115.7" fill="none" stroke="#d9792b" stroke-width="5.6" stroke-linecap="round"/><path d="M113.0 135.0 Q128.0 155.3 143.0 135.0" fill="none" stroke="#d9792b" stroke-width="5.6" stroke-linecap="round"/>
+</svg>

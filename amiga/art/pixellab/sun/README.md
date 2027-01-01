@@ -5,6 +5,6 @@ due colori soli: 64 proposte, di quattro tipi, in una chiamata.
 
 - `original-31.png`: la proposta scelta, com'è uscita. «cute smiling sun, big round face with two dot eyes and a small
   smile, short rounded rays all around, flat two tones».
-- `sun.py`: allarga il disco e ridisegna il viso, più grande. Scrive `sun.png` e stampa le righe per
-  `beach/src/art/heaven.rs`.
+- `sun.py`: ne riprende disco e viso, più grandi, e disegna dodici raggi che girano: quattro quadri, più l'occhiolino
+  (ADR 0086). Scrive `sun.png` e stampa le righe per `beach/src/art/heaven.rs`.
 - `sun.png`: il sole del gioco. I colori li dà la luce della giornata (ADR 0084).

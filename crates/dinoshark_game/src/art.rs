@@ -58,8 +58,13 @@ pub struct Art {
     pub board_total: Handle<Image>,
     /// I fotogrammi del letto: un respiro della coperta.
     pub beds: Vec<Handle<Image>>,
+    /// Il viso del sole, lo stesso con l'occhiolino, e i raggi che gli girano dietro.
     pub sun: Handle<Image>,
+    pub sun_wink: Handle<Image>,
+    pub sun_rays: Handle<Image>,
+    /// La luna che dorme, e che respira.
     pub moon: Handle<Image>,
+    pub moon_breath: Handle<Image>,
     pub star: Handle<Image>,
     /// La stellina a cinque punte di quando mangia.
     pub spark: Handle<Image>,
@@ -395,7 +400,10 @@ pub fn all(load: impl Fn(String, SvgSettings) -> Handle<Image>) -> Art {
             .map(|frame| plain(&format!("art/bed/bed_{frame}.svg")))
             .collect(),
         sun: plain("art/sun.svg"),
+        sun_wink: plain("art/sun_wink.svg"),
+        sun_rays: plain("art/sun_rays.svg"),
         moon: plain("art/moon.svg"),
+        moon_breath: plain("art/moon_breath.svg"),
         star: plain("art/star.svg"),
         spark: plain("art/spark.svg"),
         puff: plain("art/puff.svg"),

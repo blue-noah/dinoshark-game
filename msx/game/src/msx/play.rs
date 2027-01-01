@@ -509,12 +509,28 @@ impl Show {
     /// Il sole attraversa il cielo mentre si cammina verso il letto; di notte c'è la luna.
     fn heaven(&self, night: u16) {
         if night > NIGHT / 2 {
-            cast::put(assets::MOON[0], (188, 18), 26, true, HEAVEN);
+            // Respira: ogni quadro dura poco più di un secondo.
+            cast::put(
+                assets::MOON[usize::from(self.time >> 6 & 1)],
+                (188, 18),
+                26,
+                true,
+                HEAVEN,
+            );
         } else {
             // Sei punti ogni momento.
             let x = 20 + 6 * i16::from(self.moment);
             let low = (x - 90).abs() >> 2;
-            cast::put(assets::SUN[0], (x, 8 + low), 32, true, HEAVEN);
+            // I raggi girano, e ogni tanto fa l'occhiolino: l'ultimo quadro.
+            let beat = self.time >> 4;
+            let face = if beat < 3 { 4 } else { beat & 3 };
+            cast::put(
+                assets::SUN[usize::from(face)],
+                (x, 8 + low),
+                32,
+                true,
+                HEAVEN,
+            );
         }
     }
 }

@@ -59,7 +59,10 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.board_today,
         art.board_total,
         art.sun,
+        art.sun_wink,
+        art.sun_rays,
         art.moon,
+        art.moon_breath,
         art.star,
         art.spark,
         art.puff,
@@ -113,7 +116,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        44 + Place::ALL.len() * (16 * 2 + 2)
+        47 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len() + place.ornaments().len())
