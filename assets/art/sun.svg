@@ -1,18 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Il sole con l'alone: chiaro, il gioco lo colora secondo l'ora. -->
+  <!-- Generato da tools/sun_art.py: non modificarlo a mano. Il gioco lo colora secondo l'ora. -->
   <defs>
     <radialGradient id="glow">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
-      <stop offset="0.25" stop-color="#ffffff" stop-opacity="0.55"/>
-      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.12"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#fff6dc" stop-opacity="0.75"/>
+      <stop offset="0.42" stop-color="#fff0cc" stop-opacity="0.36"/>
+      <stop offset="0.7" stop-color="#ffedc4" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#ffedc4" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="disc">
+    <radialGradient id="rays" gradientUnits="userSpaceOnUse" cx="128" cy="128" r="62.5">
+      <stop offset="0.66" stop-color="#ffb545"/>
+      <stop offset="1" stop-color="#ffd26b"/>
+    </radialGradient>
+    <radialGradient id="back" gradientUnits="userSpaceOnUse" cx="128" cy="128" r="55.4">
+      <stop offset="0.7" stop-color="#f79a35"/>
+      <stop offset="1" stop-color="#ffbb55"/>
+    </radialGradient>
+    <radialGradient id="disc" gradientUnits="userSpaceOnUse" cx="116" cy="110" r="62">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="0.8" stop-color="#fffbe8"/>
-      <stop offset="1" stop-color="#fff1c2"/>
+      <stop offset="0.6" stop-color="#fff7da"/>
+      <stop offset="1" stop-color="#ffe3a0"/>
     </radialGradient>
   </defs>
   <circle cx="128" cy="128" r="128" fill="url(#glow)"/>
-  <circle cx="128" cy="128" r="40" fill="url(#disc)"/>
+  <path d="M129.4 88.8 Q135.7 82.1 139.4 76.8 Q142.6 73.5 143.7 78.0 Q144.3 84.4 146.4 93.4 Z M148.8 94.7 Q157.6 92.1 163.5 89.4 Q167.9 88.1 166.6 92.5 Q163.9 98.4 161.3 107.2 Z M162.6 109.6 Q171.6 111.7 178.0 112.3 Q182.5 113.4 179.2 116.6 Q173.9 120.3 167.2 126.6 Z M167.2 129.4 Q173.9 135.7 179.2 139.4 Q182.5 142.6 178.0 143.7 Q171.6 144.3 162.6 146.4 Z M161.3 148.8 Q163.9 157.6 166.6 163.5 Q167.9 167.9 163.5 166.6 Q157.6 163.9 148.8 161.3 Z M146.4 162.6 Q144.3 171.6 143.7 178.0 Q142.6 182.5 139.4 179.2 Q135.7 173.9 129.4 167.2 Z M126.6 167.2 Q120.3 173.9 116.6 179.2 Q113.4 182.5 112.3 178.0 Q111.7 171.6 109.6 162.6 Z M107.2 161.3 Q98.4 163.9 92.5 166.6 Q88.1 167.9 89.4 163.5 Q92.1 157.6 94.7 148.8 Z M93.4 146.4 Q84.4 144.3 78.0 143.7 Q73.5 142.6 76.8 139.4 Q82.1 135.7 88.8 129.4 Z M88.8 126.6 Q82.1 120.3 76.8 116.6 Q73.5 113.4 78.0 112.3 Q84.4 111.7 93.4 109.6 Z M94.7 107.2 Q92.1 98.4 89.4 92.5 Q88.1 88.1 92.5 89.4 Q98.4 92.1 107.2 94.7 Z M109.6 93.4 Q111.7 84.4 112.3 78.0 Q113.4 73.5 116.6 76.8 Q120.3 82.1 126.6 88.8 Z" fill="url(#back)"/>
+  <path d="M116.5 90.5 Q121.5 75.9 125.5 68.6 Q128.0 64.5 130.5 68.6 Q134.5 75.9 139.5 90.5 Z M136.8 89.8 Q148.4 79.6 155.6 75.3 Q159.7 73.0 159.9 77.8 Q159.7 86.2 156.7 101.2 Z M154.8 99.3 Q169.8 96.3 178.2 96.1 Q183.0 96.3 180.7 100.4 Q176.4 107.6 166.2 119.2 Z M165.5 116.5 Q180.1 121.5 187.4 125.5 Q191.5 128.0 187.4 130.5 Q180.1 134.5 165.5 139.5 Z M166.2 136.8 Q176.4 148.4 180.7 155.6 Q183.0 159.7 178.2 159.9 Q169.8 159.7 154.8 156.7 Z M156.7 154.8 Q159.7 169.8 159.9 178.2 Q159.7 183.0 155.6 180.7 Q148.4 176.4 136.8 166.2 Z M139.5 165.5 Q134.5 180.1 130.5 187.4 Q128.0 191.5 125.5 187.4 Q121.5 180.1 116.5 165.5 Z M119.2 166.2 Q107.6 176.4 100.4 180.7 Q96.3 183.0 96.1 178.2 Q96.3 169.8 99.3 154.8 Z M101.2 156.7 Q86.2 159.7 77.8 159.9 Q73.0 159.7 75.3 155.6 Q79.6 148.4 89.8 136.8 Z M90.5 139.5 Q75.9 134.5 68.6 130.5 Q64.5 128.0 68.6 125.5 Q75.9 121.5 90.5 116.5 Z M89.8 119.2 Q79.6 107.6 75.3 100.4 Q73.0 96.3 77.8 96.1 Q86.2 96.3 101.2 99.3 Z M99.3 101.2 Q96.3 86.2 96.1 77.8 Q96.3 73.0 100.4 75.3 Q107.6 79.6 119.2 89.8 Z" fill="url(#rays)"/>
+  <circle cx="128" cy="128" r="42.2" fill="url(#disc)" stroke="#ffc65a" stroke-width="2.5"/>
+  <path d="M95.9 116.6 Q102.0 99.0 119.6 94.1" fill="none" stroke="#ffffff" stroke-width="4.6" stroke-linecap="round" opacity="0.9"/>
+  <ellipse cx="100.3" cy="134.6" rx="6.4" ry="4.4" fill="#ff9d6b" opacity="0.6"/><ellipse cx="155.7" cy="134.6" rx="6.4" ry="4.4" fill="#ff9d6b" opacity="0.6"/><path d="M102.0 122.3 Q110.4 106.4 118.8 122.3" fill="none" stroke="#d9792b" stroke-width="5.6" stroke-linecap="round"/><path d="M137.2 122.3 Q145.6 106.4 154.0 122.3" fill="none" stroke="#d9792b" stroke-width="5.6" stroke-linecap="round"/><path d="M113.0 135.0 Q128.0 155.3 143.0 135.0" fill="none" stroke="#d9792b" stroke-width="5.6" stroke-linecap="round"/>
 </svg>

@@ -22,5 +22,6 @@ alla volta, e per qualche quadro restava uno scalino orizzontale.
 
 ## Conseguenze
 
-- Amiga e MSX2++ leggono lo stesso disegno. Le versioni per computer e web hanno ancora il loro sole.
+- Amiga e MSX2++ leggono lo stesso disegno. Le versioni per computer e web ne hanno la versione
+  vettoriale, disegnata da `tools/sun_art.py`.
 - Sull'A1200 di serie il lavoro resta al 32% in media e al 71% nel quadro più pesante.

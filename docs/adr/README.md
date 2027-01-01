@@ -86,3 +86,4 @@
 | [0082](0082-riva-sfumata.md) | La riva della spiaggia è un passaggio, non un contorno |
 | [0083](0083-lavoro-a-turno-amiga.md) | Sull'A1200 di serie i lavori pesanti vanno a turno |
 | [0084](0084-sole-che-sorride.md) | Il sole sorride, e il cielo cambia luce tutto insieme |
+| [0085](0085-luna-ed-effetti-da-pixellab.md) | La luna dorme, e gli effetti vengono da PixelLab |

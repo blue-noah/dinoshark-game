@@ -351,7 +351,7 @@ fn given_sparkles_and_dust_when_drawn_then_they_are_stars_and_round_puffs_that_s
     let puff: Handle<Image> = bevy::asset::uuid_handle!("6c1b3f8e-6a8e-4d1f-9a43-2f1e0d5b7a02");
     {
         let mut art = app.world_mut().resource_mut::<Art>();
-        art.star = star.clone();
+        art.spark = star.clone();
         art.puff = puff.clone();
     }
     happens(&mut app, Event::Ate(Food::Strawberry));

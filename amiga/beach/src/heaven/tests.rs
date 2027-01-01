@@ -178,7 +178,7 @@ fn given_the_stars_when_placing_them_then_they_are_above_the_hills_and_off_the_m
     let (left, top) = MOON_PLACE;
     for (x, y) in STARS {
         assert!((2..86).contains(&y) && (2..318).contains(&x));
-        assert!(!((left - 3..left + 27).contains(&x) && (top - 3..top + 27).contains(&y)));
+        assert!(!((left - 3..left + 29).contains(&x) && (top - 3..top + 31).contains(&y)));
     }
 }
 

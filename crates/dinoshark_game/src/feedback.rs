@@ -34,7 +34,7 @@ const SPARKLE_SPEED: f32 = 4.0;
 const SPARKLE_GRAVITY: f32 = 6.0;
 /// Una scintilla è una stellina a quattro punte, non un quadrato: in un disegno vettoriale un
 /// quadrato pieno sembra un errore (guida alla pixel art, sezione 15).
-const SPARKLE_SIZE: Vec2 = Vec2::new(0.32, 0.32);
+const SPARKLE_SIZE: Vec2 = Vec2::new(0.45, 0.45);
 /// Quanto gira una scintilla a ogni passo, in radianti.
 const SPARKLE_SPIN: f32 = 0.18;
 
@@ -204,7 +204,7 @@ fn dress_particles(
     mut puffs: Query<&mut Sprite, (Added<Dust>, Without<Sparkle>)>,
 ) {
     for mut sprite in &mut sparkles {
-        sprite.image = art.star.clone();
+        sprite.image = art.spark.clone();
     }
     for mut sprite in &mut puffs {
         sprite.image = art.puff.clone();
