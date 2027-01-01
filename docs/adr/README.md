@@ -82,3 +82,4 @@
 | [0078](0078-dithering-e-copper-su-amiga.md) | Toni sfumati su Amiga: dithering nello sfondo, copper nella terra |
 | [0079](0079-toni-dei-personaggi-msx.md) | Su MSX2++ i personaggi e i cibi hanno più toni |
 | [0080](0080-ponte-arcobaleno-da-pixellab.md) | Il ponte arcobaleno e le nuvolette ridisegnati, da PixelLab |
+| [0081](0081-amiga-e-msx-nel-browser.md) | Le versioni per Amiga e MSX si giocano nel browser, con emulatori già pronti |
