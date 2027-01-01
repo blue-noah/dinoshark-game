@@ -10,7 +10,7 @@ use alloc::vec;
 use core::ptr::{read_volatile, write_volatile};
 
 use dinoshark_amiga_rt::{arena_used, frames, print};
-use dinoshark_core::{Difficulty, Event, Intent, Level, Simulation, Tally};
+use dinoshark_core::{Difficulty, Event, Fixed, Intent, Level, Simulation, Tally};
 
 use crate::art::{CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, Moment, Pose, critter_frame};
 use crate::backdrop;
@@ -684,7 +684,7 @@ fn start_copper(list: u32) {
 fn sky(
     dawn: Option<(u32, usize)>,
     moment: Option<usize>,
-    simulation: &Simulation,
+    progress: Fixed,
     night: u32,
     frames: u32,
 ) -> Sky {
@@ -692,7 +692,7 @@ fn sky(
         return Sky::of_dawn(step, frames);
     }
     let dark = moment.is_some_and(|moment| moment >= light::MOONRISE);
-    Sky::of_day(simulation.day_progress(), night, dark, frames)
+    Sky::of_day(progress, night, dark, frames)
 }
 
 /// Quanto è accesa la luna, da 0 a 256: cresce con gli ultimi momenti della notte e cala con l'alba.
@@ -785,6 +785,10 @@ struct Day {
     dawn: Option<(u32, usize)>,
     /// Il cielo si è ridisegnato in questo quadro, e il morso che per questo aspetta il prossimo.
     moved_sky: bool,
+    /// Se la luce ha già aspettato il cielo un quadro.
+    yielded: bool,
+    /// A che punto è la giornata. Per saperlo si divide, che al 68020 costa: non si fa a ogni quadro.
+    progress: Fixed,
     held: Option<Change>,
     /// Di quanto è sceso lo schermo mostrato, e se si vede l'acqua delle buche.
     view: (i32, bool),
@@ -854,6 +858,8 @@ impl Day {
             evening_busiest: 0,
             dawn: None,
             moved_sky: false,
+            yielded: false,
+            progress: Fixed::ZERO,
             held: None,
             view: (0, false),
             next: None,
@@ -1070,6 +1076,10 @@ impl Day {
             return self.night < SLEEP_FRAMES;
         };
         if self.painted < scoreboard::PIECES {
+            // Un quadro sì e uno no: negli altri cambiano luce l'acqua e la terra.
+            if !self.night.is_multiple_of(2) {
+                return true;
+            }
             board.paint(planes.bytes(), self.painted);
             self.painted += 1;
         } else if self.night >= BOARD_NIGHT
@@ -1247,7 +1257,7 @@ impl Day {
                 water: false,
             },
         );
-        let sky = self.sky(simulation);
+        let sky = self.sky();
         show_heaven(&mut self.heaven, self.background, sky, &back, 0);
         let power = glitter::power(sky, moonlight(self.dawn, self.moment));
         let pace = if self.on(Feature::Glitter) {
@@ -1323,21 +1333,27 @@ impl Day {
     /// I colori della giornata e dell'acqua. Senza tempo libero, `free`, la luce del giorno aspetta il
     /// prossimo quadro: insieme a due passi di gioco, o a un morso, sull'A1200 di serie non ci sta.
     fn shine(&mut self, copper: &mut Memory, layout: &copper::Layout, free: bool) {
-        let Some(simulation) = &self.simulation else {
-            return;
-        };
-        let moment = light::moment(simulation.day_progress(), self.night);
-        if free || self.night > 0 {
+        // Se si è appena ridisegnato il sole la luce aspetta, ma un quadro solo.
+        self.yielded = self.moved_sky && !self.yielded && self.moment.is_some();
+        let free = free && !self.yielded;
+        let moment = light::moment(self.progress, self.night);
+        if free || self.night > 0 && !self.yielded {
             // L'acqua e la terra cambiano luce dopo tutto il resto: una cosa per quadro. Di notte il
-            // dinoshark dorme, e c'è tempo per farle insieme.
+            // dinoshark dorme, e c'è tempo per farle insieme, ma non quando si dipinge il riepilogo:
+            // `night` cresce dopo, e qui dispari vuol dire che tocca a lui.
             let settled = self.lighting.is_none() && self.moment == Some(moment);
-            if settled || self.night > 0 || self.moment.is_none() {
+            let painting = self.night % 2 == 1 && self.painted < scoreboard::PIECES;
+            if settled || self.night > 0 && !painting || self.moment.is_none() {
                 self.pool.light(&MOMENTS, moment);
             }
             self.light(copper, layout, moment);
+            // Se il sole è fermo c'è posto per un'altra parte: così si recupera il quadro ceduto.
+            if !self.moved_sky && self.night == 0 && self.lighting.is_some() {
+                self.light(copper, layout, moment);
+            }
         }
-        if let Some(simulation) = &self.simulation {
-            let sky = self.sky(simulation);
+        if self.simulation.is_some() {
+            let sky = self.sky();
             let power = glitter::power(sky, moonlight(self.dawn, self.moment));
             let pace = if self.on(Feature::Glitter) {
                 Pace::All
@@ -1355,9 +1371,15 @@ impl Day {
     }
 
     /// Che cosa c'è in cielo in questo quadro.
-    fn sky(&self, simulation: &Simulation) -> Sky {
+    fn sky(&self) -> Sky {
         if self.on(Feature::Sky) {
-            sky(self.dawn, self.moment, simulation, self.night, self.frames)
+            sky(
+                self.dawn,
+                self.moment,
+                self.progress,
+                self.night,
+                self.frames,
+            )
         } else {
             Sky::Empty
         }
@@ -1373,6 +1395,10 @@ impl Day {
         part: i32,
     ) -> Option<Picture> {
         let simulation = self.simulation.as_ref()?;
+        // In quattro quadri il sole fa al più un punto.
+        if self.frames.is_multiple_of(4) || simulation.day_over() || self.dawn.is_some() {
+            self.progress = simulation.day_progress();
+        }
         let dinoshark = simulation.dinoshark();
         let speed = dinoshark.velocity.x.raw();
         if speed != 0 {
@@ -1391,7 +1417,7 @@ impl Day {
             ground: true,
             water: self.pool.in_view(scroll),
         };
-        let sky = self.sky(simulation);
+        let sky = self.sky();
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata.
         let pose = self.gait.pose(dinoshark);
@@ -1409,6 +1435,10 @@ impl Day {
             i32::try_from(CRITTER_ROWS).unwrap_or(0),
         );
         let critters = simulation.critters().iter().enumerate();
+        // Chi è lontano si scarta prima di fare i conti precisi: in un passo non si fa più di mezza casella.
+        let margin = width / 2 + FINE * TILE;
+        let around = scroll - margin..scroll + FINE * crate::SCREEN_WIDTH + margin;
+        let critters = critters.filter(|(_, it)| around.contains(&fine_point(it.position).0));
         let shown = critters.filter_map(|(index, critter)| {
             let (x, feet) = fine_point(self.motion.critter(index, critter.position, part));
             let facing_right = critter.direction >= 0;

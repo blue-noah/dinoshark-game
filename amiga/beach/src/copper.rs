@@ -105,6 +105,22 @@ impl Layout {
         self.pool + POOL_STEP * row + wrap + 3
     }
 
+    /// Le righe dell'acqua da `first` in poi, una ogni `step`, nei due tratti prima e dopo l'attesa della riga 255:
+    /// per ognuno le righe e il posto della prima, come in [`Self::pool_line`]. Le altre stanno
+    /// ogni `step` volte [`POOL_STEP`] parole.
+    #[must_use]
+    pub fn pool_runs(&self, first: usize, step: usize) -> [(core::ops::Range<usize>, usize); 2] {
+        let after = if first < POOL_WRAP {
+            first + (POOL_WRAP - first).div_ceil(step) * step
+        } else {
+            first
+        };
+        [
+            (first..POOL_WRAP.max(first), self.pool_line(first)),
+            (after..pool::LINES, self.pool_line(after)),
+        ]
+    }
+
     /// Di quante righe è sceso il mare.
     #[must_use]
     pub const fn sea_drop(&self) -> usize {
@@ -249,7 +265,7 @@ fn whole(high: u16, low: u16) -> u32 {
 
 /// Le parole di una riga dell'acqua e della terra: l'attesa e dodici `MOVE`; e la riga dell'acqua prima della quale il
 /// contatore delle righe ricomincia da 0.
-const POOL_STEP: usize = 2 + 12 * 2;
+pub const POOL_STEP: usize = 2 + 12 * 2;
 #[allow(clippy::cast_sign_loss)]
 const POOL_WRAP: usize = (256 - TOP) as usize - pool::FIRST;
 /// Le righe in cui si può vedere il cielo: più giù lo coprono le dune.
@@ -369,9 +385,14 @@ pub fn light_part(words: &mut [u16], layout: &Layout, moment: Moment, part: usiz
         let quarter = SKY_LINES / SKY_PARTS;
         let first = part * quarter;
         let lines = i32::try_from(first).unwrap_or(0)..i32::try_from(first + quarter).unwrap_or(0);
-        for (colour, at) in sky_lines(moment, lines).zip(&layout.sky[first..first + quarter]) {
-            put(words, usize::from(*at), colour);
-        }
+        let mut places = layout.sky[first..first + quarter].iter();
+        sky_lines(moment, lines, |high, low| {
+            if let Some(at) = places.next() {
+                let at = usize::from(*at);
+                words[at] = high;
+                words[at + 4] = low;
+            }
+        });
     } else if part == FRONT_PART {
         for (colour, at) in SCENERY_COLORS.into_iter().zip(layout.scenery) {
             put(words, usize::from(at), tint(colour, moment.light));

@@ -50,21 +50,14 @@ use crate::TILE;
 use crate::planes::{PLANES, PlanarWord, planar};
 use crate::view::BLOCK;
 
-fn channel(colour: u32, shift: u32) -> u8 {
-    u8::try_from(colour >> shift & 0xFF).unwrap_or(0)
-}
-
 /// Un colore a 24 bit nelle due metà a 12 bit che si scrivono nei registri: i 4 bit alti di ogni
 /// canale, e poi, con `LOCT` acceso in `BPLCON3`, i 4 bassi.
 #[must_use]
+#[allow(clippy::cast_possible_truncation)]
 pub fn halves(colour: u32) -> (u16, u16) {
-    let nibbles = |low: u32| {
-        [16, 8, 0].into_iter().fold(0, |word, shift| {
-            let nibble = u16::from(channel(colour, shift) >> low & 0xF);
-            word << 4 | nibble
-        })
-    };
-    (nibbles(4), nibbles(0))
+    // Ogni canale ha due cifre: le prime tre nella parola alta, le seconde nella bassa.
+    let pack = |digits: u32| (digits >> 8 & 0xF00 | digits >> 4 & 0xF0 | digits & 0xF) as u16;
+    (pack(colour >> 4), pack(colour))
 }
 
 /// I lati liberi di una casella di terra, come nel gioco: ognuno è un bit dell'indice in

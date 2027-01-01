@@ -17,9 +17,11 @@ pub const FINE: i32 = 4;
 /// Come [`screen_point`], ma con `x` in quarti di punto.
 #[must_use]
 pub fn fine_point(point: FixedVec2) -> (i32, i32) {
-    let fine = (i64::from(point.x.raw()) * i64::from(TILE * FINE)) >> 16;
+    // Una casella è una potenza di due: basta spostare i bit.
+    const SHIFT: u32 = 16 - (TILE * FINE).ilog2();
+    const _: () = assert!((TILE * FINE).count_ones() == 1);
     let (_, y) = screen_point(point);
-    (i32::try_from(fine).unwrap_or(0), y)
+    (point.x.raw() >> SHIFT, y)
 }
 
 /// Il punto dello schermo di un punto del livello, in caselle: `x` da sinistra nel livello, `y`
@@ -32,7 +34,9 @@ pub fn screen_point(point: FixedVec2) -> (i32, i32) {
 /// Una coordinata in caselle, in punti per difetto: [`TILE`] punti a casella, 65 536 passi a
 /// casella.
 fn pixels(coordinate: Fixed) -> i32 {
-    i32::try_from((i64::from(coordinate.raw()) * i64::from(TILE)) >> 16).unwrap_or(0)
+    const SHIFT: u32 = 16 - TILE.ilog2();
+    const _: () = assert!(TILE.count_ones() == 1);
+    coordinate.raw() >> SHIFT
 }
 
 /// Il primo punto del livello sul bordo sinistro dello schermo, in quarti come `dinoshark_x`: il

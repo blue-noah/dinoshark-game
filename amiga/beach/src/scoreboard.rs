@@ -57,7 +57,7 @@ const CRITTERS_X: i32 = 214;
 const BAND_ROWS: i32 = 8;
 const BANDS: usize = 32;
 /// I pezzi da dipingere, uno per quadro, prima di mostrare il riepilogo.
-pub const PIECES: usize = BANDS + 6;
+pub const PIECES: usize = BANDS + 11;
 
 /// Un cartello in nove pezzi: riga per riga i tre byte di ogni piano, a sinistra, in mezzo e a destra.
 type Panel = [[[u8; 3]; PLANES]; 24];
@@ -120,6 +120,22 @@ pub struct Board {
     /// I totali dei cibi e degli animaletti prima di oggi, e la giornata di oggi.
     before: [u32; 2],
     today: [u32; 2],
+}
+
+/// Disegna metà della figura `rows`, che ha l'angolo in alto a sinistra in `(x, y)`: quella di sopra se
+/// `part` è 0, poi quella di sotto.
+fn half<const WORDS: usize>(
+    planes: &mut [u8],
+    (x, y): (i32, i32),
+    rows: &[[Word; WORDS]],
+    part: usize,
+) {
+    let (top, bottom) = rows.split_at(rows.len() / 2);
+    if part == 0 {
+        ink::draw(planes, geometry(), (x, y), top);
+    } else {
+        ink::draw(planes, geometry(), (x, y + coordinate(top.len())), bottom);
+    }
 }
 
 impl Board {
@@ -199,16 +215,16 @@ impl Board {
                     self.line(planes, line);
                 }
             }
-            Some(0) => ink::draw(planes, to, (140, self.day_top - SUN_ROWS), &SUN_WORDS),
-            Some(1) => ink::draw(planes, to, (BASKET_X, middle - 15), &BASKET_WORDS),
-            Some(2) => ink::draw(planes, to, (HEART_X, middle - 11), &HEART_WORDS),
-            Some(3) => {
-                for (x, y) in [(150, -14), (290, 5), (18, -15)] {
-                    ink::draw(planes, to, (x, middle + y), &STAR_WORDS);
-                }
+            // Le figure si fanno in due metà: intere, sull'A1200 di serie, prendono un terzo di quadro.
+            Some(part @ 0..=1) => half(planes, (140, self.day_top - SUN_ROWS), &SUN_WORDS, part),
+            Some(part @ 2..=3) => half(planes, (BASKET_X, middle - 15), &BASKET_WORDS, part - 2),
+            Some(part @ 4..=5) => half(planes, (HEART_X, middle - 11), &HEART_WORDS, part - 4),
+            Some(star @ 6..=8) => {
+                let (x, y) = [(150, -14), (290, 5), (18, -15)][star - 6];
+                ink::draw(planes, to, (x, middle + y), &STAR_WORDS);
             }
-            Some(4) => self.total(planes, Total::Foods, self.before[0]),
-            Some(5) => self.total(planes, Total::Critters, self.before[1]),
+            Some(9) => self.total(planes, Total::Foods, self.before[0]),
+            Some(10) => self.total(planes, Total::Critters, self.before[1]),
             Some(_) => {}
         }
     }

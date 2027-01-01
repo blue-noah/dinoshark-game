@@ -284,3 +284,21 @@ fn given_no_bridge_over_the_pits_when_lighting_then_the_colour_of_the_bands_neve
     pool.light(&MOMENTS, 0);
     assert!(pool.bows.iter().all(|colour| *colour == pool.bows[0]));
 }
+
+#[test]
+fn given_any_start_and_step_when_running_down_the_water_then_every_line_is_where_it_should_be() {
+    let (_, layout) = build(Geometry::new(72, 9), [0; 8]);
+    for step in 2..=3 {
+        for first in 0..step {
+            let mut seen = Vec::new();
+            for (rows, mut at) in layout.pool_runs(first, step) {
+                for row in rows.step_by(step) {
+                    assert_eq!(at, layout.pool_line(row), "riga {row}");
+                    seen.push(row);
+                    at += step * POOL_STEP;
+                }
+            }
+            assert!(seen.into_iter().eq((first..LINES).step_by(step)));
+        }
+    }
+}
