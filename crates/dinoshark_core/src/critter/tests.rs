@@ -48,14 +48,14 @@ fn given_a_critter_in_a_tile_when_it_appears_then_it_stands_demonic_on_its_floor
 
 #[test]
 fn given_open_ground_when_a_critter_walks_then_it_moves_at_its_speed() {
-    let level = level("S.....\n######");
-    let critter = Critter::new(Species::Crab, IVec2::new(4, 1));
+    let level = level("S.........\n##########");
+    let critter = Critter::new(Species::Crab, IVec2::new(8, 1));
 
     let walked = walk(critter, &level, 30);
 
     // Un passo alla volta la strada perde meno di un sessantacinquemillesimo: in mezzo secondo,
     // meno di un millesimo di casella.
-    let expected = fx(4.5) - Species::Crab.speed() * fx(0.5);
+    let expected = fx(8.5) - Species::Crab.speed() * fx(0.5);
     let short_by = walked.position.x - expected;
     assert!(
         short_by >= Fixed::ZERO && short_by < fx(0.001),
@@ -150,8 +150,8 @@ fn given_an_imp_in_a_tile_when_it_appears_then_it_hovers_a_little_above_the_bott
 
 #[test]
 fn given_an_imp_over_the_void_when_it_flies_then_it_never_goes_farther_than_its_patrol_from_home() {
-    let level = level("S.........\n..........\n..........\n#........#");
-    let mut imp = Critter::new(Species::Imp, IVec2::new(5, 2));
+    let level = level("S..............\n...............\n...............\n#.............#");
+    let mut imp = Critter::new(Species::Imp, IVec2::new(10, 2));
     let (mut left, mut right) = (Fixed::from_raw(i32::MAX), Fixed::from_raw(i32::MIN));
     for _ in 0..900 {
         imp = imp.step(&level);
@@ -161,11 +161,11 @@ fn given_an_imp_over_the_void_when_it_flies_then_it_never_goes_farther_than_its_
     }
 
     assert!(
-        (fx(5.5) - PATROL..fx(5.5) - PATROL + fx(0.05)).contains(&left),
+        (fx(10.5) - PATROL..fx(10.5) - PATROL + fx(0.05)).contains(&left),
         "{left}"
     );
     assert!(
-        right <= fx(5.5) + PATROL && right > fx(5.5) + PATROL - fx(0.05),
+        right <= fx(10.5) + PATROL && right > fx(10.5) + PATROL - fx(0.05),
         "{right}"
     );
 }
@@ -262,4 +262,74 @@ fn given_a_walking_critter_when_it_enters_a_column_then_it_knows_how_long_it_is_
     let mut calm = first;
     calm.purify();
     assert_eq!(calm.free_steps, 0);
+}
+
+/// Il bordo sinistro più lontano a cui arriva l'animaletto in `ticks` passi.
+fn westmost(mut critter: Critter, level: &Level, ticks: usize) -> f32 {
+    let mut west = critter.bounds().0.x;
+    for _ in 0..ticks {
+        critter.advance(level);
+        west = west.min(critter.bounds().0.x);
+    }
+    west.to_f32()
+}
+
+#[test]
+fn given_a_demonic_critter_coming_from_afar_when_it_nears_the_start_then_it_turns_before_the_quiet_zone()
+ {
+    let level = level("..S.............\n################");
+
+    for species in [Species::Crab, Species::Snail] {
+        let critter = Critter::new(species, IVec2::new(12, 1));
+        let west = westmost(critter, &level, 3000);
+
+        // La partenza è nella colonna 2: la prima che non è tranquilla è la 6.
+        assert!((6.0..6.1).contains(&west), "{species:?}: {west}");
+    }
+    let imp = Critter::new(Species::Imp, IVec2::new(7, 1));
+    assert!(westmost(imp, &level, 3000) >= 6.0);
+}
+
+#[test]
+fn given_a_start_on_the_right_when_a_critter_comes_from_the_left_then_it_turns_too() {
+    let level = level(".............S..\n################");
+    let mut critter = Critter::new(Species::Crab, IVec2::new(2, 1));
+    let mut east = critter.bounds().1.x;
+
+    for _ in 0..3000 {
+        critter.advance(&level);
+        east = east.max(critter.bounds().1.x);
+    }
+
+    assert!(
+        (9.9..=10.0).contains(&east.to_f32()),
+        "la colonna 10 è tranquilla"
+    );
+}
+
+#[test]
+fn given_a_critter_born_near_the_start_when_it_walks_then_it_goes_where_it_wants() {
+    let level = level("..S.............\n################");
+    let critter = Critter::new(Species::Crab, IVec2::new(4, 1));
+
+    assert!(westmost(critter, &level, 1000) < 0.1);
+}
+
+#[test]
+fn given_a_critter_that_is_good_again_when_it_nears_the_start_then_it_may_come_close() {
+    let level = level("..S.............\n################");
+    let mut critter = Critter::new(Species::Crab, IVec2::new(8, 1));
+    critter.purify();
+
+    assert!(westmost(critter, &level, 1000) < 0.1);
+}
+
+#[test]
+fn given_a_critter_inside_the_quiet_zone_when_it_walks_away_then_nothing_stops_it() {
+    let level = level("..S.............\n################");
+    let mut critter = Critter::new(Species::Crab, IVec2::new(12, 1));
+    critter.position = at(4.5, 1.0);
+    critter.turn(1);
+
+    assert!(walk(critter, &level, 200).position.x > fx(7.0));
 }

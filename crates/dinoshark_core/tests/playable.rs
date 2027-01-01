@@ -247,3 +247,26 @@ fn given_a_bed_beyond_a_small_step_when_playing_then_it_takes_a_few_moves() {
 
     assert!((2..=8).contains(&moves), "{moves}");
 }
+
+#[test]
+fn given_every_level_when_nobody_plays_for_a_minute_then_the_dinoshark_is_never_pushed() {
+    for (path, level) in levels() {
+        for difficulty in Difficulty::ALL {
+            let level = difficulty.level(level.clone());
+            let start = level.start();
+            let mut simulation = Simulation::new(level, difficulty.tuning());
+
+            for _ in 0..60 * 60 {
+                simulation.step(Intent::default());
+            }
+
+            assert_eq!(
+                simulation.dinoshark().position,
+                start,
+                "{}, {}: qualcuno arriva alla partenza",
+                path.display(),
+                difficulty.name()
+            );
+        }
+    }
+}

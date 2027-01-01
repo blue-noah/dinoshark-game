@@ -94,3 +94,4 @@
 | [0090](0090-isole-con-le-casette.md) | Sulla mappa ogni mondo è la casetta di un frutto |
 | [0091](0091-orizzonte-con-il-vulcano.md) | Un orizzonte di isole vere, con il vulcano, su Amiga e MSX |
 | [0092](0092-esc-torna-al-titolo.md) | I tasti in una tabella sola; Esc torna alla schermata iniziale, Q esce dopo una domanda |
+| [0093](0093-partenza-tranquilla.md) | Una zona tranquilla alla partenza |
