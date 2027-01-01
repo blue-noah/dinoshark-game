@@ -53,6 +53,8 @@ dinoshark_core = { path = "crates/dinoshark_core" }
 dinoshark_game = { path = "crates/dinoshark_game" }
 
 [workspace.lints.rust]
+# Lo Z80 dell'MSX non è fra i target di Rust: lo compila rust-z80 (ADR 0076).
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("z80"))'] }
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]

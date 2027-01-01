@@ -1,0 +1,19 @@
+# I disegni di Dinoshark per il V9968 (ADR 0076): dagli stessi file dell'Amiga ai banchi della ROM. Gira sul
+# Mac, da `make assets`; fuori dal workspace come i crate dell'Amiga, da cui prende i disegni.
+[package]
+name = "dinoshark_msx_artgen"
+description = "I disegni di Dinoshark per il V9968"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[dependencies]
+dinoshark_core = { path = "../../crates/dinoshark_core" }
+dinoshark_amiga_artgen = { path = "../../amiga/artgen" }
+dinoshark_amiga_beach = { path = "../../amiga/beach" }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[workspace]

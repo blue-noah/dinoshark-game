@@ -154,3 +154,44 @@ fn given_close_numbers_when_asserting_closeness_then_a_few_steps_are_tolerated()
 fn given_distant_numbers_when_asserting_closeness_then_it_fails() {
     testing::assert_close(Fixed::ONE + Fixed::from_raw(9), Fixed::ONE);
 }
+
+#[test]
+fn given_any_value_under_sixty_units_when_taking_a_sixtieth_by_hand_then_it_is_the_division() {
+    // Tutti i resti possibili dei due byte bassi, in ogni unità.
+    for units in 0..60_u32 {
+        for low in (0..=u32::from(u16::MAX))
+            .step_by(7)
+            .chain([u32::from(u16::MAX)])
+        {
+            let value = (units << 16) | low;
+            assert_eq!(sixtieth(value), i32::try_from(value / 60).ok(), "{value}");
+        }
+    }
+}
+
+#[test]
+fn given_sixty_units_or_more_when_taking_a_sixtieth_by_hand_then_it_declines() {
+    assert_eq!(sixtieth(60 << 16), None);
+    assert_eq!(sixtieth(u32::MAX), None);
+}
+
+#[test]
+fn given_any_number_when_squaring_it_then_it_is_the_product_by_itself() {
+    for raw in (-12_000_000..12_000_000)
+        .step_by(997)
+        .chain([i32::MAX, -i32::MAX, 65_535, 65_536])
+    {
+        let value = Fixed::from_raw(raw);
+        assert_eq!(value.squared(), value * value, "{raw}");
+    }
+}
+
+#[test]
+fn given_a_direction_when_turning_a_number_toward_it_then_it_is_their_product() {
+    for raw in [-70_000, 0, 5] {
+        let value = Fixed::from_raw(raw);
+        for direction in [-1, 0, 1] {
+            assert_eq!(value.toward(direction), value * direction);
+        }
+    }
+}

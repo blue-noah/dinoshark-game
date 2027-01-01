@@ -4,6 +4,8 @@
 /site
 /amiga/build
 /amiga/*/target
+/msx/build
+/msx/*/target
 
 # Lo stato locale di wrangler
 .wrangler/

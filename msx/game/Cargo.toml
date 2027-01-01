@@ -1,0 +1,41 @@
+# Dinoshark per MSX2++ con il V9968 (ADR 0076): le regole di `dinoshark_core` su uno Z80 a 3,58 MHz.
+#
+# Fuori dal workspace come i crate dell'Amiga: lo compila per lo Z80 rust-z80 (tools/rust-z80.sh) e lo
+# collega il linker di SDCC (msx/Makefile). Tutto ciò che si può calcolare senza l'hardware si prova sul
+# Mac con `cargo test`.
+[package]
+name = "dinoshark_msx"
+description = "Dinoshark per MSX2++ con il V9968"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[features]
+# La ROM di `make core`: la partita di riferimento della sonda dell'Amiga, senza lo schermo del gioco.
+core-check = []
+
+[lib]
+# Solo la libreria statica: con altri tipi Cargo genera il codice di ogni dipendenza per intero, e
+# delle matrici di `glam`, che il gioco non usa, llvm-z80 rifiuta l'allineamento.
+crate-type = ["staticlib"]
+
+[dependencies]
+dinoshark_core = { path = "../../crates/dinoshark_core" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+# Il rustc del Mac non conosce lo Z80.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("z80"))'] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+# Niente `panic`: rust-z80 ha la strategia nel suo target, e ne rifiuta un'altra.
+debug = false
+
+[workspace]

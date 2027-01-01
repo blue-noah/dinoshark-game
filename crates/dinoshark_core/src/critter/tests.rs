@@ -225,3 +225,41 @@ fn given_a_faster_pace_when_asking_its_speed_then_only_a_demonic_critter_runs_mo
     critter.purify();
     assert_eq!(critter.speed(), Species::Crab.speed() * CALM_SPEED_FACTOR);
 }
+
+#[test]
+fn given_an_edge_in_a_tile_when_counting_its_free_steps_then_the_next_one_would_leave_the_tile() {
+    let stride = Fixed::from_raw(1000);
+
+    // Verso destra restano 65 535 - 5 535 = 60 000 unità, verso sinistra 5 535.
+    assert_eq!(steps_in_column(5_535, 1, stride), 60);
+    assert_eq!(steps_in_column(5_535, -1, stride), 5);
+    assert_eq!(steps_in_column(999, -1, stride), 0);
+    assert_eq!(steps_in_column(1_000, -1, stride), 1);
+}
+
+#[test]
+fn given_a_room_when_counting_the_steps_in_it_then_they_stop_at_a_tile_and_need_a_stride() {
+    let stride = Fixed::from_raw(1000);
+
+    assert_eq!(steps_within(Fixed::from_raw(2_999), stride), 2);
+    assert_eq!(steps_within(Fixed::from_int(3), stride), 65);
+    assert_eq!(steps_within(Fixed::ONE, Fixed::ZERO), 0);
+    assert_eq!(steps_within(Fixed::ONE, Fixed::from_int(2)), 0);
+}
+
+#[test]
+fn given_a_walking_critter_when_it_enters_a_column_then_it_knows_how_long_it_is_free() {
+    let level = level("S.....\n######");
+    let first = Critter::new(Species::Crab, IVec2::new(4, 1)).step(&level);
+
+    // Il bordo davanti parte da 4,1: a 1,6 caselle al secondo ci mette meno di quattro passi a uscire.
+    assert_eq!(first.free_steps, 2);
+    assert_eq!(walk(first, &level, 2).free_steps, 0);
+
+    let mut turned = first;
+    turned.turn(1);
+    assert_eq!((turned.direction, turned.free_steps), (1, 0));
+    let mut calm = first;
+    calm.purify();
+    assert_eq!(calm.free_steps, 0);
+}
