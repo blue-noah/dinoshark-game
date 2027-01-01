@@ -59,11 +59,20 @@ fn given_the_ground_when_going_down_then_it_starts_as_the_platforms_and_gets_dar
     words.fill(0);
     pool.show_earth(&mut words, &layout, 32);
     assert!(words.iter().all(|word| *word == 0));
-    for _ in 0..3 {
+    for _ in 0..BUCKETS {
         pool.light(&MOMENTS, 30);
+        pool.show_earth(&mut words, &layout, 32);
+        assert!(words.iter().all(|word| *word == 0));
     }
-    pool.show_earth(&mut words, &layout, 32);
-    assert!(words.iter().any(|word| *word != 0));
+    pool.light(&MOMENTS, 30);
+    // La luce nuova arriva in due metà, non a strisce.
+    for half in [1, 0] {
+        pool.show_earth(&mut words, &layout, 32);
+        for row in 0..LINES {
+            let written = words[layout.pool_line(row) + TO_EARTH] != 0;
+            assert_eq!(written, half == 0 || row >= LINES / 2, "riga {row}");
+        }
+    }
 }
 
 #[test]

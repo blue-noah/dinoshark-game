@@ -1305,8 +1305,10 @@ impl Day {
         };
         let moment = light::moment(simulation.day_progress(), self.night);
         if free || self.night > 0 {
-            // L'acqua cambia luce dopo tutto il resto: una cosa per quadro.
-            if self.lighting.is_none() && self.moment == Some(moment) || self.moment.is_none() {
+            // L'acqua e la terra cambiano luce dopo tutto il resto: una cosa per quadro. Di notte il
+            // dinoshark dorme, e c'è tempo per farle insieme.
+            let settled = self.lighting.is_none() && self.moment == Some(moment);
+            if settled || self.night > 0 || self.moment.is_none() {
                 self.pool.light(&MOMENTS, moment);
             }
             self.light(copper, layout, moment);

@@ -424,6 +424,13 @@ impl List {
         at
     }
 
+    /// I colori dal numero `first` in poi, uno per posto di `places`, che dice dove stanno.
+    fn colours(&mut self, first: usize, places: &mut [u16]) {
+        for (index, at) in places.iter_mut().enumerate() {
+            *at = place(self.colour(first + index, 0));
+        }
+    }
+
     /// I colori della fascia `band` nella sua tavolozza; restituisce dove stanno.
     fn palette(&mut self, band: usize) -> [u16; BAND_COLOURS] {
         let first = SLOT_COLOURS[band % 2];
@@ -456,9 +463,17 @@ impl List {
             }
             layout.sky[at] = place(self.colour(0, 0));
             // Finita la finestra, la fascia di prima non si vede più: la sua tavolozza prende i
-            // colori della fascia dopo.
-            if let Some((band, true)) = window.filter(|(band, _)| band + 1 < BANDS.len()) {
-                layout.background[band + 1] = self.palette(band + 1);
+            // colori della fascia dopo. In una riga ce ne sta metà: tutti insieme farebbero cambiare il
+            // cielo della riga dopo a metà schermo.
+            for (half, line) in [at, at - 1].into_iter().enumerate() {
+                if let Some((band, true)) = self::window(line)
+                    && let Some(colours) = layout.background.get_mut(band + 1)
+                {
+                    let (first, size) = (SLOT_COLOURS[(band + 1) % 2], BAND_COLOURS.div_ceil(2));
+                    if let Some(part) = colours.chunks_mut(size).nth(half) {
+                        self.colours(first + half * size, part);
+                    }
+                }
             }
         }
     }
