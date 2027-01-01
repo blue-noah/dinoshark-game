@@ -530,7 +530,6 @@ fn mix_tones(planes: &mut [background::Plane]) -> Result<(), String> {
     let colours: Vec<Colour> = water.values().copied().chain([0x45_A3B1]).collect();
     dither::clouds(&mut clouds.image);
     dither::clouds(&mut islands.image);
-    dither::hills(&mut islands.image);
     dither::sea(&mut sea.image, &water);
     dither::sand(&mut dunes.image, &colours);
     dither::sea(&mut dunes.image, &water);

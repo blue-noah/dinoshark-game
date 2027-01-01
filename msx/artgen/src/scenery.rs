@@ -27,8 +27,8 @@ const CLOUD_DEPTH: usize = 64;
 
 /// Le colline si perdono nella foschia verso l'acqua: quanto prendono del colore dell'orizzonte in
 /// cima e in fondo, e tra quali righe.
-const ISLAND_TONES: usize = 6;
-const ISLAND_HAZE: [u32; 2] = [56, 176];
+const ISLAND_TONES: usize = 2;
+const ISLAND_HAZE: [u32; 2] = [64, 112];
 const ISLAND_LINES: [usize; 2] = [112, 155];
 
 /// Il mare: dalla foschia dell'orizzonte al verde profondo, e più chiaro dove tocca la sabbia.
@@ -109,9 +109,11 @@ impl Painter {
             let [far, near] = SEA_HAZE;
             return Some((along(&SEA_STOPS, part), mix(far, near, as_part(part))));
         }
-        if self.areas[plane]
-            .get(&colour)
-            .is_none_or(|area| *area < FLAT)
+        // Le isole hanno i loro toni, anche piccoli: la foschia le vela tutte allo stesso modo.
+        if plane != ISLANDS
+            && self.areas[plane]
+                .get(&colour)
+                .is_none_or(|area| *area < FLAT)
         {
             return Some((colour, haze));
         }

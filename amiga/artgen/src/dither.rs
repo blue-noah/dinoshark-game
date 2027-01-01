@@ -58,25 +58,6 @@ pub fn clouds(image: &mut Image) {
     });
 }
 
-/// Le colline vicine e quelle lontane, e il colore che prendono nella foschia, in fondo.
-const HILLS: [(Colour, Colour); 3] = [
-    (0x9B_B5B6, 0xB2_C9C8),
-    (0xAE_CCC6, 0xCA_DDD1),
-    (0xAF_CDC6, 0xCA_DDD1),
-];
-/// Le righe tra cui entra la foschia.
-const HAZE_LINES: [usize; 2] = [122, 156];
-
-/// Le colline di `image` si perdono nella foschia verso l'acqua.
-pub fn hills(image: &mut Image) {
-    let [first, last] = HAZE_LINES;
-    repaint(image, |x, y, one| {
-        let (near, far) = HILLS.into_iter().find(|(near, _)| *near == one)?;
-        let at = ratio(y.saturating_sub(first), last - first);
-        Some(shade(&[near, far], at, (x, y)))
-    });
-}
-
 /// I colori di base del mare con la riga in cui ognuno è puro: in mezzo si mescolano.
 const SEA: [(usize, Colour); 9] = [
     (157, 0xB9_E3D6),
