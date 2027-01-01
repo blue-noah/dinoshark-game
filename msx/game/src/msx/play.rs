@@ -10,7 +10,7 @@ use core::ptr::{addr_of, addr_of_mut};
 use dinoshark_core::{Difficulty, Event, Horizontal, Intent, Simulation};
 
 use super::assets::{self, CREATURES, DINOSHARK_SET, HEAVEN, SCENERY, SIGNS};
-use super::call::{sound_play, sound_start};
+use super::call::{fm_find, sound_play, sound_start, tune_play};
 use super::cast::{self, GHOST};
 use super::controls::{self, Presses};
 use super::scene::Scene;
@@ -33,6 +33,8 @@ const DAY_STEPS: u8 = 32;
 /// Se il suono è spento, per `sound.s`.
 #[unsafe(no_mangle)]
 static mut MUTED: u8 = 0;
+/// Se c'è l'MSX-MUSIC, lo YM2413.
+static mut MUSIC_CHIP: u8 = 0;
 /// La giornata, lo schermo e gli sprite: ce n'è uno solo, e a un indirizzo fisso costano meno.
 /// Il loro primo valore lo scrive [`run`]: all'avvio ogni variabile statica è a zero, qualunque cosa ci sia
 /// scritto qui.
@@ -64,6 +66,23 @@ pub fn theme() {
     }
 }
 
+/// La musica del giorno (ADR 0087), in sottofondo: con l'FM dell'MSX-MUSIC, o con i primi due canali del PSG.
+fn begin_tune() {
+    // SAFETY: scritta una volta sola, all'avvio.
+    let list = if unsafe { addr_of!(MUSIC_CHIP).read() } == 0 {
+        assets::DAY_PSG
+    } else {
+        assets::DAY_FM
+    };
+    // SAFETY: una lista di `artgen`, tutta in un banco.
+    unsafe { tune_play(list.bank, list.address) };
+}
+
+fn end_tune() {
+    // SAFETY: senza lista la musica smette.
+    unsafe { tune_play(0, 0) };
+}
+
 /// Tace.
 pub fn hush() {
     for channel in 0..3 {
@@ -81,6 +100,7 @@ pub fn run() -> ! {
     assets::CELLS.load(assets::CELLS_PAGE);
     // SAFETY: il PSG, e gli unici riferimenti a queste variabili, in una funzione che non finisce.
     let (day, scene, show) = unsafe {
+        MUSIC_CHIP = fm_find();
         sound_start();
         (
             &mut *addr_of_mut!(DAY),
@@ -168,6 +188,7 @@ fn live(
     show.draw(simulation, scene, 0);
     vdp::wait_after(vdp::frames());
     vdp::screen_on(true);
+    begin_tune();
     note(marks::GAME);
 
     let mut presses = Presses::new();
@@ -198,6 +219,7 @@ fn live(
             toggle_sound();
         }
         if fresh & controls::BACK != 0 {
+            end_tune();
             return false;
         }
         if simulation.day_over() {
@@ -347,6 +369,10 @@ impl Show {
 
     /// Il suono e il segno di ciò che è successo.
     fn react(&mut self, event: Event, simulation: &Simulation) {
+        if event == Event::ReachedBed {
+            // La sera è della ninna nanna; la musica torna la mattina.
+            end_tune();
+        }
         if let Some(tune) = sound::of(event) {
             play(tune);
         }

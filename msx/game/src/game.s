@@ -13,6 +13,7 @@
 	.globl	_FRAMES
 	.globl	code_bank
 	.globl	sound_step
+	.globl	tune_step
 
 	.area	_BSS
 rom_bank:
@@ -289,6 +290,7 @@ serve::
 2$:	ld	a, #1			; le note stanno nei primi banchi, e sotto può esserci un altro
 	ld	(0x7000), a
 	call	sound_step
+	call	tune_step
 	ld	a, (code_bank)
 	ld	(0x7000), a
 	ret

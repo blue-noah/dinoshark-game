@@ -359,6 +359,17 @@ impl Decodable for Tone {
     }
 }
 
+/// Per quanti secondi ancora un suono copre la musica del giorno.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq)]
+pub struct Covered(f32);
+
+impl Covered {
+    #[must_use]
+    pub fn is_covered(self) -> bool {
+        self.0 > 0.0
+    }
+}
+
 /// I suoni calcolati all'avvio, nell'ordine di [`Cue::ALL`].
 #[derive(Resource, Debug, Default)]
 pub struct Sounds(pub Vec<Handle<Tone>>);
@@ -387,6 +398,7 @@ impl Plugin for SoundPlugin {
             app.init_asset::<Tone>();
         }
         app.init_resource::<Sounds>()
+            .init_resource::<Covered>()
             .init_resource::<Preferences>()
             .init_resource::<TitleScreen>()
             .add_message::<Chime>()
@@ -395,6 +407,7 @@ impl Plugin for SoundPlugin {
                 Update,
                 (
                     hush.run_if(resource_changed::<Preferences>),
+                    uncover,
                     play_sounds,
                     play_music,
                 )
@@ -410,8 +423,13 @@ fn prepare_sounds(mut sounds: ResMut<Sounds>, mut tones: ResMut<Assets<Tone>>) {
         .collect();
 }
 
+fn uncover(time: Res<Time>, mut covered: ResMut<Covered>) {
+    covered.0 = (covered.0 - time.delta_secs()).max(0.0);
+}
+
 fn play_sounds(
     mut commands: Commands,
+    mut covered: ResMut<Covered>,
     sounds: Res<Sounds>,
     preferences: Res<Preferences>,
     mut events: MessageReader<DayEvent>,
@@ -424,7 +442,10 @@ fn play_sounds(
         .chain(plates.read().map(|_| Cue::Plate))
         .chain(chimes.read().map(|Chime(cue)| *cue));
     // Senza suono i fatti si leggono lo stesso, se no suonerebbero tutti insieme riaccendendolo.
-    for tone in cues.filter_map(|cue| sounds.of(cue).filter(|_| !preferences.0.muted)) {
+    let tones = cues.filter_map(|cue| sounds.of(cue).map(|tone| (cue, tone)));
+    for (cue, tone) in tones.filter(|_| !preferences.0.muted) {
+        let ends = cue.notes().into_iter().map(|note| note.start + note.length);
+        covered.0 = ends.fold(covered.0, f32::max);
         commands.spawn((AudioPlayer(tone), PlaybackSettings::DESPAWN));
     }
 }

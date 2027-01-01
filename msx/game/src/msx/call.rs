@@ -137,4 +137,12 @@ mod game {
         /// Le note di un canale, dal prossimo quadro; senza note tace.
         sound_play = "_sound_play" (channel: u8 => a, notes: *const crate::sound::Note => de)
     }
+    routine! {
+        /// 1 se c'è l'MSX-MUSIC; se è una cartuccia la accende. Con il BIOS in pagina 0.
+        fm_find = "_fm_find" ()
+    }
+    routine! {
+        /// La musica del giorno, dal banco e dall'indirizzo della sua lista; con il banco 0 smette.
+        tune_play = "_tune_play" (bank: u8 => a, list: u16 => de)
+    }
 }

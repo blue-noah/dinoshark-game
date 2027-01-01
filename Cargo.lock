@@ -2479,11 +2479,16 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "dinoshark_core",
+ "dinoshark_tune",
  "png",
  "resvg",
  "serde",
  "web-sys",
 ]
+
+[[package]]
+name = "dinoshark_tune"
+version = "0.1.0"
 
 [[package]]
 name = "dispatch"
