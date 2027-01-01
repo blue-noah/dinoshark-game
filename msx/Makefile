@@ -26,6 +26,8 @@ MACHINE ?= C-BIOS_MSX2+_V9968
 MACHINE_V9958 ?= C-BIOS_MSX2+
 MACHINE_50 ?= C-BIOS_MSX2+_EU_V9968
 MACHINE_88 ?= $(MACHINE_V9958) -ext HRA_V9968
+# Un MSX2 senza l'MSX-MUSIC: la musica del giorno la suona il PSG.
+MACHINE_PSG ?= C-BIOS_MSX2 -ext HRA_V9968
 # Le prove non hanno suono: con lo schermo del Mac bloccato openMSX aspetterebbe CoreAudio per sempre.
 SILENT := SDL_AUDIODRIVER=dummy
 
@@ -98,12 +100,12 @@ play: game
 
 # $(1) il nome della prova, $(2) quante volte alzare la difficoltà, $(3) la macchina.
 GAME_RUN = $(SILENT) RUN=$(1) HARDER=$(2) $(OPENMSX) -machine $(3) -carta $(ROM) -romtype ASCII16 -script tools/game.tcl
-DAYS := easy normal hard fifty cartridge
+DAYS := easy normal hard fifty cartridge plain
 game-check: game
 	@mkdir -p $(BUILD)/shots
 	@$(call GAME_RUN,easy,0,$(MACHINE)) & $(call GAME_RUN,normal,1,$(MACHINE)) & $(call GAME_RUN,hard,2,$(MACHINE)) & \
 	$(call GAME_RUN,fifty,0,$(MACHINE_50)) & $(call GAME_RUN,cartridge,0,$(MACHINE_88)) & \
-	$(call GAME_RUN,refused,0,$(MACHINE_V9958)) & wait
+	$(call GAME_RUN,plain,0,$(MACHINE_PSG)) & $(call GAME_RUN,refused,0,$(MACHINE_V9958)) & wait
 	@for day in $(DAYS); do echo "== $$day"; cat $(BUILD)/$$day.txt; done; echo "== refused"; cat $(BUILD)/refused.txt
 	@for day in $(DAYS); do grep -q "^muto: volume 0$$" $(BUILD)/$$day.txt && grep -q "^di nuovo il titolo" $(BUILD)/$$day.txt || { echo "$$day non va" >&2; exit 1; }; done
 	@grep -q "^modo testo 1, titoli 0" $(BUILD)/refused.txt

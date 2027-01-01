@@ -1,10 +1,11 @@
-//! La musica del titolo e i suoni, dal vivo con i quattro canali di Paula (ADR 0064).
+//! La musica del titolo e del giorno e i suoni, dal vivo con i quattro canali di Paula (ADR 0064 e 0087).
 //!
 //! Niente campioni lunghi: in Chip c'è una sola onda da carillon, un giro per ogni lunghezza, e a ogni
 //! quadro si cambiano altezza e volume dei canali. Le note sono quelle del gioco (ADR 0022, ADR 0062).
 //! Le prepara il compilatore: l'A1200 di serie non ha il tempo per le divisioni.
 
 use dinoshark_core::{Event, Rainbow};
+use dinoshark_tune::{self as day, NOTES};
 
 pub const CHANNELS: usize = 4;
 /// I quadri al secondo.
@@ -226,6 +227,8 @@ struct Voice {
     /// I quadri che mancano, e quanto ognuno pesa sul volume.
     left: u32,
     fade: u32,
+    /// A quanto si ferma lo spegnimento, in 256esimi.
+    rest: u32,
 }
 
 impl Voice {
@@ -254,6 +257,7 @@ impl Voice {
             volume: note.volume,
             left: length,
             fade: (1 << 16) / length,
+            rest: 0,
         }
     }
 
@@ -264,7 +268,7 @@ impl Voice {
         }
         let period = (self.period >> 16).cast_unsigned();
         // Si spegne piano, sempre più piano verso la fine.
-        let level = (self.left * self.fade) >> 8;
+        let level = self.rest + ((self.left * self.fade) >> 8);
         let volume = (self.volume * level * level) >> 16;
         self.period += self.slide;
         self.left -= 1;
@@ -417,6 +421,100 @@ const fn score() -> [Strike; STRIKES] {
     strikes
 }
 
+/// Quanto dura la musica del giorno, in quadri.
+pub const DAY: u32 = day::frame(day::STEPS as u32, FRAMES);
+/// L'accompagnamento sta sugli ultimi due canali, uno per lato: durante il giorno i suoni prendono quelli, e
+/// melodia e basso vanno avanti, più piano.
+const ANSWER_CHANNEL: usize = 2;
+
+/// Una nota della musica del giorno: le altezze e le durate si ripetono, e stanno in due tabelle.
+#[derive(Debug, Clone, Copy)]
+struct Beat {
+    frame: u16,
+    channel: u8,
+    pitch: u8,
+    frames: u8,
+    volume: u8,
+}
+
+/// La nota più bassa e quante sono, per la tabella delle altezze.
+const LOWEST: u8 = 40;
+const PITCHES: usize = 50;
+
+static BEATS: [Beat; NOTES.len()] = beats();
+
+#[allow(clippy::cast_possible_truncation)]
+const fn beats() -> [Beat; NOTES.len()] {
+    let mut beats = [Beat {
+        frame: 0,
+        channel: 0,
+        pitch: LOWEST,
+        frames: 1,
+        volume: 0,
+    }; NOTES.len()];
+    let mut index = 0;
+    while index < NOTES.len() {
+        let note = NOTES[index];
+        // Piano: è un sottofondo, e i suoni vanno da 22 a 42.
+        let (channel, volume) = match note.voice {
+            day::Voice::Lead => (TUNE_CHANNEL, 8),
+            day::Voice::Bass => (BASS_CHANNEL, 7),
+            day::Voice::Bounce => (BASS_CHANNEL, 5),
+            day::Voice::Answer => (ANSWER_CHANNEL, 3),
+            day::Voice::Chord => (CHORD_CHANNEL, 4),
+        };
+        beats[index] = Beat {
+            frame: day::frame(note.at as u32, FRAMES) as u16,
+            channel: channel as u8,
+            pitch: note.pitch,
+            // Un ottavo sono due sedicesimi, e venti ventesimi.
+            frames: day::frame(note.length as u32, FRAMES).div_ceil(10) as u8,
+            volume,
+        };
+        index += 1;
+    }
+    beats
+}
+
+/// Ogni altezza, pronta da suonare: qui contano solo onda e periodo.
+static SCALE: [Voice; PITCHES] = {
+    let mut scale = [Voice::new(note(0, 1000, 440, 440, 0)); PITCHES];
+    let (mut index, mut semitones) = (0, LOWEST as i32 - 60);
+    while index < PITCHES {
+        let hertz = tone(semitones);
+        semitones += 1;
+        scale[index] = Voice::new(note(0, 1000, hertz, hertz, 0));
+        index += 1;
+    }
+    scale
+};
+
+/// Quanto pesa un quadro in una nota che ne dura tanti: 65536 diviso la durata.
+const LONGEST: usize = 100;
+static FADES: [u32; LONGEST] = {
+    let mut fades = [1 << 16; LONGEST];
+    let (mut index, mut frames) = (1, 1);
+    while index < LONGEST {
+        fades[index] = (1 << 16) / frames;
+        index += 1;
+        frames += 1;
+    }
+    fades
+};
+
+impl Beat {
+    fn voice(self) -> Voice {
+        Voice {
+            volume: u32::from(self.volume),
+            left: u32::from(self.frames),
+            // Così piano, una nota che si spegne del tutto sparirebbe a metà.
+            fade: FADES[usize::from(self.frames)] / 2,
+            rest: 128,
+            ..SCALE[usize::from(self.pitch - LOWEST)]
+        }
+    }
+}
+
 /// Le note in attesa dei suoni.
 const WAITING: usize = 8;
 
@@ -428,13 +526,42 @@ pub struct Band {
     second_pair: bool,
     frame: u32,
     tune: Option<Tune>,
+    /// Fino a quale quadro un suono copre la musica del giorno.
+    covered: u32,
     muted: bool,
 }
 
-#[derive(Default)]
+/// La musica che suona.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Song {
+    Title,
+    Day,
+}
+
 struct Tune {
+    song: Song,
     next: usize,
     frame: u32,
+}
+
+impl Song {
+    /// La nota numero `index`, se c'è.
+    fn strike(self, index: usize) -> Option<Strike> {
+        match self {
+            Self::Title => SCORE.get(index).copied(),
+            Self::Day => BEATS.get(index).map(|beat| {
+                let (at, channel) = (u32::from(beat.frame), usize::from(beat.channel));
+                (at, channel, beat.voice())
+            }),
+        }
+    }
+
+    const fn length(self) -> u32 {
+        match self {
+            Self::Title => TUNE,
+            Self::Day => DAY,
+        }
+    }
 }
 
 impl Band {
@@ -446,13 +573,31 @@ impl Band {
             second_pair: false,
             frame: 0,
             tune: None,
+            covered: 0,
             muted,
         }
     }
 
     /// Comincia la musica del titolo, che si ripete.
     pub fn start_tune(&mut self) {
-        self.tune = Some(Tune::default());
+        self.start(Song::Title);
+    }
+
+    /// Comincia la musica del giorno, piano, che si ripete.
+    pub fn start_day(&mut self) {
+        self.start(Song::Day);
+    }
+
+    fn start(&mut self, song: Song) {
+        self.tune = Some(Tune {
+            song,
+            next: 0,
+            frame: 0,
+        });
+    }
+
+    fn in_day(&self) -> bool {
+        matches!(&self.tune, Some(tune) if tune.song == Song::Day)
     }
 
     /// Smette la musica; le note che suonano finiscono da sole.
@@ -488,36 +633,47 @@ impl Band {
     /// Un quadro: che cosa suona ogni canale.
     pub fn step(&mut self) -> [Tone; CHANNELS] {
         if let Some(tune) = &mut self.tune {
-            while let Some((at, channel, voice)) = SCORE.get(tune.next) {
-                if *at > tune.frame {
+            let covered = self.frame < self.covered;
+            while let Some((at, channel, voice)) = tune.song.strike(tune.next) {
+                if at > tune.frame {
                     break;
                 }
                 // Spento il suono la musica va avanti in silenzio, e riaccendendolo è al suo posto.
-                if !self.muted {
-                    self.voices[*channel] = Some(*voice);
+                let taken = covered && tune.song == Song::Day && channel >= ANSWER_CHANNEL;
+                if !self.muted && !taken {
+                    self.voices[channel] = Some(voice);
                 }
                 tune.next += 1;
             }
             tune.frame += 1;
-            if tune.frame == TUNE {
+            if tune.frame == tune.song.length() {
                 (tune.frame, tune.next) = (0, 0);
             }
         }
+        let in_day = self.in_day();
         for place in &mut self.waiting {
             if let Some((_, voice)) = place.take_if(|(at, _)| *at <= self.frame) {
-                let pair = if self.second_pair { 2 } else { 0 };
+                let pair = if in_day || self.second_pair { 2 } else { 0 };
                 self.second_pair = !self.second_pair;
+                self.covered = self.covered.max(self.frame + voice.left);
                 self.voices[pair..pair + 2].fill(Some(voice));
             }
         }
+        let covered = in_day && self.frame < self.covered;
         self.frame += 1;
-        self.voices.each_mut().map(|voice| {
+        let mut tones = self.voices.each_mut().map(|voice| {
             let tone = voice.as_mut().and_then(Voice::step);
             if tone.is_none() {
                 *voice = None;
             }
             tone.unwrap_or(SILENCE)
-        })
+        });
+        if covered {
+            for tone in &mut tones[..ANSWER_CHANNEL] {
+                tone.volume = tone.volume.div_ceil(2);
+            }
+        }
+        tones
     }
 }
 

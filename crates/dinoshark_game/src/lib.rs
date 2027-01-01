@@ -12,6 +12,7 @@ pub mod bedtime;
 pub mod bridge;
 pub mod critter;
 pub mod day;
+pub mod day_music;
 pub mod daylight;
 pub mod drawing;
 pub mod feedback;
@@ -85,6 +86,7 @@ impl Plugin for GamePlugin {
         ))
         .add_plugins((
             sound::SoundPlugin,
+            day_music::DayMusicPlugin,
             sound_switch::SoundSwitchPlugin,
             title::TitlePlugin,
         ));

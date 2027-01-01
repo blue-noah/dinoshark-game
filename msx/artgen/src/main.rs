@@ -13,6 +13,7 @@ use dinoshark_amiga_beach::art::{
 };
 use dinoshark_core::{Difficulty, Food, Level, Species, Tile};
 use dinoshark_msx_artgen::cells::{Backdrop, Cells, map};
+use dinoshark_msx_artgen::music;
 use dinoshark_msx_artgen::palette::{self, Picture};
 use dinoshark_msx_artgen::sheet::{Cut, Sheet};
 use dinoshark_msx_artgen::tones;
@@ -56,6 +57,14 @@ struct Rom {
 }
 
 impl Rom {
+    /// Il prossimo pezzo, lungo `length`, comincia un banco nuovo se no starebbe a cavallo di due.
+    fn whole(&mut self, length: usize) {
+        let at = self.data.len().next_multiple_of(256);
+        if at % BANK + length > BANK {
+            self.data.resize(at.next_multiple_of(BANK), 0);
+        }
+    }
+
     fn add(&mut self, name: &str, comment: &str, bytes: &[u8]) {
         self.data.resize(self.data.len().next_multiple_of(256), 0);
         let at = self.data.len();
@@ -119,6 +128,21 @@ fn generate(folder: &Path) -> Result<(), String> {
     );
     let _ = writeln!(rom.source, "pub const MOMENTS: u8 = {};", MOMENTS.len());
     title(&mut rom)?;
+    for (name, comment, list) in [
+        (
+            "DAY_FM",
+            "La musica del giorno per l'FM dell'MSX-MUSIC.",
+            music::fm(),
+        ),
+        (
+            "DAY_PSG",
+            "La musica del giorno per due canali del PSG.",
+            music::psg(),
+        ),
+    ] {
+        rom.whole(list.len());
+        rom.add(name, comment, &list);
+    }
 
     let write = |name: &str, bytes: &[u8]| {
         std::fs::write(folder.join(name), bytes).map_err(|error| format!("{name}: {error}"))

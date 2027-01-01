@@ -15,6 +15,7 @@ version = "0.1.0"
 dependencies = [
  "dinoshark_amiga_rt",
  "dinoshark_core",
+ "dinoshark_tune",
 ]
 
 [[package]]
@@ -35,7 +36,12 @@ dependencies = [
  "dinoshark_amiga_artgen",
  "dinoshark_amiga_beach",
  "dinoshark_core",
+ "dinoshark_tune",
 ]
+
+[[package]]
+name = "dinoshark_tune"
+version = "0.1.0"
 
 [[package]]
 name = "glam"

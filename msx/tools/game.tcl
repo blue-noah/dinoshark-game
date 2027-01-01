@@ -72,6 +72,23 @@ proc shot {name} {
     screenshot -raw build/shots/$::run-$name.png
     set ::throttle off
 }
+# Che cosa suona la musica del giorno, e quante note comincia la melodia in `seconds`.
+set ::fm [lindex [lsearch -all -inline [debug list] "*MSX-MUSIC regs"] 0]
+proc melody {seconds} {
+    set notes 0
+    set before 0
+    for {set at 0} {$at < $seconds} {set at [expr {$at + 0.01}]} {
+        if {$::fm ne ""} {
+            set now [expr {[debug read $::fm 0x20] >> 4 & 1}]
+        } else {
+            set now [expr {([debug read "PSG regs" 8] & 15) > 0}]
+        }
+        if {$now && !$before} { incr notes }
+        set before $now
+        pause 0.01
+    }
+    return "$notes note, [expr {$::fm ne "" ? "FM" : "PSG"}]"
+}
 # Il volume più alto dei tre canali in `seconds`.
 proc loudest {seconds} {
     set top 0
@@ -100,6 +117,10 @@ proc day {} {
     wait_for {$::seen(1) == 1} 20
     set started [machine_info time]
     shot morning
+    say "musica: [melody 6]"
+    tap $::MUTE
+    say "musica muta: [melody 2]"
+    tap $::MUTE
     # A destra, con un salto ogni tanto: così supera tutto. A volte anche il letto: dopo un minuto torna
     # indietro camminando.
     set ticks 0
@@ -131,7 +152,7 @@ proc day {} {
     pause 1.5
     tap $::JUMP
     wait_for {$::seen(1) == 2} 20
-    say "domani"
+    say "domani: [melody 4]"
     pause 1
     tap $::BACK
     wait_for {$::seen(5) == 2} 20

@@ -810,8 +810,11 @@ impl Day {
         play: bool,
         (exec, machine): (u32, Machine),
         records: Records,
-        paula: Option<Paula>,
+        mut paula: Option<Paula>,
     ) -> Self {
+        if let Some(paula) = &mut paula {
+            paula.band.start_day();
+        }
         let (level, difficulty) = (stage.level.clone(), stage.difficulty);
         let erased = vec![false; level.foods().len()];
         let effects = Effects::new(&level);
@@ -1036,6 +1039,12 @@ impl Day {
                         self.effects.eat(self.facing_right, food.color());
                     }
                     Event::FellInPit => self.effects.rescue(),
+                    Event::ReachedBed => {
+                        // La sera è della ninna nanna; la musica torna la mattina.
+                        if let Some(paula) = &mut self.paula {
+                            paula.band.stop_tune();
+                        }
+                    }
                     _ => {}
                 }
                 if let (Some(paula), Some(cue)) = (&mut self.paula, Cue::of(event)) {
@@ -1245,6 +1254,9 @@ impl Day {
         self.effects.reset();
         self.morning = self.frames;
         self.night = 0;
+        if let Some(paula) = &mut self.paula {
+            paula.band.start_day();
+        }
         self.moment = Some(0);
         self.lighting = None;
         self.evening = None;

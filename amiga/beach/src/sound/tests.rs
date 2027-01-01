@@ -175,3 +175,58 @@ fn given_what_happens_in_a_day_when_asking_its_sound_then_only_landing_is_silent
         assert_eq!(Cue::of(event), cue);
     }
 }
+
+#[test]
+fn given_the_music_of_the_day_when_it_ends_then_it_starts_again_the_same_and_stays_quiet() {
+    let mut band = Band::new(false);
+    band.start_day();
+    for _ in 0..DAY {
+        band.step();
+    }
+
+    let second: Vec<_> = (0..DAY).map(|_| band.step()).collect();
+    let third: Vec<_> = (0..DAY).map(|_| band.step()).collect();
+
+    assert_eq!(second, third);
+    for tone in second.iter().flatten() {
+        assert!(
+            u32::from(tone.period) >= SHORTEST && tone.volume <= 8,
+            "{tone:?}"
+        );
+    }
+    // Ogni canale ha la sua parte, anche quello che risponde solo nelle pause; la prima nota è il basso in do.
+    for channel in 0..CHANNELS {
+        let heard = second.iter().filter(|tones| tones[channel].volume > 0);
+        assert!(heard.count() > DAY as usize / 10, "{channel}");
+    }
+    assert!((hertz(second[0][BASS_CHANNEL]) - 130.8).abs() < 2.0);
+}
+
+#[test]
+fn given_a_sound_during_the_day_when_playing_it_then_the_melody_goes_on_more_softly() {
+    // All'inizio del ritornello suonano tutti.
+    let chorus = day::frame(u32::from(day::CHORUS), FRAMES) + 1;
+    let (mut alone, mut covered) = (Band::new(false), Band::new(false));
+    for band in [&mut alone, &mut covered] {
+        band.start_day();
+        for _ in 0..chorus {
+            band.step();
+        }
+    }
+
+    covered.play(Cue::Push);
+    let (before, during) = (alone.step(), covered.step());
+
+    assert_eq!(during[ANSWER_CHANNEL], during[CHORD_CHANNEL]);
+    assert!(during[CHORD_CHANNEL].volume > 20);
+    for channel in [TUNE_CHANNEL, BASS_CHANNEL] {
+        assert_eq!(during[channel].period, before[channel].period);
+        assert_eq!(during[channel].volume, before[channel].volume.div_ceil(2));
+    }
+    // Finito il suono torna tutto com'era.
+    for _ in 0..50 {
+        alone.step();
+        covered.step();
+    }
+    assert!((0..200).all(|_| alone.step() == covered.step()));
+}
