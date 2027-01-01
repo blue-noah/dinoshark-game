@@ -2,6 +2,7 @@ use bevy::asset::uuid::Uuid;
 use std::marker::PhantomData;
 
 use super::*;
+use crate::svg_asset::rasterize;
 
 #[test]
 fn given_any_seed_when_scattering_it_then_the_number_is_between_zero_and_one_and_always_the_same() {
@@ -48,6 +49,17 @@ fn given_the_two_weathers_when_comparing_them_then_snow_is_thick_and_small_and_l
     let (_, turned) = flake_at(Weather::Leaves, 3, 1.0);
     let (_, later) = flake_at(Weather::Leaves, 3, 2.0);
     assert!((later - turned).abs() > 0.1);
+}
+
+#[test]
+fn given_the_snowflake_when_it_is_drawn_then_it_is_all_white() {
+    let svg = include_bytes!("../../../../assets/art/snowflake.svg");
+    let image = rasterize(svg, 2.0).unwrap();
+
+    let data = image.data.unwrap();
+    let mut seen = data.as_chunks::<4>().0.iter().filter(|pixel| pixel[3] > 40);
+    assert!(seen.clone().count() > 100);
+    assert!(seen.all(|pixel| pixel[..3].iter().all(|&channel| channel > 240)));
 }
 
 fn handle(n: u128) -> Handle<Image> {
