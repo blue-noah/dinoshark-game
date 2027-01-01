@@ -455,7 +455,7 @@ impl Show {
             let at = (pop.x - left, pop.y - top);
             if pop.what == HEART {
                 pop.y -= 2;
-                cast::put(assets::HEART[0], (at.0 + 4, at.1), 32, true, SIGNS);
+                cast::put(assets::HEART[0], (at.0 + 1, at.1 - 8), 48, true, SIGNS);
             } else if let Some(pieces) = assets::FOODS.get(usize::from(pop.what)) {
                 pop.y -= 1;
                 cast::shrunk(pieces, at, (POP - pop.left) >> 2, food_look(pop.what));
@@ -568,9 +568,9 @@ fn count(simulation: &Simulation) {
         .iter()
         .filter(|critter| !critter.demonic)
         .count();
-    cast::put(assets::BASKET[0], (56, 60), 32, true, SIGNS);
+    cast::put(assets::BASKET[0], (62, 61), 24, true, SIGNS);
     number(simulation.meal().len() as u8, (94, 68));
-    cast::put(assets::HEART[0], (140, 62), 32, true, SIGNS);
+    cast::put(assets::HEART[0], (134, 57), 48, true, SIGNS);
     number(good as u8, (184, 68));
 }
 

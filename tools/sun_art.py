@@ -4,7 +4,8 @@
 # ///
 """Disegna il sole del gioco desktop e web, dal disegno a punti (ADR 0084 e 0086).
 
-Uso: uv run tools/sun_art.py, che riscrive in assets/art i raggi, sun_rays.svg, e il viso, sun.svg e sun_wink.svg.
+Uso: uv run tools/sun_art.py, che riscrive in assets/art i raggi, sun_rays.svg, e il viso, sun.svg e sun_wink.svg,
+e in assets/art/score il sole intero che fa capolino dal cartello della sera (ADR 0089).
 Il gioco moltiplica il disegno per la luce dell'ora: qui il disco è quasi bianco, e raggi e viso sono solo più
 carichi di lui. Un punto di amiga/art/pixellab/sun/sun.png vale UNIT unità, con il sole al centro di 256.
 """
@@ -89,6 +90,18 @@ TURNING = f"""{HEAD}  <defs>
 """
 
 
+def inside(drawing: str) -> str:
+    """Il disegno senza l'intestazione e la chiusura."""
+    return drawing.removeprefix(HEAD).removesuffix("</svg>\n")
+
+
+def peeping() -> str:
+    """Il sole intero, senza alone, stretto nel riquadro."""
+    rays_only = "".join(line for line in inside(TURNING).splitlines(True) if "url(#glow)" not in line)
+    head = HEAD.replace("0 0 256 256", "64 64 128 128").replace(" Il gioco lo colora secondo l'ora.", "")
+    return f"{head}{rays_only}{inside(disc(False))}</svg>\n"
+
+
 def disc(wink: bool) -> str:
     return f"""{HEAD}  <defs>
     <radialGradient id="disc" gradientUnits="userSpaceOnUse" cx="116" cy="110" r="62">
@@ -104,5 +117,5 @@ def disc(wink: bool) -> str:
 """
 
 
-for name, drawing in (("sun_rays", TURNING), ("sun", disc(False)), ("sun_wink", disc(True))):
+for name, drawing in (("sun_rays", TURNING), ("sun", disc(False)), ("sun_wink", disc(True)), ("score/sun", peeping())):
     (ART / f"{name}.svg").write_text(drawing)

@@ -56,4 +56,4 @@ In `title/` (ADR 0063): `logo.png`, `backdrop.png` e `start.png` sono come sono 
 
 ## Il sole, la luna e gli effetti
 
-In `sun/` (ADR 0084), `moon/` ed `effects/` (ADR 0085), ognuno con il suo README.
+In `sun/` (ADR 0084), `moon/` ed `effects/` (ADR 0085) e `recap/` (ADR 0089), ognuno con il suo README.

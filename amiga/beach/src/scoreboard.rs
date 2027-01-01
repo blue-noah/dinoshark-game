@@ -33,7 +33,7 @@ const AIR: i32 = 4;
 /// Quanto è alto il cartello dei totali, quanto dista dall'altro e quanto spunta il sole.
 const TOTAL_ROWS: i32 = 48;
 const GAP: i32 = 6;
-const SUN_ROWS: i32 = 19;
+const SUN_ROWS: i32 = 21;
 /// Una figura con il suo numero: i cibi in file da sei, gli animaletti in una fila sola.
 const FOOD_CELL: (i32, i32) = (48, 34);
 const FOODS_IN_ROW: usize = 6;
@@ -48,9 +48,9 @@ const DIGIT_ROWS: i32 = 15;
 /// Il blu del cartello dei totali.
 const TOTAL_COLOUR: u8 = 13;
 /// Dove stanno le figure e i numeri dei totali.
-const BASKET_X: i32 = 28;
+const BASKET_X: i32 = 34;
 const FOODS_X: i32 = 66;
-const HEART_X: i32 = 168;
+const HEART_X: i32 = 164;
 const CRITTERS_X: i32 = 214;
 
 /// Le righe dipinte in un quadro: tutto lo schermo sono [`BANDS`] quadri, poi ci sono le figure.
@@ -63,9 +63,9 @@ pub const PIECES: usize = BANDS + 11;
 type Panel = [[[u8; 3]; PLANES]; 24];
 static DAY: Panel = panel(&DAY_PANEL);
 static TOTAL: Panel = panel(&TOTAL_PANEL);
-static SUN_WORDS: [[Word; 3]; 19] = words(&SUN);
-static HEART_WORDS: [[Word; 3]; 22] = words(&HEART);
-static BASKET_WORDS: [[Word; 2]; 29] = words(&BASKET);
+static SUN_WORDS: [[Word; 2]; 21] = words(&SUN);
+static HEART_WORDS: [[Word; 3]; 32] = words(&HEART);
+static BASKET_WORDS: [[Word; 2]; 28] = words(&BASKET);
 static STAR_WORDS: [[Word; 1]; 8] = words(&STAR);
 static DIGIT_WORDS: [[[Word; 1]; 15]; 10] = {
     let mut all = [[[[0; PLANES]; 1]; 15]; 10];
@@ -216,9 +216,9 @@ impl Board {
                 }
             }
             // Le figure si fanno in due metà: intere, sull'A1200 di serie, prendono un terzo di quadro.
-            Some(part @ 0..=1) => half(planes, (140, self.day_top - SUN_ROWS), &SUN_WORDS, part),
-            Some(part @ 2..=3) => half(planes, (BASKET_X, middle - 15), &BASKET_WORDS, part - 2),
-            Some(part @ 4..=5) => half(planes, (HEART_X, middle - 11), &HEART_WORDS, part - 4),
+            Some(part @ 0..=1) => half(planes, (144, self.day_top - SUN_ROWS), &SUN_WORDS, part),
+            Some(part @ 2..=3) => half(planes, (BASKET_X, middle - 14), &BASKET_WORDS, part - 2),
+            Some(part @ 4..=5) => half(planes, (HEART_X, middle - 16), &HEART_WORDS, part - 4),
             Some(star @ 6..=8) => {
                 let (x, y) = [(150, -14), (290, 5), (18, -15)][star - 6];
                 ink::draw(planes, to, (x, middle + y), &STAR_WORDS);

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Genera i disegni del riepilogo della sera in assets/art/score/ (ADR 0055).
 
-Le dieci cifre, il cesto dei cibi, il cuore degli animaletti, il sole e i due cartelli: quello chiaro di oggi e
-quello notturno del totale. I cartelli si allargano a qualunque misura: gli angoli, larghi 40 unità
+Le dieci cifre, il cesto dei cibi, il cuore degli animaletti e i due cartelli: quello chiaro di oggi e quello
+notturno del totale. Il sole del cartello lo disegna tools/sun_art.py. I cartelli si allargano a qualunque misura: gli angoli, larghi 40 unità
 su 256, restano interi e il resto si stira, quindi lì dentro ci sono solo tinte e linee dritte.
 Rilanciarlo dopo aver cambiato un disegno: `python3 tools/scoreboard.py`.
 """
@@ -76,90 +76,86 @@ def digit(width, path):
     return svg(width, 100, defs, body)
 
 
-def basket():
-    """Un cesto di vimini colmo: mela, banana, uva e una carota."""
-    defs = gradient("wicker", (0, 78, 0, 138), (0, "#f0bd72"), (0.6, "#d38f45"), (1, "#a5632c"))
-    defs += gradient("rim", (0, 66, 0, 84), (0, "#ffdc9a"), (1, "#d8964a"))
-    defs += glow("apple", 48, 42, 34, (0, "#ff8570"), (0.5, "#e2374a"), (1, "#a01f3e"))
-    defs += glow("grape", 0, 0, 1, (0, "#c79bff"), (0.6, "#8748d6"), (1, "#5a2a9c")).replace(
-        'gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1"', 'cx="0.35" cy="0.3" r="0.75"'
+def leaf(x, y, turn):
+    return shape(
+        "M0 0 C4 -11 17 -13 24 -8 C19 3 9 6 0 0 Z", "url(#leaf)", 4, f' transform="translate({x} {y}) rotate({turn})"'
     )
-    defs += gradient("banana", (70, 20, 100, 74), (0, "#fff08a"), (0.6, "#ffce3a"), (1, "#e09a24"))
-    defs += gradient("leaf", (0, 8, 0, 30), (0, "#8fd957"), (1, "#3f9a43"))
-    pot = "M22 78 H138 L127 128 C125 135 121 138 114 138 H46 C39 138 35 135 33 128 Z"
+
+
+def basket():
+    """Il cesto tondo scelto per le versioni a punti (ADR 0089): mela, pesca e banana nel vimini chiaro."""
+    defs = gradient("wicker", (0, 88, 0, 140), (0, "#f0bd72"), (0.6, "#d38f45"), (1, "#a5632c"))
+    defs += gradient("rim", (0, 76, 0, 98), (0, "#ffdc9a"), (1, "#d8964a"))
+    defs += glow("apple", 49, 55, 34, (0, "#ff8570"), (0.5, "#e2374a"), (1, "#a01f3e"))
+    defs += glow("peach", 90, 62, 26, (0, "#ffd3dc"), (0.55, "#f78fb0"), (1, "#d9608c"))
+    defs += gradient("banana", (96, 34, 122, 76), (0, "#fff08a"), (0.6, "#ffce3a"), (1, "#e09a24"))
+    defs += gradient("leaf", (0, -12, 0, 6), (0, "#8fd957"), (1, "#3f9a43"))
+    pot = "M27 88 C28 116 36 139 56 139 H104 C124 139 132 116 133 88 Z"
     defs += f'    <clipPath id="pot"><path d="{pot}"/></clipPath>\n'
-    handle = "M30 76 C30 -8 130 -8 130 76"
+    handle = "M33 86 C28 -17 132 -17 127 86"
     body = stroke(handle, INK, 17) + stroke(handle, "#d8964a", 8)
     body += stroke(handle, "#ffdc9a", 3, ' stroke-dasharray="7 9"')
-    body += shape("M88 14 C98 26 100 50 82 80 L62 80 C76 62 84 38 78 18 Z", "url(#banana)")
-    for x, y in ((104, 52), (120, 54), (97, 66), (112, 68), (126, 69)):
-        body += (
-            f'  <circle cx="{x}" cy="{y}" r="10.5" fill="url(#grape)" stroke="{INK}" stroke-width="4.5"/>\n'
-            f'  <circle cx="{x - 3.5}" cy="{y - 4}" r="2.4" fill="#fff" opacity="0.85"/>\n'
-        )
+    body += shape("M114 25 C118 23 123 26 123 31 C132 58 122 82 108 96 L84 96 C98 82 108 58 110 32 Z", "url(#banana)")
+    body += stroke("M117 40 C119 56 113 72 103 84", "#fff6b8", 3.5, ' opacity="0.8"')
+    body += f'  <circle cx="88" cy="69" r="16" fill="url(#peach)" stroke="{INK}" stroke-width="5"/>\n'
+    body += stroke("M85 61 C87 59 89 58 92 58", "#ffffff", 4, ' opacity="0.8"')
+    body += leaf(84, 53, -14)
     body += shape(
-        "M56 38 C66 28 82 36 81 54 C80 72 68 84 56 82 C44 84 32 72 31 54 C30 36 46 28 56 38 Z",
+        "M57 50 C66 41 81 49 80 66 C79 83 68 94 57 92 C46 94 35 83 34 66 C33 49 48 41 57 50 Z",
         "url(#apple)",
     )
-    body += stroke("M56 38 C56 31 58 27 62 23", INK, 5)
-    body += shape("M60 28 C66 16 78 16 84 20 C80 31 70 34 60 28 Z", "url(#leaf)", 4)
-    body += stroke("M40 52 C40 46 43 43 47 41", "#ffffff", 5, ' opacity="0.8"')
+    body += stroke("M57 50 C57 44 58 40 61 37", INK, 5)
+    body += leaf(59, 42, 0)
+    body += stroke("M42 64 C42 58 45 55 49 53", "#ffffff", 5, ' opacity="0.8"')
     body += shape(pot, "url(#wicker)")
     body += '  <g clip-path="url(#pot)">\n'
     for row in range(3):
-        y = 94 + 15 * row
-        for column in range(-1, 9):
-            x = 18 + 16 * column + (8 if row % 2 else 0)
+        y = 108 + 13 * row
+        for column in range(-1, 8):
+            x = 24 + 16 * column + (8 if row % 2 else 0)
             body += stroke(f"M{x} {y} q8 -7 16 0", "#8d5225", 3.4, ' opacity="0.75"')
             body += stroke(f"M{x + 2} {y - 4} q6 -5 12 0", "#ffdf9f", 2.4, ' opacity="0.65"')
     body += "  </g>\n"
-    body += shape("M20 68 H140 C147 68 147 84 140 84 H20 C13 84 13 68 20 68 Z", "url(#rim)")
-    for x in range(26, 140, 14):
-        body += stroke(f"M{x} 79 l7 -6", "#a5632c", 3, ' opacity="0.7"')
+    body += stroke(pot, INK, 5.5)
+    body += shape("M28 78 H132 C142 78 142 97 132 97 H28 C18 97 18 78 28 78 Z", "url(#rim)")
+    for x in range(30, 130, 13):
+        body += stroke(f"M{x} 91 l7 -7", "#a5632c", 3, ' opacity="0.7"')
     return svg(160, 144, defs, body)
 
 
 def heart():
-    """Un cuore contento con le alucce: gli animaletti tornati buoni."""
-    defs = glow("red", 62, 44, 80, (0, "#ffb3cb"), (0.45, "#ff6f9d"), (1, "#d43a78"))
-    defs += gradient("wing", (0, 30, 0, 84), (0, "#ffffff"), (1, "#cfdcff"))
-    wing = "M44 78 C24 84 8 74 12 64 C2 60 0 46 10 44 C6 32 18 24 28 34 C38 40 44 54 46 66 Z"
-    body = shape(wing, "url(#wing)", 5)
-    body += shape(wing, "url(#wing)", 5, ' transform="translate(160 0) scale(-1 1)"')
-    path = "M80 134 C34 104 26 78 28 58 C31 28 64 20 80 46 C96 20 129 28 132 58 C134 78 126 104 80 134 Z"
-    body += shape(path, "url(#red)")
-    body += stroke("M42 62 C42 50 48 43 56 41", "#ffffff", 7, ' opacity="0.85"')
-    for x in (66, 94):
-        body += f'  <ellipse cx="{x}" cy="74" rx="6" ry="7.5" fill="{INK}"/>\n'
-        body += f'  <circle cx="{x - 2}" cy="71" r="2.4" fill="#fff"/>\n'
-    for x in (54, 106):
-        body += f'  <ellipse cx="{x}" cy="86" rx="6.5" ry="4.5" fill="#ff3f7c" opacity="0.55"/>\n'
-    body += stroke("M70 87 Q80 98 90 87", INK, 5)
-    return svg(160, 144, defs, body)
-
-
-def sun():
-    """Il sole che fa capolino dal cartello di oggi: il viso sta nella metà di sopra."""
-    defs = glow("face", 70, 58, 62, (0, "#fff6b0"), (0.5, "#ffd84d"), (1, "#ff9f2e"))
-    defs += gradient("ray", (0, 4, 0, 40), (0, "#ffd84d"), (1, "#ff8f2b"))
+    """Il cuore che ride, con le ali e l'aureola degli animaletti tornati buoni (ADR 0089)."""
+    defs = glow("red", 60, 62, 78, (0, "#ff8a78"), (0.42, "#e2374a"), (1, "#a01f3e"))
+    defs += gradient("wing", (0, 36, 0, 104), (0, "#fffdf2"), (0.55, "#fff0cf"), (1, "#eebf86"))
+    defs += gradient("halo", (0, 14, 0, 32), (0, "#fff08a"), (1, "#f5a92c"))
+    flip = ' transform="translate(160 0) scale(-1 1)"'
     body = ""
-    for index in range(12):
-        height, half = (4, 11) if index % 2 == 0 else (14, 9)
+    for extra in ("", flip):
         body += shape(
-            f"M{80 - half} 38 Q{80 - half / 3:.1f} 22 80 {height} Q{80 + half / 3:.1f} 22 {80 + half} 38 Z",
-            "url(#ray)",
+            "M48 66 C43 50 34 38 23 38 C12 39 7 50 10 59 C3 65 4 78 13 81 C10 91 17 100 26 96 C31 103 42 100 48 88 Z",
+            "url(#wing)",
             5,
-            f' transform="rotate({30 * index} 80 80)"',
+            extra,
         )
-    body += f'  <circle cx="80" cy="80" r="45" fill="url(#face)" stroke="{INK}" stroke-width="5.5"/>\n'
-    body += stroke("M46 72 C48 58 56 49 67 45", "#ffffff", 6, ' opacity="0.85"')
-    for x in (65, 95):
-        body += f'  <ellipse cx="{x}" cy="68" rx="5" ry="6.5" fill="{INK}"/>\n'
-        body += f'  <circle cx="{x - 1.6}" cy="65.5" r="2" fill="#fff"/>\n'
-    for x in (54, 106):
-        body += f'  <ellipse cx="{x}" cy="78" rx="6" ry="4" fill="#ff6a3c" opacity="0.55"/>\n'
-    body += stroke("M72 78 Q80 87 88 78", INK, 4.5)
-    return svg(160, 160, defs, body)
+        body += stroke("M13 60 C18 59 24 61 28 65", "#d99a5c", 3.4, extra)
+        body += stroke("M16 80 C21 78 26 78 31 80", "#d99a5c", 3.4, extra)
+    body += f'  <ellipse cx="80" cy="22" rx="21" ry="7.5" fill="none" stroke="{INK}" stroke-width="13"/>\n'
+    body += '  <ellipse cx="80" cy="22" rx="21" ry="7.5" fill="none" stroke="url(#halo)" stroke-width="5.5"/>\n'
+    path = "M80 137 C50 116 33 96 34 72 C36 46 66 41 80 60 C94 41 124 46 126 72 C127 96 110 116 80 137 Z"
+    body += shape(path, "url(#red)")
+    body += stroke("M46 74 C46 63 51 57 60 55", "#ffc2a8", 6.5, ' opacity="0.9"')
+    body += stroke("M102 56 C106 56 109 58 111 60", "#ffc2a8", 4.5, ' opacity="0.7"')
+    # Il viso guarda un poco a destra, come nel disegno a punti.
+    for x in (71, 102):
+        body += stroke(f"M{x - 7} 81 Q{x} 66 {x + 7} 81", INK, 5)
+    for x in (60, 112):
+        body += f'  <ellipse cx="{x}" cy="91" rx="6.5" ry="4.5" fill="#ff9ab4" opacity="0.8"/>\n'
+    mouth = "M77 89 H97 C98 102 93 109 87 109 C81 109 76 102 77 89 Z"
+    defs += f'    <clipPath id="mouth"><path d="{mouth}"/></clipPath>\n'
+    body += shape(mouth, "#5c1630", 4)
+    body += '  <ellipse cx="87" cy="106" rx="8" ry="6" fill="#ff8fa8" clip-path="url(#mouth)"/>\n'
+    body += stroke(mouth, INK, 4)
+    return svg(160, 144, defs, body)
 
 
 def star(x, y, r, color, opacity=1):
@@ -212,7 +208,7 @@ def total():
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     drawings = {f"digit_{index}": digit(*one) for index, one in enumerate(DIGITS)}
-    drawings |= {"basket": basket(), "heart": heart(), "sun": sun(), "today": today(), "total": total()}
+    drawings |= {"basket": basket(), "heart": heart(), "today": today(), "total": total()}
     for name, text in drawings.items():
         (OUT / f"{name}.svg").write_text(text)
     print(f"{len(drawings)} disegni in {OUT}")
