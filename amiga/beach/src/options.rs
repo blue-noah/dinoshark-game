@@ -25,10 +25,18 @@ pub enum Feature {
     Sky,
     /// Le nuvole mosse dal vento.
     Clouds,
+    /// Il riflesso sul mare che luccica a ogni quadro: se no si muove piano.
+    Glitter,
 }
 
 impl Feature {
-    pub const ALL: [Self; 4] = [Self::Foods, Self::Water, Self::Sky, Self::Clouds];
+    pub const ALL: [Self; 5] = [
+        Self::Foods,
+        Self::Water,
+        Self::Sky,
+        Self::Clouds,
+        Self::Glitter,
+    ];
 
     /// Il nome nel salvataggio.
     const fn key(self) -> &'static str {
@@ -37,6 +45,7 @@ impl Feature {
             Self::Water => "amiga-water",
             Self::Sky => "amiga-sky",
             Self::Clouds => "amiga-clouds",
+            Self::Glitter => "amiga-glitter",
         }
     }
 
@@ -46,6 +55,7 @@ impl Feature {
             Self::Water => "RIPPLING WATER",
             Self::Sky => "SUN, MOON AND STARS",
             Self::Clouds => "DRIFTING CLOUDS",
+            Self::Glitter => "SPARKLING SEA",
         }
     }
 }
@@ -59,7 +69,7 @@ impl Choices {
     #[must_use]
     pub fn on(self, feature: Feature, machine: Machine) -> bool {
         self.0[feature as usize].unwrap_or(match feature {
-            Feature::Foods => machine.is_reference(),
+            Feature::Foods | Feature::Glitter => machine.is_reference(),
             _ => true,
         })
     }
@@ -339,7 +349,7 @@ const PANEL_SIZE: (usize, usize) = (288, 186);
 const LEFT: usize = 36;
 const MACHINE_TOP: usize = 52;
 const ENTRIES_TOP: usize = 70;
-const PITCH: usize = 20;
+const PITCH: usize = 18;
 const COST_TOP: usize = 206;
 const BUSIEST_LEFT: usize = 116;
 const LOST_LEFT: usize = 228;
