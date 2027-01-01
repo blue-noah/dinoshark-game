@@ -14,5 +14,44 @@ pub const fn is_reference(processor: u16, fast: u32) -> bool {
     processor & FAST_PROCESSORS != 0 && fast >= ENOUGH_FAST
 }
 
+/// La macchina trovata all'avvio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Machine {
+    /// `AttnFlags` di exec.library.
+    processor: u16,
+    /// Tutta la Fast montata, in byte.
+    fast: u32,
+}
+
+impl Machine {
+    #[must_use]
+    pub const fn new(processor: u16, fast: u32) -> Self {
+        Self { processor, fast }
+    }
+
+    /// Se è almeno quella di riferimento (vedi [`is_reference`]).
+    #[must_use]
+    pub const fn is_reference(self) -> bool {
+        is_reference(self.processor, self.fast)
+    }
+
+    /// Il nome del processore: 68020, 68030, 68040 o 68060.
+    #[must_use]
+    pub const fn model(self) -> u32 {
+        match self.processor {
+            bits if bits & 1 << 7 != 0 => 68060,
+            bits if bits & 1 << 3 != 0 => 68040,
+            bits if bits & 1 << 2 != 0 => 68030,
+            _ => 68020,
+        }
+    }
+
+    /// I MB di Fast, arrotondati: il sistema ne tiene un po' per sé.
+    #[must_use]
+    pub const fn fast_megabytes(self) -> u32 {
+        (self.fast + (1 << 19)) >> 20
+    }
+}
+
 #[cfg(test)]
 mod tests;

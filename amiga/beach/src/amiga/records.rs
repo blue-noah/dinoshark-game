@@ -4,23 +4,27 @@ use dinoshark_core::{Settings, Tally};
 
 use super::disk::Disk;
 use super::paula::Paula;
+use crate::options::Choices;
 
 pub struct Records {
     disk: Option<Disk>,
     pub total: Tally,
     pub settings: Settings,
-    /// Il suono è cambiato dopo l'ultimo salvataggio.
+    /// Gli abbellimenti scelti nelle impostazioni (ADR 0074).
+    pub choices: Choices,
+    /// Il suono o gli abbellimenti sono cambiati dopo l'ultimo salvataggio.
     changed: bool,
 }
 
 impl Records {
     /// Legge il salvataggio, se c'è.
     pub fn load(disk: Option<Disk>) -> Self {
-        let (total, settings) = disk.as_ref().and_then(Disk::load).unwrap_or_default();
+        let (total, settings, choices) = disk.as_ref().and_then(Disk::load).unwrap_or_default();
         Self {
             disk,
             total,
             settings,
+            choices,
             changed: false,
         }
     }
@@ -38,15 +42,21 @@ impl Records {
         }
     }
 
+    /// Cambia gli abbellimenti.
+    pub fn choose(&mut self, choices: Choices) {
+        self.changed |= choices != self.choices;
+        self.choices = choices;
+    }
+
     /// Scrive tutto su disco, con gli altri processi accesi; `false` se non ci riesce.
     pub fn save(&mut self) -> bool {
         self.changed = false;
         self.disk
             .as_ref()
-            .is_some_and(|disk| disk.save(&self.total, self.settings))
+            .is_some_and(|disk| disk.save(&self.total, self.settings, self.choices))
     }
 
-    /// All'uscita: salva solo se il suono è cambiato, perché i conti sono già sul disco.
+    /// All'uscita: salva solo se una scelta è cambiata, perché i conti sono già sul disco.
     pub fn finish(&mut self) {
         if self.changed {
             self.save();

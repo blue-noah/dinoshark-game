@@ -23,8 +23,9 @@ use crate::gallery::{DINOSHARK_WIDTH, ROWS};
 use crate::heaven::{self, Heaven, Sky};
 use crate::joystick::{Keyboard, Launch, Stick};
 use crate::light;
-use crate::machine;
+use crate::machine::Machine;
 use crate::motion::Motion;
+use crate::options::{Cost, Facts, Feature, Foods};
 use crate::pantry::{Change, Table};
 use crate::pilot::Pilot;
 use crate::planes::Geometry;
@@ -38,6 +39,7 @@ use crate::{bed, pantry};
 
 mod disk;
 mod loader;
+mod options;
 mod paula;
 mod records;
 mod stage;
@@ -311,8 +313,8 @@ struct Picture {
     pairs: [Option<Pair>; 4],
 }
 
-/// Se la macchina è almeno quella di riferimento (ADR 0045).
-fn on_reference_machine(exec: u32) -> bool {
+/// Il processore e la memoria della macchina (ADR 0045).
+fn machine(exec: u32) -> Machine {
     // SAFETY: `AttnFlags` è un campo pubblico di ExecBase; AvailMem(d1 = requisiti) di exec.library.
     let (processor, fast) = unsafe {
         (
@@ -320,7 +322,7 @@ fn on_reference_machine(exec: u32) -> bool {
             call(exec, AVAIL_MEM, 0, MEMF_FAST | MEMF_TOTAL, 0, 0),
         )
     };
-    machine::is_reference(processor, fast)
+    Machine::new(processor, fast)
 }
 
 /// La riga di comando del programma, da dos.library; vuota se non si legge.
@@ -481,7 +483,7 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records
     );
     print(
         b"spiaggia: %ld quadri da 1/50 s sul CIA, riga piu' tarda %ld\n\0",
-        outcome.elapsed - day.saving,
+        outcome.elapsed.saturating_sub(day.saving + day.away),
         outcome.busiest,
     );
     print(
@@ -501,7 +503,7 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records
     );
     print(
         b"spiaggia: cibi animati %ld, giornate finite %ld\n\0",
-        u32::from(day.lively),
+        u32::from(day.lively()),
         day.days,
     );
     print(
@@ -514,6 +516,11 @@ fn show(exec: u32, graphics: u32, launch: Launch, level: Level, records: Records
         b"spiaggia: riga piu' tarda del riepilogo %ld, salvataggio %ld quadri\n\0",
         day.evening_busiest,
         day.saving,
+    );
+    print(
+        b"spiaggia: lavoro medio %ld centesimi di quadro, il piu' pesante %ld\n\0",
+        day.cost.average(),
+        day.cost.percent(),
     );
     if day.days > 0 { 0 } else { 5 }
 }
@@ -550,17 +557,21 @@ fn perform(
         Launch::Play(difficulty) => (difficulty, true),
         Launch::Pilot(difficulty) => (difficulty, false),
     };
-    let lively = on_reference_machine(exec);
-    let mut stage = Stage::new(exec, level, difficulty, lively).ok_or(Trouble::Memory)?;
+    let machine = machine(exec);
+    let mut stage = Stage::new(exec, level, difficulty).ok_or(Trouble::Memory)?;
     let mut takeover = Takeover::new(exec, graphics);
     let mut screen = None;
     // Si dichiara dopo la memoria in cui legge: se si esce prima, finisce prima lui.
     let mut loader = Loader::open(exec).ok_or(Trouble::Disk)?;
     // Se per la schermata manca memoria si gioca lo stesso, facile.
     if matches!(launch, Launch::Title | Launch::Watch) {
-        screen = title::Screen::new(exec, preparing, &mut loader);
+        screen = title::Screen::new(exec, machine, preparing, &mut loader);
     }
     stage.ask(&mut loader);
+    // Per ultimi, e solo se resta memoria: senza, il gioco è lo stesso.
+    if records.choices.on(Feature::Foods, machine) {
+        stage.animate(exec, &mut loader);
+    }
     let mut paula = Paula::new(exec, records.settings.muted);
     let mut pressed = None;
     if let Some(screen) = &mut screen {
@@ -595,7 +606,7 @@ fn perform(
     takeover.hold();
     // SAFETY: AvailMem(d1 = requisiti) di exec.library.
     let chip_left = unsafe { call(exec, AVAIL_MEM, 0, MEMF_CHIP, 0, 0) };
-    let day = Day::new(&mut stage, play, exec, records, paula);
+    let day = Day::new(&mut stage, play, (exec, machine), records, paula);
     let since = pressed.unwrap_or(preparing);
     // La schermata iniziale restituisce la sua memoria quando si vede il livello.
     let outcome = play_days(day, stage, takeover, screen, since);
@@ -704,10 +715,10 @@ struct Day {
     playing: bool,
     /// Si gioca e basta: il pilota automatico non parte mai.
     play: bool,
-    /// I cibi e il letto si muovono: solo sulla macchina di riferimento (ADR 0045).
-    lively: bool,
-    /// I disegni dei cibi.
+    machine: Machine,
+    /// I disegni dei cibi, e se per animarli è mancata la memoria.
     larder: Larder,
+    starved: bool,
     pacer: Pacer,
     motion: Motion,
     /// I cibi mangiati, che nei bitplane non ci sono più o stanno sparendo.
@@ -717,6 +728,8 @@ struct Day {
     facing_right: bool,
     gait: Gait,
     frames: u32,
+    /// I quadri in cui il vento ha mosso le nuvole.
+    wind: u32,
     /// I bitplane dello sfondo, in Chip.
     background: u32,
     /// I quadri passati dalla fine della giornata, che fanno scendere la notte.
@@ -745,6 +758,9 @@ struct Day {
     saved: bool,
     /// I quadri persi perché il lavoro non è finito in tempo.
     lost: u32,
+    /// Quanto è costato giocare da quando si sono chiuse le impostazioni, e i quadri passati lì dentro.
+    cost: Cost,
+    away: u32,
     /// Il riepilogo della sera: i suoi bitplane, se c'è memoria, che cosa ci va e a che punto è.
     board_planes: Option<Memory>,
     board: Option<Board>,
@@ -766,7 +782,7 @@ impl Day {
     fn new(
         stage: &mut Stage,
         play: bool,
-        exec: u32,
+        (exec, machine): (u32, Machine),
         records: Records,
         paula: Option<Paula>,
     ) -> Self {
@@ -787,7 +803,8 @@ impl Day {
             pilot: Pilot::default(),
             playing: false,
             play,
-            lively: stage.larder.moving(),
+            machine,
+            starved: stage.starved,
             larder: stage.larder.take(),
             pacer: Pacer::default(),
             erased,
@@ -796,6 +813,7 @@ impl Day {
             facing_right: true,
             gait: Gait::default(),
             frames: 0,
+            wind: 0,
             background: 0,
             night: 0,
             moment: None,
@@ -812,6 +830,8 @@ impl Day {
             saving: 0,
             saved: false,
             lost: 0,
+            cost: Cost::default(),
+            away: 0,
             board_planes: None,
             board: None,
             painted: 0,
@@ -861,6 +881,12 @@ impl Day {
             if keyboard.sound() {
                 self.records.toggle_sound(self.paula.as_mut());
             }
+            if keyboard.settings() {
+                self.settings();
+                keyboard = Keyboard::new(read_cia(CIA_A_SDR));
+                before = None;
+                continue;
+            }
             let extra = before.map_or(0, |before| {
                 (now.wrapping_sub(before) & 0x00FF_FFFF).saturating_sub(1)
             });
@@ -868,6 +894,7 @@ impl Day {
                 self.saving += extra;
             } else {
                 self.lost += extra;
+                self.cost.lost += extra;
             }
             before = Some(now);
             let ticks = self.pacer.ticks();
@@ -896,6 +923,7 @@ impl Day {
                 self.fall_asleep(copper, layout)
             };
             self.frames += 1;
+            self.wind += u32::from(self.on(Feature::Clouds));
             if !sleeping {
                 // Il pilota automatico fa vedere una giornata sola.
                 if !(self.play || self.playing) {
@@ -909,11 +937,42 @@ impl Day {
             }
             let lines = (beam_line() + FIELD_LINES - BELOW_SCREEN) % FIELD_LINES;
             busiest = busiest.max(lines);
+            self.cost.add(lines);
             if self.evening.is_some() {
                 self.evening_busiest = self.evening_busiest.max(lines);
             }
         }
         busiest
+    }
+
+    /// Se l'abbellimento `feature` è acceso.
+    fn on(&self, feature: Feature) -> bool {
+        self.records.choices.on(feature, self.machine)
+    }
+
+    /// Se i cibi e il letto si muovono.
+    fn lively(&self) -> bool {
+        self.larder.moving() && self.on(Feature::Foods)
+    }
+
+    /// Ferma il gioco e apre le impostazioni (ADR 0074). Quando si chiudono il conto di quanto costa
+    /// giocare ricomincia, così si confronta una scelta con l'altra.
+    fn settings(&mut self) {
+        let opened = frames();
+        let foods = match (self.larder.moving(), self.starved) {
+            (true, _) => Foods::Ready,
+            (false, true) => Foods::NoMemory,
+            (false, false) => Foods::NextStart,
+        };
+        let facts = Facts {
+            machine: self.machine,
+            foods,
+            cost: Some(self.cost),
+        };
+        let paula = self.paula.as_mut();
+        options::open(self.exec, self.list, paula, &mut self.records, facts);
+        self.cost = Cost::default();
+        self.away += frames().wrapping_sub(opened) & 0x00FF_FFFF;
     }
 
     /// Il gioco è fermo: chi si muoveva resta dov'è arrivato.
@@ -968,7 +1027,7 @@ impl Day {
     /// dopo [`Day::show`], prima che il pennello arrivi ai cibi. Restituisce se è sparito un morso.
     fn change_scenery(&mut self, geometry: Geometry, planes: &mut Memory) -> bool {
         let bitten = self.erase_eaten(geometry, planes);
-        if self.lively {
+        if self.lively() {
             self.animate_scenery(geometry, planes);
         }
         bitten
@@ -1158,7 +1217,7 @@ impl Day {
         };
         let (x, _) = fine_point(simulation.dinoshark().position);
         let scroll = camera(x, self.level.width());
-        let back = backdrop::fetches(scroll, self.frames);
+        let back = backdrop::fetches(scroll, self.wind);
         copper::aim(
             copper.words(),
             layout,
@@ -1172,7 +1231,7 @@ impl Day {
                 water: false,
             },
         );
-        let sky = sky(self.dawn, self.moment, simulation, self.night, self.frames);
+        let sky = self.sky(simulation);
         show_heaven(&mut self.heaven, self.background, sky, &back, 0);
         // Dietro al riepilogo l'acqua torna del colore del mattino.
         if self.dawn.is_some() {
@@ -1251,8 +1310,17 @@ impl Day {
             }
             self.light(copper, layout, moment);
         }
-        self.pool
-            .show(copper.words(), layout, self.view, self.frames);
+        let waves = self.on(Feature::Water).then_some(self.frames);
+        self.pool.show(copper.words(), layout, self.view, waves);
+    }
+
+    /// Che cosa c'è in cielo in questo quadro.
+    fn sky(&self, simulation: &Simulation) -> Sky {
+        if self.on(Feature::Sky) {
+            sky(self.dawn, self.moment, simulation, self.night, self.frames)
+        } else {
+            Sky::Empty
+        }
     }
 
     /// Calcola il prossimo quadro: lo schermo dove guarda la telecamera e gli sprite dove sono il
@@ -1279,10 +1347,10 @@ impl Day {
             front: Fetch::new(scroll),
             lift,
             background: self.background,
-            back: backdrop::fetches(scroll, self.frames),
+            back: backdrop::fetches(scroll, self.wind),
             water: self.pool.in_view(scroll),
         };
-        let sky = sky(self.dawn, self.moment, simulation, self.night, self.frames);
+        let sky = self.sky(simulation);
         // Il dinoshark, centrato su `x`, poggia l'ultima riga del disegno sulla riga sopra
         // `feet`: una coppia agganciata.
         let pose = self.gait.pose(dinoshark);

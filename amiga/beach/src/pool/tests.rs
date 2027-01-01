@@ -22,7 +22,7 @@ fn shown(moment: usize, lift: i32) -> (Vec<u16>, Layout) {
     let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, moment);
-    pool.show(&mut words, &layout, (lift, true), 0);
+    pool.show(&mut words, &layout, (lift, true), Some(0));
     (words, layout)
 }
 
@@ -106,7 +106,7 @@ fn given_a_few_frames_when_the_water_moves_then_every_line_is_renewed_and_the_gl
     pool.light(&MOMENTS, 16);
     let mut brightest = [0; 3];
     for frame in 0..72 {
-        pool.show(&mut words, &layout, (0, true), frame);
+        pool.show(&mut words, &layout, (0, true), Some(frame));
         for (pen, best) in brightest.iter_mut().enumerate() {
             let row = 24 + pen;
             let now = written(&words, &layout, row, 2) & 0xFF_0000;
@@ -146,9 +146,9 @@ fn given_the_water_out_of_sight_when_showing_it_then_the_list_waits_until_it_is_
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, 30);
     let before = words.clone();
-    pool.show(&mut words, &layout, (0, false), 1);
+    pool.show(&mut words, &layout, (0, false), Some(1));
     assert_eq!(words, before);
-    pool.show(&mut words, &layout, (0, true), 2);
+    pool.show(&mut words, &layout, (0, true), Some(2));
     for row in 0..LINES {
         let at = layout.pool_line(row);
         assert_ne!(
@@ -156,5 +156,25 @@ fn given_the_water_out_of_sight_when_showing_it_then_the_list_waits_until_it_is_
             before[at + 2..=at + HALF + 2],
             "riga {row}"
         );
+    }
+}
+
+#[test]
+fn given_still_waves_when_the_screen_or_the_light_change_then_the_list_ends_as_written_at_once() {
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let mut pool = Pool::new(&beach());
+    pool.light(&MOMENTS, 0);
+    for (moment, lift) in [(0, 0), (0, 9), (16, 9), (16, 0)] {
+        for _ in 0..BUCKETS + ROUND + 2 {
+            pool.light(&MOMENTS, moment);
+            pool.show(&mut words, &layout, (lift, true), None);
+        }
+        let (fresh, _) = shown(moment, lift);
+        assert!(words == fresh, "momento {moment}, salito di {lift}");
+        // Poi non si scrive più niente.
+        words.fill(0);
+        pool.show(&mut words, &layout, (lift, true), None);
+        assert!(words.iter().all(|word| *word == 0));
+        words = fresh;
     }
 }

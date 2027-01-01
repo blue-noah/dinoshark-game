@@ -39,6 +39,7 @@ pub mod joystick;
 pub mod light;
 pub mod machine;
 pub mod motion;
+pub mod options;
 pub mod pantry;
 pub mod pilot;
 pub mod planes;
