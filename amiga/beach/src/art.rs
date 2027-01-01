@@ -150,8 +150,8 @@ const TUFTS_UP: i32 = TUFTS as i32;
 /// Le varianti delle caselle di terra.
 const GROUND_VARIANTS: usize = drawings::GROUNDS.len() / 16;
 
-static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_VARIANTS] = {
-    let mut all = [[[[[0; 1 + PLANES]; 2]; TILE_POINTS + TUFTS]; 2]; 16 * GROUND_VARIANTS];
+static GROUND_WORDS: [[[[PlanarWord; 2]; TILE_POINTS + TUFTS]; 2]; drawings::GROUNDS.len()] = {
+    let mut all = [[[[[0; 1 + PLANES]; 2]; TILE_POINTS + TUFTS]; 2]; drawings::GROUNDS.len()];
     let mut index = 0;
     while index < all.len() {
         all[index] = variants(drawings::GROUNDS[index], 0, false);
@@ -208,13 +208,41 @@ pub fn ground_variant(x: i32, y: i32) -> usize {
     usize::from(mixed < 2) % GROUND_VARIANTS
 }
 
+/// Le cose sepolte nella terra piena, dopo le varianti (ADR 0088).
+const BURIED: usize = 16 * GROUND_VARIANTS;
+
+/// Quale si trova nella terra piena, ogni tredici colonne: una conchiglia, una lisca e qualche sasso in più.
+const FINDS: [Option<usize>; 13] = [
+    None,
+    Some(0),
+    None,
+    None,
+    Some(2),
+    None,
+    None,
+    Some(1),
+    None,
+    Some(2),
+    None,
+    None,
+    None,
+];
+
+/// Il disegno in [`drawings::GROUNDS`] della casella di terra `(x, y)`.
+fn ground_index(level: &Level, x: i32, y: i32) -> usize {
+    let open = usize::from(open_sides(level, x, y));
+    let column = x.wrapping_mul(5).wrapping_add(y).rem_euclid(13);
+    let find = FINDS[column.unsigned_abs() as usize].filter(|_| open == 0);
+    find.map_or_else(|| 16 * ground_variant(x, y) + open, |find| BURIED + find)
+}
+
 /// Il disegno della casella `(x, y)` del livello, se c'è. I cibi e il letto sono
 /// animati e si disegnano a parte: vedi [`crate::pantry`] e [`crate::bed`].
 #[must_use]
 pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
     match level.tile(x, y) {
         Tile::Solid => {
-            let index = 16 * ground_variant(x, y) + usize::from(open_sides(level, x, y));
+            let index = ground_index(level, x, y);
             // I ciuffi d'erba salgono nella casella sopra.
             Some(Stamp::new(
                 drawings::GROUNDS[index],

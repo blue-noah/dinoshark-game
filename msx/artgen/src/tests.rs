@@ -127,13 +127,17 @@ fn given_a_sheet_when_writing_it_then_every_piece_is_where_it_says() {
     sheet.cut(&block(16, 32, 7));
     let cut = sheet.cut(&block(16, 16, 9))[0];
 
-    let bytes = sheet.bytes().unwrap();
+    let below = [7; 256 * 32];
+    let bytes = sheet.bytes(&below).unwrap();
     let piece = sheet.piece(cut);
     let at = usize::from(piece.row) * 16 * 128 + usize::from(piece.column) * 8;
 
     assert_eq!(bytes.len(), BYTES);
     assert_eq!(bytes[0], 0x77);
     assert_eq!(bytes[at..at + 8], [0x99; 8]);
+    // Le caselle sotto finiscono dove cominciano le tabelle degli sprite.
+    assert_eq!(bytes[216 * 256..248 * 256], below);
+    assert!(bytes[248 * 256..].iter().all(|byte| *byte == 0));
 }
 
 #[test]
@@ -147,7 +151,7 @@ fn given_too_many_drawings_when_writing_the_sheet_then_it_says_so() {
         sheet.cut(&drawing);
     }
 
-    assert!(sheet.bytes().is_err());
+    assert!(sheet.bytes(&[]).is_err());
 }
 
 #[test]

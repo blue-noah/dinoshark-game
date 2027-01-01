@@ -89,3 +89,4 @@
 | [0085](0085-luna-ed-effetti-da-pixellab.md) | La luna dorme, e gli effetti vengono da PixelLab |
 | [0086](0086-cielo-che-vive.md) | Il sole gira e fa l'occhiolino, la luna respira |
 | [0087](0087-musica-del-giorno.md) | La musica del giorno, in sottofondo, e i suoni che la coprono |
+| [0088](0088-terra-dagli-angoli-tondi.md) | La terra dagli angoli tondi, con qualcosa di sepolto |

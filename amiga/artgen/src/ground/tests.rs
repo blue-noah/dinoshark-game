@@ -61,7 +61,7 @@ fn given_a_sheet_when_drawing_then_each_quarter_copies_its_piece() {
     let tile = ground(&sheet(), OPEN_TOP | OPEN_LEFT, 0).unwrap();
     assert_eq!(tile.len(), TILE);
     assert!(tile.iter().all(|row| row.len() == TILE));
-    assert_eq!(tile[0][0], expected(1, 1));
+    assert_eq!(tile[PIECE - 1][0], expected(1, 1));
     assert_eq!(tile[0][TILE - 1], expected(3, 1));
     assert_eq!(tile[TILE - 1][0], expected(1, 3));
     assert_eq!(tile[TILE - 1][TILE - 1], expected(3, 3));
@@ -109,4 +109,56 @@ fn given_an_open_top_when_drawing_then_only_the_first_row_of_grass_is_darker() {
 fn given_a_closed_top_when_drawing_then_the_grass_keeps_its_colour() {
     let tile = ground(&lit_sheet(), OPEN_LEFT, 0).unwrap();
     assert!(tile.iter().flatten().all(|&colour| colour == LIT_GRASS));
+}
+
+/// I punti vuoti di ogni riga, da sinistra.
+fn missing(tile: &[Vec<u8>]) -> Vec<usize> {
+    tile.iter()
+        .map(|row| row.iter().take_while(|colour| **colour == 0).count())
+        .collect()
+}
+
+#[test]
+fn given_an_upper_corner_when_drawing_then_it_is_round_with_grass_down_its_side() {
+    let tile = ground(&sheet(), OPEN_TOP | OPEN_LEFT, 0).unwrap();
+    assert_eq!(missing(&tile)[..8], [7, 5, 3, 2, 2, 1, 1, 0]);
+    assert!(missing(&tile)[8..].iter().all(|points| *points == 0));
+    for (x, bottom) in DRAPE.into_iter().enumerate() {
+        assert_eq!(tile[bottom][x], GRASS, "{x}");
+    }
+    // L'altro lato è chiuso, e resta pieno.
+    assert!(tile.iter().all(|row| row[TILE - 1] != 0));
+}
+
+#[test]
+fn given_an_island_when_drawing_then_its_two_sides_mirror_each_other_above() {
+    let all = OPEN_TOP | OPEN_RIGHT | OPEN_BOTTOM | OPEN_LEFT;
+    let tile = ground(&sheet(), all, 0).unwrap();
+    for row in &tile[..TILE - 9] {
+        let empty = |x: usize| row[x] == 0;
+        assert!((0..TILE).all(|x| empty(x) == empty(TILE - 1 - x)));
+    }
+    assert_eq!(missing(&tile)[TILE - 8..TILE - 3], [1, 1, 2, 3, 4]);
+}
+
+#[test]
+fn given_an_open_bottom_when_drawing_then_it_follows_the_stones_with_a_dark_edge() {
+    let tile = ground(&sheet(), OPEN_BOTTOM, 0).unwrap();
+    for (x, points) in BELLY.into_iter().enumerate() {
+        let empty = tile.iter().rev().take_while(|row| row[x] == 0).count();
+        assert_eq!(empty, points, "{x}");
+        assert_eq!(tile[TILE - 1 - points][x], SHADE, "{x}");
+    }
+}
+
+#[test]
+fn given_the_buried_things_when_drawing_then_they_stay_inside_and_keep_their_colours_under_water() {
+    let plain = ground(&sheet(), 0, 0).unwrap();
+    for (index, (_, _, rows)) in BURIED.into_iter().enumerate() {
+        let tile = buried(&sheet(), index).unwrap();
+        assert_ne!(tile, plain);
+        assert!(tile.iter().all(|row| row.len() == TILE));
+        // Il copper cambia questi colori dal pelo dell'acqua in giù (ADR 0070, 0078 e 0080).
+        assert!(!rows.concat().chars().any(|code| "126abce".contains(code)));
+    }
 }

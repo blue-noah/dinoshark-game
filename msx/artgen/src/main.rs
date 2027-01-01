@@ -111,11 +111,12 @@ fn generate(folder: &Path) -> Result<(), String> {
         cells.len(),
         picture.len()
     );
-    sprites(&level, &mut picture, &mut rom)?;
+    let [page, below] = cells.pages()?;
+    sprites(&level, &below, &mut picture, &mut rom)?;
     rom.add(
         "CELLS",
         "Le caselle: una pagina intera, e la lunghezza 0 vale 65536.",
-        &cells.page()?,
+        &page,
     );
     let palettes: Vec<u8> = (0..MOMENTS.len())
         .flat_map(|index| palette::bytes(&picture.at(index)))
@@ -208,7 +209,12 @@ fn codes<'a>(rows: impl IntoIterator<Item = &'a &'static str>) -> Vec<Vec<u8>> {
     clippy::too_many_lines,
     reason = "un elenco, un gruppo di disegni dopo l'altro"
 )]
-fn sprites(level: &Level, picture: &mut Picture, rom: &mut Rom) -> Result<(), String> {
+fn sprites(
+    level: &Level,
+    below: &[u8],
+    picture: &mut Picture,
+    rom: &mut Rom,
+) -> Result<(), String> {
     let mut sheet = Sheet::default();
     let mut groups: Vec<(&str, &str, Vec<Vec<Cut>>)> = Vec::new();
 
@@ -396,7 +402,7 @@ fn sprites(level: &Level, picture: &mut Picture, rom: &mut Rom) -> Result<(), St
     rom.add(
         "SHEET",
         "I disegni degli sprite: 64 KB, e la lunghezza 0 vale 65536.",
-        &sheet.bytes()?,
+        &sheet.bytes(below)?,
     );
     Ok(())
 }

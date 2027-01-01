@@ -7,8 +7,8 @@
 /// Le strisce per riga, e le righe da 16 punti: due fogli da 32 KB.
 const ACROSS: usize = 16;
 const DOWN: usize = 32;
-/// L'ultima riga del secondo foglio resta libera: ci stanno le due tabelle degli sprite.
-const USABLE: usize = DOWN - 1;
+/// In fondo al secondo foglio ci sono una fila di caselle, alta quattro righe, e le due tabelle degli sprite.
+const USABLE: usize = DOWN - 5;
 pub const BYTES: usize = DOWN * 16 * 128;
 
 /// Un pezzo di un disegno.
@@ -118,12 +118,12 @@ impl Sheet {
         }
     }
 
-    /// I byte del foglio.
+    /// I byte del foglio, con sotto la fila di caselle `below`.
     ///
     /// # Errors
     ///
     /// Se le strisce non ci stanno.
-    pub fn bytes(&self) -> Result<Vec<u8>, String> {
+    pub fn bytes(&self, below: &[u8]) -> Result<Vec<u8>, String> {
         if self.rows() > USABLE {
             return Err(format!(
                 "il foglio ha {} righe, e ne stanno {USABLE}",
@@ -131,6 +131,8 @@ impl Sheet {
             ));
         }
         let mut out = vec![0; BYTES];
+        let at = USABLE * 16 * 128;
+        out[at..at + below.len()].copy_from_slice(below);
         let first = self.tall.len().div_ceil(ACROSS) * 2;
         let tall = self
             .tall

@@ -15,8 +15,9 @@ use crate::scenery::{Painter, earth, water_colour};
 pub const SIDE: usize = TILE.unsigned_abs() as usize;
 /// Le righe di caselle del livello: 256 punti, quanto una pagina della VRAM.
 pub const ROWS: usize = 8;
-/// Le caselle che stanno in una pagina.
-pub const MOST: usize = 64;
+/// Le caselle che stanno in una pagina, e quelle in tutto: l'ultima fila sta sotto gli sprite (ADR 0088).
+pub const PAGE: usize = 64;
+pub const MOST: usize = PAGE + 8;
 /// Nessuna casella.
 pub const NONE: u8 = 0xFF;
 
@@ -52,27 +53,25 @@ impl Cells {
         self.0.is_empty()
     }
 
-    /// La pagina della VRAM con le caselle, otto per riga.
+    /// La pagina della VRAM con le caselle, otto per riga, e la fila che va sotto gli sprite.
     ///
     /// # Errors
     ///
     /// Se sono più di [`MOST`].
-    pub fn page(&self) -> Result<Vec<u8>, String> {
+    pub fn pages(&self) -> Result<[Vec<u8>; 2], String> {
         if self.len() > MOST {
-            return Err(format!(
-                "{} caselle, e nella pagina ne stanno {MOST}",
-                self.len()
-            ));
+            return Err(format!("{} caselle, e ne stanno {MOST}", self.len()));
         }
-        let mut page = vec![0; 256 * 256];
+        let mut lines = vec![0; 256 * SIDE * MOST / 8];
         for (index, cell) in self.0.iter().enumerate() {
             let (left, top) = (index % 8 * SIDE, index / 8 * SIDE);
             for (row, points) in cell.as_chunks::<SIDE>().0.iter().enumerate() {
                 let at = (top + row) * 256 + left;
-                page[at..at + SIDE].copy_from_slice(points);
+                lines[at..at + SIDE].copy_from_slice(points);
             }
         }
-        Ok(page)
+        let below = lines.split_off(256 * SIDE * PAGE / 8);
+        Ok([lines, below])
     }
 }
 

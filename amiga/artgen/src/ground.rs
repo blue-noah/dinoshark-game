@@ -61,6 +61,76 @@ const STONES: (usize, usize) = (7, 7);
 /// è di un tono più scura, un contorno colorato che la stacca dallo sfondo (ADR 0069).
 const GRASS: u8 = 7;
 const LIT_GRASS: u8 = 8;
+/// La terra in ombra, il bordo di sotto.
+const SHADE: u8 = 2;
+
+/// Gli angoli tondi: quanti punti mancano di lato in ogni riga, dal bordo verso l'interno (ADR 0088).
+const TOP_CORNER: [usize; 7] = [7, 5, 3, 2, 2, 1, 1];
+const BOTTOM_CORNER: [usize; 8] = [9, 7, 5, 4, 3, 2, 1, 1];
+/// Fino a quale riga scende l'erba girando intorno all'angolo, per ogni colonna dal lato.
+const DRAPE: [usize; 8] = [12, 14, 13, 10, 11, 8, 7, 6];
+/// Il fondo delle piattaforme segue i sassi: quanti punti mancano in ogni colonna.
+const BELLY: [usize; TILE] = [
+    1, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 1, 2, 1, 1, 0, 0, 0, 0, 1, 2, 2, 1,
+];
+
+/// Le cose sepolte nella terra piena: dove comincia il disegno, e le sue righe. Sotto il pelo dell'acqua il
+/// copper cambia i colori 1, 2, 6, a, b, c ed e: qui non si usano.
+pub const BURIED: [(usize, usize, &[&str]); 3] = [
+    // Una conchiglia, con un sassolino.
+    (
+        8,
+        7,
+        &[
+            "....ff9ff.......",
+            "..ff9f9f9ff.....",
+            ".f9f9f9f9f9f....",
+            ".f9f9f9f9f9f....",
+            "..9f9f9f9f9.....",
+            "..39f9f9f93.....",
+            "...39f9f93...54.",
+            "....3fff3....443",
+            "...3f999f3....3.",
+            "....33333.......",
+        ],
+    ),
+    // La lisca di un pesce.
+    (
+        5,
+        9,
+        &[
+            "......f.f.f......ff...",
+            ".fff..f.f.f.f...ff....",
+            "ffffff.f.f.f.f.ff.....",
+            "f3ffffffffffffff......",
+            "ffffff.f.f.f.f.ff.....",
+            ".fff..f.f.f.f...ff....",
+            "......f.f.f......ff...",
+        ],
+    ),
+    // Sassi di misure diverse.
+    (
+        3,
+        4,
+        &[
+            ".....................45...",
+            "....................4554..",
+            "...555..............3443..",
+            "..455544.............33...",
+            ".34554444.................",
+            ".34444443.................",
+            "..3444433.................",
+            "...33333..................",
+            "..........................",
+            "..........................",
+            "...............55.........",
+            "..............4554........",
+            "....54.......344443.......",
+            "....443......334433.......",
+            ".....3........3333........",
+        ],
+    ),
+];
 
 /// La casella di terra con i lati liberi `open` e la variante `variant`, dal foglio `sheet`: 32 ×
 /// 32 punti, `0` trasparente e da `1` i colori di [`PALETTE`].
@@ -86,7 +156,68 @@ pub fn ground(sheet: &Image, open: usize, variant: usize) -> Result<Vec<Vec<u8>>
             }
         }
     }
+    shape(&mut out, open);
     Ok(out)
+}
+
+/// La casella di terra piena con dentro la cosa `index` di [`BURIED`].
+///
+/// # Errors
+///
+/// Come [`ground`].
+pub fn buried(sheet: &Image, index: usize) -> Result<Vec<Vec<u8>>, String> {
+    let mut out = ground(sheet, 0, 0)?;
+    let (left, top, rows) = BURIED[index];
+    for (y, row) in rows.iter().enumerate() {
+        for (x, code) in row.chars().enumerate() {
+            if let Some(colour) = code.to_digit(16) {
+                out[top + y][left + x] = u8::try_from(colour).unwrap_or(0);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Smussa gli angoli tra due lati liberi, con l'erba che scende di lato, e segue i sassi sul fondo.
+fn shape(tile: &mut [Vec<u8>], open: usize) {
+    let sides = [(OPEN_LEFT, false), (OPEN_RIGHT, true)];
+    for (_, mirrored) in sides.into_iter().filter(|(side, _)| open & side != 0) {
+        let at = |x: usize| if mirrored { TILE - 1 - x } else { x };
+        if open & OPEN_TOP != 0 {
+            for (x, bottom) in DRAPE.into_iter().enumerate() {
+                for (y, row) in tile.iter_mut().enumerate().take(bottom + 1) {
+                    let edge = TOP_CORNER.get(y).copied().unwrap_or(0);
+                    row[at(x)] = if x < edge {
+                        0
+                    } else if x == edge || y == 0 || y + 2 >= bottom {
+                        GRASS
+                    } else {
+                        LIT_GRASS
+                    };
+                }
+            }
+        }
+        if open & OPEN_BOTTOM != 0 {
+            for (up, missing) in BOTTOM_CORNER.into_iter().enumerate() {
+                let row = &mut tile[TILE - 1 - up];
+                for x in 0..missing {
+                    row[at(x)] = 0;
+                }
+                row[at(missing)] = SHADE;
+            }
+        }
+    }
+    if open & OPEN_BOTTOM != 0 {
+        for (x, missing) in BELLY.into_iter().enumerate() {
+            for row in &mut tile[TILE - missing..] {
+                row[x] = 0;
+            }
+            let last = &mut tile[TILE - 1 - missing][x];
+            if *last != 0 {
+                *last = SHADE;
+            }
+        }
+    }
 }
 
 /// La casella del foglio, `(colonna, riga)`, per il quarto `(quarter_x, quarter_y)` della casella
