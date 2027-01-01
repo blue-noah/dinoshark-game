@@ -112,11 +112,9 @@ impl Simulation {
     /// indietro.
     fn advance_time(&mut self) {
         let x = self.dinoshark.position.x;
-        self.farthest = if self.road() < Fixed::ZERO {
-            self.farthest.min(x)
-        } else {
-            self.farthest.max(x)
-        };
+        if (x - self.farthest).direction() == self.road().direction() {
+            self.farthest = x;
+        }
     }
 
     /// La strada dalla partenza al letto, o alla fine del livello: negativa se il letto è indietro.
@@ -175,7 +173,10 @@ impl Simulation {
     /// Un animaletto normale è solido: cadendoci sopra si rimbalza piano, di lato lo si spinge.
     fn meet_critters(&mut self, height_before: Fixed, events: &mut Vec<Event>) {
         let mut from = 0;
-        while let Some(index) = self.next_neighbour(from) {
+        for _ in 0..self.critters.len() {
+            let Some(index) = self.next_neighbour(from) else {
+                break;
+            };
             self.meet_critter(index, height_before, events);
             from = index + 1;
         }
@@ -184,7 +185,7 @@ impl Simulation {
     /// Il primo animaletto da `from` in poi nella colonna del dinoshark o in una accanto.
     fn next_neighbour(&self, from: usize) -> Option<usize> {
         let west = self.dinoshark.position.x.tile() - 1;
-        let mut critters = self.critters.get(from..)?.iter();
+        let mut critters = self.critters.get(from..).unwrap_or_default().iter();
         let found =
             critters.position(|critter| (critter.position.x.tile() - west).cast_unsigned() <= 2)?;
         Some(from + found)
@@ -263,10 +264,12 @@ impl Simulation {
     /// Tiene da parte i cibi che il corpo, con il margine intorno, può toccare dalla colonna `column`: gli
     /// altri non si guardano finché il dinoshark non ci arriva.
     fn look_for_foods(&mut self, column: i32) {
-        let margin = (self.tuning.body_size.x.half() + self.tuning.food_reach).floor() + 1;
+        let reach = self.tuning.body_size.x.half() + self.tuning.food_reach;
+        let first = (Fixed::from_int(column) - reach).floor();
+        let last = (Fixed::from_int(column + 1) + reach).floor();
         self.near_foods.clear();
         for (index, (tile, _)) in self.level.foods().iter().enumerate() {
-            if (tile.x - column).abs() <= margin && !self.eaten[index] {
+            if (first..=last).contains(&tile.x) {
                 self.near_foods.push(index);
             }
         }
@@ -576,6 +579,30 @@ mod tests {
     }
 
     #[test]
+    fn given_a_long_reach_when_a_food_is_two_tiles_away_then_the_dinoshark_reaches_it() {
+        let tuning = Tuning {
+            food_reach: Fixed::ratio(3, 2),
+            ..Tuning::default()
+        };
+        let mut simulation = Simulation::new(Level::from_ascii("S.*\n###").unwrap(), tuning);
+
+        let events = simulation.step(Intent::default());
+
+        assert_eq!(ate(&events).len(), 1);
+    }
+
+    #[test]
+    fn given_a_food_in_the_column_of_the_dinoshark_when_it_wakes_up_under_it_then_it_eats_it() {
+        let mut simulation = simulation("*..\nS..\n###");
+
+        let eaten = (0..30)
+            .flat_map(|_| simulation.step(jump()))
+            .any(|event| matches!(event, Event::Ate(_)));
+
+        assert!(eaten);
+    }
+
+    #[test]
     fn given_several_foods_when_the_dinoshark_eats_them_then_the_meal_keeps_the_order() {
         let mut simulation = simulation("S..*..*.\n########");
 
@@ -751,6 +778,20 @@ mod tests {
     }
 
     #[test]
+    fn given_any_column_of_the_level_when_a_critter_is_there_then_the_dinoshark_still_meets_it() {
+        for start in ["S", ".S", "..S", "..........S"] {
+            let width = start.len() + 2;
+            let mut simulation = simulation(&format!("{start}G.\n{}", "#".repeat(width)));
+
+            let met = (0..60)
+                .flat_map(|_| simulation.step(right()))
+                .any(|event| event == Event::Pushed);
+
+            assert!(met, "{start}");
+        }
+    }
+
+    #[test]
     fn given_a_demonic_critter_ahead_when_the_dinoshark_walks_into_it_then_it_is_pushed_back_and_the_critter_walks_away()
      {
         let mut simulation = simulation("S...L....\n#########");
@@ -821,6 +862,23 @@ mod tests {
         assert!(critter.position.x - CRITTER_SIZE.x.half() >= fx(1.0));
         assert!(dinoshark.position.x - critter.position.x >= gap(&simulation) - Fixed::from_raw(8));
         assert_eq!(dinoshark.velocity.x, Fixed::ZERO);
+    }
+
+    #[test]
+    fn given_a_purified_critter_on_each_side_when_a_step_runs_then_both_are_pushed_away() {
+        let mut simulation = simulation(".G.S.G.\n#######");
+        let x = simulation.dinoshark.position.x;
+        let beside = [x - Fixed::HALF, x + Fixed::HALF];
+        for (critter, x) in simulation.critters.iter_mut().zip(beside) {
+            critter.purify();
+            critter.position.x = x;
+        }
+
+        simulation.step(Intent::default());
+
+        let [left, right] = [0, 1].map(|index| simulation.critters[index].position.x);
+        assert!(x - left > Fixed::ratio(3, 5), "{}", x - left);
+        assert!(right - x > Fixed::ratio(3, 5), "{}", right - x);
     }
 
     #[test]

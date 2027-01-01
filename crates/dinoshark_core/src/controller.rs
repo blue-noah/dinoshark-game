@@ -100,6 +100,8 @@ pub(crate) struct Steps {
     air_acceleration: Fixed,
     gravity: Fixed,
     apex_gravity: Fixed,
+    /// Il quadrato di [`Tuning::bed_slow_distance`].
+    bed_slow_squared: Fixed,
 }
 
 impl Steps {
@@ -109,6 +111,7 @@ impl Steps {
             air_acceleration: tuning.air_acceleration.per_tick(),
             gravity: tuning.gravity.per_tick(),
             apex_gravity: (tuning.gravity * tuning.apex_gravity_multiplier).per_tick(),
+            bed_slow_squared: tuning.bed_slow_distance.squared(),
         }
     }
 }
@@ -191,7 +194,6 @@ impl Dinoshark {
         self.position + FixedVec2::new(Fixed::ZERO, body.y.half())
     }
 
-    /// Il centro del corpo è sopra una casella di questo tipo.
     /// Il centro del corpo è sul letto.
     fn is_in_bed(&mut self, level: &Level, body: FixedVec2) -> bool {
         let center = self.center(body);
@@ -247,7 +249,7 @@ impl Dinoshark {
         };
         if !out_of_control {
             // Vicino al letto il dinoshark rallenta: la giornata finisce con calma.
-            let top_speed = if self.is_near_bed(level, tuning) {
+            let top_speed = if self.is_near_bed(level, tuning, steps) {
                 tuning.bed_walk_speed
             } else {
                 tuning.run_speed
@@ -279,7 +281,8 @@ impl Dinoshark {
         }
 
         // A terra la gravità la annulla il pavimento: se sotto i piedi non è cambiato niente non serve rifarla.
-        let resting = was_grounded && self.grounded && self.velocity.y == Fixed::ZERO;
+        // Chi è a terra non ha velocità verticale: un salto, un rimbalzo e una spinta lo staccano.
+        let resting = was_grounded && self.grounded;
         move_horizontally(self, level, tuning.body_size);
         let footing = columns_under(self.position.x, tuning.body_size);
         if !(resting && self.memory.footing == Some(footing)) {
@@ -305,13 +308,13 @@ impl Dinoshark {
         moves
     }
 
-    /// Il letto è a meno di [`Tuning::bed_slow_distance`]. La distanza costa tre moltiplicazioni: si calcola
+    /// Il letto è a meno di [`Tuning::bed_slow_distance`]. La distanza costa delle moltiplicazioni: si calcola
     /// solo nelle colonne intorno al letto.
-    fn is_near_bed(&self, level: &Level, tuning: &Tuning) -> bool {
+    fn is_near_bed(&self, level: &Level, tuning: &Tuning, steps: &Steps) -> bool {
         level.bed().is_some_and(|bed| {
             let columns = i32::from(bed.x.tile().abs_diff(self.position.x.tile()));
             columns <= tuning.bed_slow_distance.floor() + 1
-                && bed.distance_squared(self.position) < tuning.bed_slow_distance.squared()
+                && bed.distance_squared(self.position) < steps.bed_slow_squared
         })
     }
 

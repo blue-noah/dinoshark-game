@@ -146,10 +146,17 @@ impl Fixed {
         self.0 as u16
     }
 
-    /// Il quadrato, per confrontare distanze senza radici.
+    /// Il quadrato, per confrontare distanze senza radici. È lo stesso di `self * self`, ma le caselle intere
+    /// e la frazione si moltiplicano a parte: bastano 32 bit, e allo Z80 un prodotto a 64 costa 5 ms.
     #[must_use]
-    pub fn squared(self) -> Self {
-        self * self
+    #[allow(clippy::cast_possible_wrap, reason = "come il prodotto, se non ci sta")]
+    pub const fn squared(self) -> Self {
+        let raw = self.0.unsigned_abs();
+        let (whole, part) = (raw >> FRACTION_BITS, raw & 0xFFFF);
+        let twice = (whole * part).wrapping_mul(2);
+        let squares =
+            ((whole * whole) << FRACTION_BITS).wrapping_add((part * part) >> FRACTION_BITS);
+        Self(squares.wrapping_add(twice) as i32)
     }
 
     /// Il punto a metà fra due numeri.
@@ -169,7 +176,8 @@ impl Fixed {
     reason = "si prendono i byte uno a uno"
 )]
 const fn sixtieth(value: u32) -> Option<i32> {
-    const LARGEST_REST: usize = 59 * 16 + 255;
+    /// Un byte, più i 16 di ognuno dei riporti, che sono al più 20.
+    const LARGEST_REST: usize = 575;
     /// I sessantesimi di un resto, quattro valori per posto.
     const PARTS: [u8; LARGEST_REST / 4 + 1] = {
         let mut parts = [0; LARGEST_REST / 4 + 1];

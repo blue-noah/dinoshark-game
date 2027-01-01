@@ -825,6 +825,34 @@ fn given_a_bed_ahead_when_the_dinoshark_gets_close_then_it_slows_down_to_go_to_b
 }
 
 #[test]
+fn given_a_dinoshark_in_bed_when_it_stays_there_then_every_step_says_so() {
+    let level = level("SB\n##");
+    let (dinoshark, _) = step_until(settled(&level), right(), &level, |_, events| {
+        events.contains(&Event::ReachedBed)
+    });
+
+    let (_, events) = run(dinoshark, repeat(still(), 3), &level);
+
+    assert_eq!(count(&events, Event::ReachedBed), 3);
+}
+
+#[test]
+fn given_the_bed_three_columns_away_but_near_enough_when_walking_then_the_dinoshark_slows_down() {
+    let level = level("S...........B\n#############");
+    let tuning = Tuning {
+        bed_slow_distance: fx(2.6),
+        ..Tuning::default()
+    };
+    let bed = level.bed().unwrap();
+    let mut dinoshark = Dinoshark::new(FixedVec2::new(bed.x - fx(2.55), bed.y));
+    dinoshark.velocity.x = tuning.run_speed;
+
+    let (next, _) = step(&dinoshark, right(), &level, &tuning);
+
+    assert!(next.velocity.x < tuning.run_speed);
+}
+
+#[test]
 fn given_a_push_when_counting_the_ticks_then_control_and_shield_come_back_exactly_on_time() {
     let tuning = Tuning::default();
     let mut dinoshark = Dinoshark::new(FixedVec2::ZERO);

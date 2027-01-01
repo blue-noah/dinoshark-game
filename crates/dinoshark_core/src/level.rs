@@ -350,7 +350,6 @@ impl Level {
     }
 }
 
-/// I livelli sono piccoli: le dimensioni stanno sempre in un `i32`.
 /// Il numero della piattaforma di ogni casella di `tiles`, righe di `width` caselle ([`Level::same_platform`]).
 fn number_platforms(tiles: &[Tile], width: usize) -> Vec<u8> {
     let mut numbers = vec![0; tiles.len()];
@@ -381,6 +380,7 @@ fn number_platforms(tiles: &[Tile], width: usize) -> Vec<u8> {
     numbers
 }
 
+/// I livelli sono piccoli: le dimensioni stanno sempre in un `i32`.
 fn to_i32(value: usize) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
@@ -665,6 +665,16 @@ S.....
         assert_eq!(level.platform_of(IVec2::new(0, 5)), [] as [IVec2; 0]);
         assert_eq!(level.platform_of(IVec2::new(0, -1)), [] as [IVec2; 0]);
         assert_eq!(level.platform_of(IVec2::new(6, 0)), [] as [IVec2; 0]);
+    }
+
+    #[test]
+    fn given_two_legs_that_join_when_comparing_tiles_then_a_third_platform_stays_apart() {
+        let level = Level::from_ascii("S......\n###....\n#.#.###").unwrap();
+        let same = |a, b| level.same_platform(IVec2::from(a), IVec2::from(b));
+
+        assert!(same((0, 0), (2, 0)));
+        assert!(!same((0, 0), (4, 0)));
+        assert!(!same((2, 1), (6, 0)));
     }
 
     #[test]

@@ -131,7 +131,7 @@ pub struct Critter {
 /// Quanti passi di `stride` verso `direction` un bordo, a `fraction` dall'inizio della sua casella, fa
 /// senza uscirne.
 fn steps_in_column(fraction: u16, direction: i32, stride: Fixed) -> u16 {
-    let room = if direction < 0 {
+    let room = if direction == -1 {
         fraction
     } else {
         u16::MAX - fraction

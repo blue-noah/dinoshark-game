@@ -176,6 +176,17 @@ fn given_sixty_units_or_more_when_taking_a_sixtieth_by_hand_then_it_declines() {
 }
 
 #[test]
+fn given_any_number_when_squaring_it_then_it_is_the_product_by_itself() {
+    for raw in (-12_000_000..12_000_000)
+        .step_by(997)
+        .chain([i32::MAX, -i32::MAX, 65_535, 65_536])
+    {
+        let value = Fixed::from_raw(raw);
+        assert_eq!(value.squared(), value * value, "{raw}");
+    }
+}
+
+#[test]
 fn given_a_direction_when_turning_a_number_toward_it_then_it_is_their_product() {
     for raw in [-70_000, 0, 5] {
         let value = Fixed::from_raw(raw);
