@@ -528,6 +528,21 @@ fn given_the_first_world_when_the_dinoshark_stands_by_its_door_then_it_is_inside
 }
 
 #[test]
+fn given_a_phone_when_the_first_world_is_finished_then_its_star_is_clear_of_the_map_button() {
+    let small = Screen {
+        size: Vec2::new(667.0, 375.0),
+        ..PLAIN
+    };
+    for screen in [small, PHONE] {
+        let star = look(MapPart::Star(0), &open_on(2), Progress::default(), &screen);
+        let between =
+            (star.center.y - star.size / 2.0) - (screen.map_button().y + MAP_BUTTON_SIZE / 2.0);
+
+        assert!(between >= -1.0, "{screen:?}: {between}");
+    }
+}
+
+#[test]
 fn given_the_map_open_when_drawing_it_then_only_the_dinoshark_is_wider_than_tall() {
     let (mut app, window) = app();
 

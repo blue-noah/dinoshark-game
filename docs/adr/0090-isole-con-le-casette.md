@@ -14,6 +14,7 @@ Le isole della mappa (ADR 0020) erano una sola sagoma grigia tinta con il colore
 - **Sono vettoriali, generate da `tools/map_art.py`**, con la terra e l'erba uguali per tutte. Le luci stanno nel disegno, quindi niente tinta né volume calcolato.
 - **Le isole sono più grandi**, fino a tre decimi dell'altezza dello schermo, perché un dito piccolo le tocchi bene.
 - **Il dinoshark sta sul prato a sinistra della porta**, non più sopra l'isola: coprirebbe la casetta. Ha le sue proporzioni vere.
+- **La stellina dei mondi finiti sta accanto alla casetta**, e il sentiero passa un po' sotto la metà dello schermo: su un telefono, più in alto, finirebbero contro il pulsante della mappa.
 
 ## Conseguenze
 

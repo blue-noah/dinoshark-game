@@ -123,7 +123,8 @@ pub fn island_size(screen: &Screen) -> f32 {
 #[allow(clippy::cast_precision_loss, reason = "i mondi sono sette")]
 pub fn island(screen: &Screen, world: u32) -> Vec2 {
     let middle = (screen.safe.top + screen.size.y - screen.safe.bottom) / 2.0;
-    let rise = if world.is_multiple_of(2) { -0.35 } else { 0.35 };
+    // Un po' sotto la metà: sopra c'è il pulsante della mappa.
+    let rise = if world.is_multiple_of(2) { -0.25 } else { 0.45 };
     Vec2::new(
         screen.safe.left + step(screen) * (world as f32 + 0.5 + MARGIN / 2.0),
         middle + rise * island_size(screen),
@@ -247,10 +248,11 @@ pub fn look(part: MapPart, map: &WorldMap, progress: Progress, screen: &Screen) 
             shown(island(screen, world), size * SELECTED_SCALE)
         }
         MapPart::Island(world) => shown(island(screen, world), size),
+        // Accanto alla casetta: più in alto, su un telefono, coprirebbe il pulsante della mappa.
         MapPart::Star(world) => Look {
             shown: has_star(progress, world),
             ..shown(
-                island(screen, world) - Vec2::new(0.0, size * 0.6),
+                island(screen, world) - Vec2::new(0.34, 0.25) * size,
                 size * 0.3,
             )
         },
