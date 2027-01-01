@@ -48,8 +48,6 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
         art.touch_knob,
         art.touch_jump,
         art.map_button,
-        art.map_island,
-        art.map_rainbow,
         art.map_dot,
         art.basket,
         art.heart,
@@ -71,6 +69,8 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     assert_eq!(art.digits.len(), 10);
     handles.extend(art.digits.iter().cloned());
     handles.extend(art.beds.iter().cloned());
+    assert_eq!(art.map_islands.len(), 7);
+    handles.extend(art.map_islands.iter().cloned());
     handles.extend(art.frames.iter().cloned());
     let mut living = Art::default();
     let server = app.world().resource::<AssetServer>();
@@ -116,7 +116,7 @@ fn given_the_game_starting_when_the_drawings_load_then_every_one_of_them_is_a_va
     }
     assert_eq!(
         handles.len(),
-        47 + Place::ALL.len() * (16 * 2 + 2)
+        52 + Place::ALL.len() * (16 * 2 + 2)
             + Place::ALL
                 .iter()
                 .map(|place| place.layers().len() + place.ornaments().len())

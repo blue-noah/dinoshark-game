@@ -1,12 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">
-  <!-- L'isola del mondo arcobaleno, l'ultimo: con l'arcobaleno sopra. -->
-  <path d="M10 78 C10 52 44 40 80 40 C116 40 150 52 150 78 C150 100 116 112 80 112 C44 112 10 100 10 78 Z" fill="#fff7fb" stroke="#6f7790" stroke-width="5"/>
-  <g fill="none" stroke-width="7" stroke-linecap="round">
-    <path d="M28 66 A52 52 0 0 1 132 66" stroke="#f0606b"/>
-    <path d="M35 66 A45 45 0 0 1 125 66" stroke="#f08a3c"/>
-    <path d="M42 66 A38 38 0 0 1 118 66" stroke="#d9b62a"/>
-    <path d="M49 66 A31 31 0 0 1 111 66" stroke="#4fb86a"/>
-    <path d="M56 66 A24 24 0 0 1 104 66" stroke="#4a9be8"/>
-    <path d="M63 66 A17 17 0 0 1 97 66" stroke="#b072e0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 170">
+  <!-- Generato da tools/map_art.py: non modificarlo a mano. -->
+  <defs>
+    <linearGradient id="cloud" gradientUnits="userSpaceOnUse" x1="0" y1="92" x2="0" y2="158"><stop offset="0.00" stop-color="#ffffff"/><stop offset="0.50" stop-color="#e6f2ff"/><stop offset="1.00" stop-color="#a9cdf5"/></linearGradient>
+    <linearGradient id="wall" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="118"><stop offset="0.00" stop-color="#ffffff"/><stop offset="1.00" stop-color="#cfe4fb"/></linearGradient>
+    <linearGradient id="roof" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="70"><stop offset="0.00" stop-color="#d9b8f5"/><stop offset="1.00" stop-color="#a77be0"/></linearGradient>
+  </defs>
+  <path d="M43 124 V84 A41 41 0 0 1 125 84 V124" fill="none" stroke="#2b2c4a" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28 124 V84 A56 56 0 0 1 140 84 V124" fill="none" stroke="#e8364a" stroke-width="6.6"  stroke-linejoin="round"/>
+  <path d="M34 124 V84 A50 50 0 0 1 134 84 V124" fill="none" stroke="#f5861f" stroke-width="6.6"  stroke-linejoin="round"/>
+  <path d="M40 124 V84 A44 44 0 0 1 128 84 V124" fill="none" stroke="#ffce3a" stroke-width="6.6"  stroke-linejoin="round"/>
+  <path d="M46 124 V84 A38 38 0 0 1 122 84 V124" fill="none" stroke="#5dbb47" stroke-width="6.6"  stroke-linejoin="round"/>
+  <path d="M52 124 V84 A32 32 0 0 1 116 84 V124" fill="none" stroke="#4a86dc" stroke-width="6.6"  stroke-linejoin="round"/>
+  <path d="M58 124 V84 A26 26 0 0 1 110 84 V124" fill="none" stroke="#9a52dc" stroke-width="6.6"  stroke-linejoin="round"/>
+  <path d="M84 24 V10" fill="none" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M84 9 C90 5 94 12 101 8 V17 C94 21 90 14 84 18 Z" fill="#ff7f9f" stroke="#2b2c4a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M71 122 V52 H97 V122 Z" fill="url(#wall)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M66 53 L84 22 L102 53 Z" fill="url(#roof)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M81 71 V65 C81 60 87 60 87 65 V71 Z" fill="#ffe79a" stroke="#2b2c4a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M35 122 V74 H57 V122 Z" fill="url(#wall)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30 75 L46 48 L62 75 Z" fill="url(#roof)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M43 93 V87 C43 82 49 82 49 87 V93 Z" fill="#ffe79a" stroke="#2b2c4a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M111 122 V74 H133 V122 Z" fill="url(#wall)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M106 75 L122 48 L138 75 Z" fill="url(#roof)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M119 93 V87 C119 82 125 82 125 87 V93 Z" fill="#ffe79a" stroke="#2b2c4a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M54 122 V88 H62 V94 H70 V88 H78 V94 H90 V88 H98 V94 H106 V88 H114 V122 Z" fill="url(#wall)" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(84 122) scale(0.95)">
+  <path d="M-13 0 V-14 C-13 -31 13 -31 13 -14 V0 Z" fill="#a5633f" stroke="#2b2c4a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M-8.5 0 V-13 C-8.5 -24.5 8.5 -24.5 8.5 -13 V0 Z" fill="#7a4331" stroke="#2b2c4a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M-3 -2 V-19 M3 -2 V-19" fill="none" stroke="#5d2f28" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="5.4" cy="-9" rx="1.7" ry="1.7" fill="#ffd84d"/>
   </g>
+  <path d="M30 146 C14 146 9 130 19 122 C18 110 33 104 42 111 C49 104 61 106 65 114 C72 120 96 120 103 114 C107 106 119 104 126 111 C135 104 150 110 149 122 C159 130 154 146 138 146 C133 156 116 158 108 151 C101 159 82 160 76 152 C67 159 50 158 46 150 C41 152 34 151 30 146 Z" fill="url(#cloud)" stroke="#2b2c4a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28 130 C31 125 37 124 41 127 M62 138 C68 131 78 131 83 137 M110 134 C115 128 124 128 128 133" fill="none" stroke="#a9cdf5" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
