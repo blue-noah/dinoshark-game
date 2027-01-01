@@ -8,7 +8,7 @@
 
 use dinoshark_core::{Level, Pit, Tile};
 
-use crate::art::{Stamp, symbol, tile_stamp, water_stamp};
+use crate::art::{Stamp, bridge_stamp, symbol, tile_stamp, water_stamp};
 use crate::pantry::Pantry;
 use crate::view::BLOCK;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
@@ -175,7 +175,13 @@ pub fn paint_part(
     } else if part < water + tiles {
         let at = i32::try_from(part - water).unwrap_or(0);
         let (x, y) = (at % level.width(), at / level.width());
-        if let Some(stamp) = tile_stamp(level, x, y) {
+        let pit = |pit: &Pit| y == pit.top && (pit.left..pit.right).contains(&x);
+        let stamp = if level.tile(x, y) == Tile::Bridge && pits.iter().any(pit) {
+            Some(bridge_stamp(level, x, y, true))
+        } else {
+            tile_stamp(level, x, y)
+        };
+        if let Some(stamp) = stamp {
             paint_stamp(planes, geometry, x, y, stamp);
         }
     } else if part == water + tiles {

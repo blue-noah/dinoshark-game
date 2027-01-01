@@ -13,7 +13,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use dinoshark_core::Level;
+use dinoshark_core::{Level, Tile};
 
 use crate::art::{Moment, SCENERY_COLORS, halves};
 use crate::copper::Layout;
@@ -33,6 +33,12 @@ pub const RAY: usize = 1;
 pub const GLINTS: [usize; 3] = [6, 10, 11];
 /// Il colore della terra piena.
 pub const EARTH: usize = 2;
+/// Il colore delle fasce dei ponti sulle buche: una per riga, quindi ne basta uno (ADR 0080).
+pub const BOW: usize = 12;
+/// Le fasce, dall'alto: la prima riga, quante righe ha ognuna e i colori.
+const BOW_TOP: usize = 4;
+const BOW_ROWS: usize = 3;
+const BOWS: [usize; 6] = [10, 11, 12, 7, 13, 14];
 
 /// Quanto sono profonde le buche, in righe, e la riga della casella in cima dove comincia la schiuma.
 const DEPTHS: usize = 64;
@@ -140,11 +146,13 @@ static MIRRORS: [u32; MIRROR] = {
     all
 };
 
-/// Le parole di una riga nella lista del copper, dal valore del blu: blu, raggi, un riflesso e la terra, le
-/// metà alte e poi, cinque istruzioni dopo, le basse.
-const HALF: usize = 10;
+/// Le parole di una riga nella lista del copper, dal valore del blu: blu, raggi, un riflesso, la terra e il
+/// ponte, le metà alte e poi, sei istruzioni dopo, le basse.
+const HALF: usize = 12;
 /// Dal blu alla terra.
 const TO_EARTH: usize = 6;
+/// E al ponte.
+const TO_BOW: usize = 8;
 
 /// I colori dell'acqua con la luce di adesso, pronti per la lista. Le tabelle stanno nell'arena: nella pila
 /// del programma, che è di 16 KB, non c'è posto.
@@ -158,6 +166,10 @@ pub struct Pool {
     /// La terra a ogni profondità, la metà alta e la bassa; lo schermo di quanto era salito quando si è
     /// scritta, e quante metà delle righe mancano.
     soil: Vec<[u16; 2]>,
+    /// Le fasce dei ponti a ogni profondità, allo stesso modo: si scrivono insieme alla terra.
+    bows: Vec<[u16; 2]>,
+    /// Se il livello ha un ponte su una buca: senza, le fasce non servono.
+    bridged: bool,
     soil_lift: i32,
     soil_left: usize,
     /// Il momento dei colori, e quello verso cui vanno con il prossimo gruppo di righe da rifare.
@@ -187,6 +199,10 @@ impl Pool {
             shades: vec![[0; 4]; DEPTHS],
             glints: vec![[[0; 2]; LEVELS]; BUCKETS],
             soil: vec![[0; 2]; DEPTHS],
+            bows: vec![[0; 2]; DEPTHS],
+            bridged: pits
+                .iter()
+                .any(|pit| (pit.left..pit.right).any(|x| level.tile(x, pit.top) == Tile::Bridge)),
             soil_lift: 0,
             soil_left: 0,
             moment: None,
@@ -260,6 +276,11 @@ impl Pool {
             self.shades[depth] = [water.0, ray.0, water.1, ray.1];
             let (high, low) = halves(tint(SOIL[depth], moment.light));
             self.soil[depth] = [high, low];
+            let band = depth.checked_sub(BOW_TOP).map(|row| row / BOW_ROWS);
+            let pen = band.and_then(|band| BOWS.get(band));
+            let pen = pen.filter(|_| self.bridged).unwrap_or(&BOW);
+            let (high, low) = plain(*pen);
+            self.bows[depth] = [high, low];
         }
         if bucket == 0 {
             for (glint, pen) in self.glints[0].iter_mut().zip(GLINTS) {
@@ -282,6 +303,24 @@ impl Pool {
     /// vedrebbe a strisce.
     pub fn show_earth(&mut self, words: &mut [u16], layout: &Layout, lift: i32) {
         if lift != self.soil_lift {
+            // Le fasce dei ponti sono nette: se non scendono insieme al disegno si vede. Bastano le righe di
+            // prima e quelle di adesso.
+            let [from, to] = [self.soil_lift.min(lift), self.soil_lift.max(lift)]
+                .map(|lift| usize::try_from(TOP + lift).unwrap_or(0) + BOW_TOP);
+            let end = if self.bridged {
+                (to + BOW_ROWS * BOWS.len()).min(FIRST + LINES)
+            } else {
+                0
+            };
+            let top = usize::try_from(TOP + lift).unwrap_or(0);
+            for line in from.max(FIRST)..end {
+                let [high, low] = self.bows[line.saturating_sub(top).min(DEPTHS - 1)];
+                let at = layout.pool_line(line - FIRST) + TO_BOW;
+                if let Some(pen) = words.get_mut(at..=at + HALF) {
+                    pen[0] = high;
+                    pen[HALF] = low;
+                }
+            }
             self.soil_lift = lift;
             self.soil_left = 2;
         }
@@ -293,11 +332,12 @@ impl Pool {
         let first = half * (LINES / 2);
         for row in first..first + LINES / 2 {
             let depth = (FIRST + row).saturating_sub(top).min(DEPTHS - 1);
-            let [high, low] = self.soil[depth];
-            let at = layout.pool_line(row) + TO_EARTH;
-            if let Some(line) = words.get_mut(at..=at + HALF) {
-                line[0] = high;
-                line[HALF] = low;
+            let at = layout.pool_line(row);
+            for (to, [high, low]) in [(TO_EARTH, self.soil[depth]), (TO_BOW, self.bows[depth])] {
+                if let Some(line) = words.get_mut(at + to..=at + to + HALF) {
+                    line[0] = high;
+                    line[HALF] = low;
+                }
             }
         }
     }

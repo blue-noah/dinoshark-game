@@ -1,6 +1,6 @@
-//! Scrive `beach/src/art/drawings.rs` dagli SVG del gioco.
+//! Scrive `beach/src/art/drawings.rs` dai disegni in `amiga/art`.
 //!
-//! Uso: `dinoshark_amiga_artgen <cartella art degli asset> <file da scrivere>`. Serve `magick`
+//! Uso: `dinoshark_amiga_artgen <file da scrivere>`. Serve `magick`
 //! (`ImageMagick`) nel `PATH`.
 
 use std::fmt::Write as _;
@@ -8,8 +8,8 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{
-    Colour, SUPERSAMPLE, background, colours_const, creatures, declared_colours, dinoshark, dither,
-    drawing_const, ground, light, nearest, parse_pam, reduce, rows,
+    Colour, background, colours_const, creatures, dinoshark, dither, drawing_const, ground, light,
+    nearest, parse_pam, rows,
 };
 use dinoshark_core::Food;
 
@@ -31,12 +31,12 @@ const GROUND_VARIANTS: usize = 16;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [art, output] = arguments.as_slice() else {
-        eprintln!("uso: dinoshark_amiga_artgen <cartella art> <file da scrivere>");
+    let [output] = arguments.as_slice() else {
+        eprintln!("uso: dinoshark_amiga_artgen <file da scrivere>");
         return ExitCode::FAILURE;
     };
     let bitplanes = Path::new(output).with_file_name("background.bin");
-    match generate(Path::new(art), &bitplanes).and_then(|source| {
+    match generate(&bitplanes).and_then(|source| {
         std::fs::write(output, source).map_err(|error| format!("{output}: {error}"))
     }) {
         Ok(()) => ExitCode::SUCCESS,
@@ -47,9 +47,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
+fn generate(bitplanes: &Path) -> Result<String, String> {
     let mut out = String::from(
-        "//! Generato da `make art` con `amiga/artgen` dagli SVG del gioco: non modificare a mano.\n\
+        "//! Generato da `make art` con `amiga/artgen` dai disegni in `amiga/art`: non modificare a mano.\n\
          //!\n\
          //! Un carattere per punto: `.` è trasparente, `1`, `2`, ... il colore in quella posizione\n\
          //! della tavolozza del disegno.\n\n\
@@ -81,7 +81,7 @@ fn generate(art: &Path, bitplanes: &Path) -> Result<String, String> {
     }
 
     creatures_source(&mut out)?;
-    scenery(art, &mut out)?;
+    scenery(&mut out)?;
     background(bitplanes, &mut out)?;
     Ok(out)
 }
@@ -120,50 +120,9 @@ fn creatures_source(out: &mut String) -> Result<(), String> {
     Ok(())
 }
 
-/// Un disegno dello scenario: il nome della costante, l'SVG e le misure in punti.
-struct Piece {
-    name: String,
-    file: String,
-    width: usize,
-    height: usize,
-}
-
-impl Piece {
-    fn new(
-        name: impl Into<String>,
-        file: impl Into<String>,
-        (width, height): (usize, usize),
-    ) -> Self {
-        Self {
-            name: name.into(),
-            file: file.into(),
-            width,
-            height,
-        }
-    }
-}
-
 /// Le caselle della spiaggia, il ponte, il letto e i cibi, nei bitplane, tutti con i 15 colori
-/// della tavolozza scelta a mano (ADR 0035). Il ponte viene dagli SVG del gioco, ridotti su quella
-/// tavolozza.
-fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
-    let tile = (TILE, TILE);
-    let pieces = [
-        Piece::new("BRIDGE", "bridge.svg", tile),
-        Piece::new("BRIDGE_END", "bridge_end.svg", tile),
-    ];
-
-    let mut drawn: Vec<Vec<Option<Colour>>> = Vec::new();
-    for piece in &pieces {
-        let path = art.join(&piece.file);
-        let declared = declared_colours(&read(&path)?);
-        let image = rasterize(&path, piece.width, piece.height)?;
-        let points: Vec<Option<Colour>> = reduce(&image, piece.width, piece.height, &declared)
-            .into_iter()
-            .map(|point| point.map(|index| declared[index]))
-            .collect();
-        drawn.push(points);
-    }
+/// della tavolozza scelta a mano (ADR 0035).
+fn scenery(out: &mut String) -> Result<(), String> {
     let palette = ground::PALETTE;
     let _ = write!(
         out,
@@ -175,18 +134,12 @@ fn scenery(art: &Path, out: &mut String) -> Result<(), String> {
         )
     );
     grounds_source(out)?;
-    for (piece, points) in pieces.iter().zip(&drawn) {
-        let indices: Vec<Option<usize>> = points
-            .iter()
-            .map(|point| point.map(|colour| nearest(&palette, colour)))
-            .collect();
-        let comment = format!("`{}`.", piece.file);
-        let _ = write!(
-            out,
-            "\n{}",
-            drawing_const(&piece.name, &comment, &rows(&indices, piece.width))
-        );
-    }
+    let bridge = animation_source(out, "BRIDGE", "bridge/bridge.png", (TILE, TILE), 4)?;
+    let _ = write!(
+        out,
+        "\n/// Il ponte arcobaleno: la casella che si ripete e il capo sinistro, poi gli stessi per le buche (ADR 0080).\n\
+         pub const BRIDGES: [&[&str; {TILE}]; 4] = {bridge};\n"
+    );
     let list = |names: Vec<String>| {
         names
             .iter()
@@ -313,29 +266,6 @@ fn read_png(path: &Path) -> Result<dinoshark_amiga_artgen::Image, String> {
         .map_err(|error| format!("magick: {error}"))?;
     if !output.status.success() {
         return Err(format!("magick non ha letto {}", path.display()));
-    }
-    parse_pam(&output.stdout)
-}
-
-fn read(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
-}
-
-/// L'SVG rasterizzato da `ImageMagick` a [`SUPERSAMPLE`] volte `width` × `height`.
-fn rasterize(
-    path: &Path,
-    width: usize,
-    height: usize,
-) -> Result<dinoshark_amiga_artgen::Image, String> {
-    let size = format!("{}x{}!", width * SUPERSAMPLE, height * SUPERSAMPLE);
-    let output = Command::new("magick")
-        .args(["-background", "none", "-density", "288"])
-        .arg(path)
-        .args(["-resize", &size, "-depth", "8", "PAM:-"])
-        .output()
-        .map_err(|error| format!("magick: {error}"))?;
-    if !output.status.success() {
-        return Err(format!("magick non ha rasterizzato {}", path.display()));
     }
     parse_pam(&output.stdout)
 }

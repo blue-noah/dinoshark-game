@@ -10,8 +10,8 @@
 //! - **il livello** è il primo playfield, disegnato una volta sola in quattro bitplane larghi
 //!   quanto tutto il livello, e scorre spostando i puntatori dei bitplane e il ritardo fine di
 //!   `BPLCON1`;
-//! - **il dinoshark e gli animaletti** sono sprite hardware, con i disegni del gioco ridotti dagli
-//!   SVG (ADR 0029), mossi dal core vero (`dinoshark_core`): li comanda il joystick nella porta 2
+//! - **il dinoshark e gli animaletti** sono sprite hardware, con i disegni di `amiga/art`
+//!   (ADR 0029), mossi dal core vero (`dinoshark_core`): li comanda il joystick nella porta 2
 //!   (ADR 0031) o, finché nessuno lo tocca, un pilota automatico;
 //! - **il riepilogo della sera** è un secondo schermo di quattro bitplane al posto del livello, con i
 //!   conti che restano su disco (ADR 0057).

@@ -247,9 +247,9 @@ fn whole(high: u16, low: u16) -> u32 {
     })
 }
 
-/// Le parole di una riga dell'acqua e della terra: l'attesa e dieci `MOVE`; e la riga dell'acqua prima della quale il
+/// Le parole di una riga dell'acqua e della terra: l'attesa e dodici `MOVE`; e la riga dell'acqua prima della quale il
 /// contatore delle righe ricomincia da 0.
-const POOL_STEP: usize = 2 + 10 * 2;
+const POOL_STEP: usize = 2 + 12 * 2;
 #[allow(clippy::cast_sign_loss)]
 const POOL_WRAP: usize = (256 - TOP) as usize - pool::FIRST;
 /// Le righe in cui si può vedere il cielo: più giù lo coprono le dune.
@@ -671,7 +671,8 @@ impl List {
                 self.0.extend(WRAP);
             }
             self.wait(pool::FIRST + row);
-            let pens = [pool::WATER, pool::RAY, pool::GLINTS[row % 3], pool::EARTH];
+            let glint = pool::GLINTS[row % 3];
+            let pens = [pool::WATER, pool::RAY, glint, pool::EARTH, pool::BOW];
             for control in [self.1 | LOCT, self.1] {
                 for pen in pens {
                     let offset = u16::try_from(2 * pen).unwrap_or(0);

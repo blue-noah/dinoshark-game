@@ -7,7 +7,7 @@
 #   make play           gioca tu, sull'A1200 di serie: frecce, barra o joystick; Esc esce
 #   make beach-shot     la stessa, senza finestra: una schermata e un'animazione in build/beach
 #   make adf            il dischetto build/dinoshark.adf, che parte da solo
-#   make art            rifà beach/src/art/drawings.rs dagli SVG del gioco (serve ImageMagick)
+#   make art            rifà beach/src/art/drawings.rs dai disegni in art/ (serve ImageMagick)
 #
 # Servono, come per HiraHira:
 # - la nightly fissata in rust-toolchain.toml, con rust-src;
@@ -123,10 +123,10 @@ adf: beach-build
 		+ makedir S + write $(BUILD)/beach/startup-sequence S/Startup-Sequence \
 		+ write $(BUILD)/beach/dinoshark-beach dinoshark-beach + write $(BUILD)/beach/dinoshark.dat dinoshark.dat
 
-# I disegni degli sprite, ridotti dagli SVG del gioco (ADR 0029). Il file generato sta nel
+# I disegni degli sprite e dello scenario, da art/ (ADR 0029 e 0080). Il file generato sta nel
 # repository: la spiaggia si compila anche senza ImageMagick.
 art:
-	cargo run --quiet --release --manifest-path artgen/Cargo.toml -- ../assets/art beach/src/art/drawings.rs
+	cargo run --quiet --release --manifest-path artgen/Cargo.toml -- beach/src/art/drawings.rs
 	cargo fmt --manifest-path beach/Cargo.toml
 
 clean:
