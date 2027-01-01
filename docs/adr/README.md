@@ -76,3 +76,4 @@
 | [0072](0072-quadro-intero-amiga.md) | Su Amiga ogni quadro si mostra tutto insieme |
 | [0073](0073-stack-e-animaletti-amiga.md) | Su Amiga lo stack è nostro e si vedono gli animaletti più vicini |
 | [0074](0074-impostazioni-amiga.md) | Su Amiga una pagina di impostazioni dice che cosa si muove e quanto costa |
+| [0076](0076-msx2-con-il-v9968.md) | Dinoshark per MSX2++, con il V9968 e il core in Rust |

@@ -14,6 +14,7 @@ Su `dinoshark.keepcalm.fun/play/` il gioco conta le visite e i minuti di gioco, 
 
 - Desktop: `cargo run -p dinoshark`
 - Web: `trunk serve` e poi http://127.0.0.1:8080
+- MSX2++ con il V9968: `make -C msx play`, e `make -C msx game-check core-check test` per le prove; che cosa serve è scritto nel [Makefile](msx/Makefile)
 - Test con copertura: `cargo llvm-cov --workspace`
 
 Le scelte di architettura sono in [docs/adr](docs/adr/README.md). Le regole per disegnare la grafica sono nella [guida alla pixel art](docs/guida-pixel-art.md).

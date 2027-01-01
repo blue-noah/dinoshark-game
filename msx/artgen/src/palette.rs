@@ -1,0 +1,109 @@
+//! La tavolozza estesa del V9968, un momento della giornata dopo l'altro.
+//!
+//! Lo schermo e gli sprite hanno gli stessi 256 posti, a 5 bit per canale. Il cielo è una scala di
+//! [`SKY`] colori; lo sfondo e la terra hanno i colori dei disegni, tinti dalla luce come sull'Amiga (ADR
+//! 0034). Cambiare ora del giorno è mandare al VDP un'altra tavolozza: i punti non si toccano.
+
+use dinoshark_amiga_beach::art::{HORIZON_LINE, MOMENTS, Moment, SCENERY_COLORS, SPRITE_COLORS};
+use dinoshark_amiga_beach::light::{DAY_STEPS, hazy, mix, sky, tint};
+
+/// Il posto 0 è trasparente per gli sprite e per le copie del motore dei comandi.
+pub const SKY_FIRST: u8 = 1;
+pub const SKY: u8 = 32;
+/// Le stelle: di giorno hanno il colore del cielo che hanno intorno.
+pub const STARS_FIRST: u8 = SKY_FIRST + SKY;
+pub const STARS: u8 = 8;
+/// I colori dello sfondo, nell'ordine in cui si incontrano.
+pub const PICTURE_FIRST: u8 = STARS_FIRST + STARS;
+/// I gruppi da 16 degli sprite, gli ultimi: le scritte, che la luce non tinge, il sole e la luna, lo
+/// scenario, che è anche la terra dello schermo, e le creature.
+pub const SIGNS: u8 = 12;
+pub const HEAVEN: u8 = 13;
+pub const SCENERY: u8 = 14;
+pub const CREATURES: u8 = 15;
+
+/// Il gradino del cielo nella riga `line` del livello.
+#[must_use]
+pub fn sky_step(line: usize) -> u8 {
+    let horizon = HORIZON_LINE.unsigned_abs() as usize;
+    u8::try_from(line * usize::from(SKY - 1) / horizon).map_or(SKY - 1, |step| step.min(SKY - 1))
+}
+
+/// Il colore di un gradino del cielo.
+fn sky_colour(moment: Moment, step: u8) -> u32 {
+    sky(moment, i32::from(step) * HORIZON_LINE / i32::from(SKY - 1))
+}
+
+/// Le tavolozze in costruzione: i colori dello sfondo con la loro foschia.
+#[derive(Default)]
+pub struct Picture(Vec<(u32, u32)>);
+
+impl Picture {
+    /// Il posto del colore `colour` di un piano velato di `haze`.
+    ///
+    /// # Errors
+    ///
+    /// Se i colori sono troppi.
+    pub fn place(&mut self, colour: u32, haze: u32) -> Result<u8, String> {
+        let index = self
+            .0
+            .iter()
+            .position(|one| *one == (colour, haze))
+            .unwrap_or_else(|| {
+                self.0.push((colour, haze));
+                self.0.len() - 1
+            });
+        u8::try_from(index + usize::from(PICTURE_FIRST))
+            .ok()
+            .filter(|place| *place < SIGNS << 4)
+            .ok_or_else(|| "lo sfondo ha troppi colori".into())
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// La tavolozza del momento `index` di [`MOMENTS`].
+    #[must_use]
+    pub fn at(&self, index: usize) -> [u32; 256] {
+        let moment = MOMENTS[index];
+        let mut out = [0; 256];
+        for step in 0..SKY {
+            out[usize::from(SKY_FIRST + step)] = sky_colour(moment, step);
+        }
+        for star in 0..STARS {
+            let around = sky_colour(moment, star * 2);
+            let night = u32::try_from(index.saturating_sub(DAY_STEPS)).unwrap_or(0);
+            out[usize::from(STARS_FIRST + star)] = mix(around, moment.star, night * 32);
+        }
+        for (place, (colour, haze)) in self.0.iter().enumerate() {
+            out[place + usize::from(PICTURE_FIRST)] = tint(*colour, hazy(moment, *haze));
+        }
+        let set = |out: &mut [u32; 256], set: u8, colours: &[u32]| {
+            let first = usize::from(set) * 16 + 1;
+            out[first..first + colours.len()].copy_from_slice(colours);
+        };
+        let lit = |colours: [u32; 15]| colours.map(|colour| tint(colour, moment.light));
+        set(&mut out, SIGNS, &SCENERY_COLORS);
+        set(&mut out, HEAVEN, &[moment.rim, moment.disc]);
+        set(&mut out, SCENERY, &lit(SCENERY_COLORS));
+        set(&mut out, CREATURES, &lit(SPRITE_COLORS));
+        out
+    }
+}
+
+/// Tre byte per colore, rosso, verde e blu, da 0 a 31.
+#[must_use]
+pub fn bytes(palette: &[u32; 256]) -> Vec<u8> {
+    let five = |value: u32| u8::try_from(((value & 0xFF) * 31 + 127) / 255).unwrap_or(31);
+    palette
+        .iter()
+        .flat_map(|colour| [colour >> 16, colour >> 8, *colour].map(five))
+        .collect()
+}
