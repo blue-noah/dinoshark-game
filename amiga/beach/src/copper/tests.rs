@@ -20,7 +20,8 @@ fn moved(words: &[u16], register: u16) -> Option<u16> {
 fn palette(words: &[u16]) -> [u32; 256] {
     let mut colours = [0u32; 256];
     let mut control = 0;
-    for [register, value] in instructions(words) {
+    // La prima istruzione è l'attesa in cima alla lista.
+    for [register, value] in instructions(words).into_iter().skip(1) {
         if register & 1 == 1 {
             break;
         }
@@ -132,6 +133,9 @@ fn given_the_sky_when_building_the_list_then_it_waits_for_each_change_and_wraps_
     let (mut words, layout) = build(Geometry::new(10, 8), [0; 8]);
     light(&mut words, &layout, MOMENTS[0]);
     let list = instructions(&words);
+    // La lista aspetta che gli sprite siano pronti, ma finisce la testa prima che servano.
+    assert_eq!(list[0], [START << 8 | 0x07, 0xFFFE]);
+    let list = &list[1..];
 
     // Il cielo comincia con il colore 0 della prima riga: le quattro MOVE prima della prima attesa.
     let first_wait = list.iter().position(|[first, _]| first & 1 == 1).unwrap();

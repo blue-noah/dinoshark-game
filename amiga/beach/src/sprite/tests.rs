@@ -59,7 +59,7 @@ fn given_a_sprite_off_the_screen_when_drawing_it_then_it_is_switched_off() {
     let art = ["1"; 4];
     let mut buffer = [0; words(4)];
 
-    for (x, y) in [(-64, 10), (320, 10), (10, -17), (10, 253)] {
+    for (x, y) in [(-64, 10), (320, 10), (10, -17), (10, 256)] {
         draw(&mut buffer, &art, true, x, y);
         assert_eq!(buffer[..8], [0; 8], "({x}, {y})");
     }

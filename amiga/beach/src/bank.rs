@@ -225,5 +225,35 @@ pub fn move_to(words: &mut [u16], at: usize, rows: usize, (x, y): (i32, i32), at
     sprite::move_to(&mut words[at..at + sprite::words(rows)], rows, x, y, attach);
 }
 
+/// Le parole di un disegno coperte da quelle di controllo, da rimettere, e dove stavano: vedi [`crop`].
+pub type Covered = (usize, [u16; sprite::CONTROL_WORDS]);
+
+/// Come [`move_to`], anche per chi comincia troppo in alto per il chipset: allora lo sprite parte da una
+/// riga più giù, e le parole di controllo vanno al posto della riga prima, che non si vede. Restituisce
+/// dove comincia adesso, e che cosa ha coperto.
+pub fn crop(
+    words: &mut [u16],
+    at: usize,
+    rows: usize,
+    (x, y): (i32, i32),
+    attach: bool,
+) -> (usize, Option<Covered>) {
+    let skip = usize::try_from(-sprite::ABOVE - y).unwrap_or(0);
+    if skip == 0 || skip >= rows {
+        move_to(words, at, rows, (x, y), attach);
+        return (at, None);
+    }
+    let start = at + skip * sprite::ROW_WORDS;
+    let mut covered = [0; sprite::CONTROL_WORDS];
+    covered.copy_from_slice(&words[start..start + sprite::CONTROL_WORDS]);
+    move_to(words, start, rows - skip, (x, -sprite::ABOVE), attach);
+    (start, Some((start, covered)))
+}
+
+/// Rimette nel disegno quello che [`crop`] aveva coperto.
+pub fn uncover(words: &mut [u16], (at, covered): Covered) {
+    words[at..at + covered.len()].copy_from_slice(&covered);
+}
+
 #[cfg(test)]
 mod tests;

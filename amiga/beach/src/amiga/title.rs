@@ -107,6 +107,7 @@ impl Screen {
                 bank,
                 chip,
                 shown: [bank::BLANK; 8],
+                covered: [None; 8],
             },
             boat,
             twinkles,

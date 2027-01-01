@@ -88,6 +88,7 @@ impl Stage {
             bank,
             chip,
             shown: [bank::BLANK; 8],
+            covered: [None; 8],
         };
         let background = Memory::chip(exec, backdrop::BYTES)?;
         let (list, layout) = copper::build(geometry, sprites.pointers());
