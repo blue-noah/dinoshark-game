@@ -159,7 +159,7 @@ fn given_a_bubble_when_the_dinoshark_falls_in_the_water_again_then_it_pops_at_on
     app.insert_resource(Wet(true));
     tick(&mut app, 1);
 
-    assert_eq!(ages(&mut app), [BUBBLE_TICKS]);
+    assert!(ages(&mut app).is_empty(), "non resta vuota sulla sponda");
     let mut drops = app.world_mut().query::<&Drop>();
     assert_eq!(drops.iter(app.world()).count(), POP_DROPS);
 }
