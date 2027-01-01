@@ -31,6 +31,8 @@ LIVE = 1  # i posti vivi: i riflessi del mare, i fili d'erba, le righe di START
 GLINTS, MEADOW, START = LIVE, LIVE + 16, LIVE + 32
 STILL = 64  # i posti fermi, fino ai gruppi degli sprite
 LAST = 223
+# L'ordine dei punti che si mescolano tra due toni del cielo, come in artgen/src/shade.rs.
+ORDER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + 0.5) / 16
 
 
 def amiga():
@@ -49,6 +51,7 @@ a, index, true = amiga()
 table = a.live(0).astype(float)
 colours = np.where((index < 0)[..., None], true, table[a.yy, np.maximum(index, 0)])
 places = np.zeros((a.H, a.W), int)
+heaven = index == a.SKY
 for first, live in ((a.GLINTS, GLINTS), (a.MEADOW, MEADOW)):
     mine = (index >= first) & (index < first + STEPS)
     places[mine] = index[mine] - first + live
@@ -61,6 +64,7 @@ for sheet, hues in ((title, a.LETTER_HUES), (start, ["gold"] * 5)):
     fixed, owner, _, lines = sheet
     edge = ~np.isnan(fixed[..., 0])
     colours[edge], places[edge] = fixed[edge], 0
+    heaven &= ~edge & (owner < 0)
     for letter, (hue, (top, bottom)) in enumerate(zip(hues, lines)):
         for y in range(int(top), int(bottom) + 1):
             row = owner[y] == letter
@@ -122,7 +126,15 @@ for (x, y), zone in (((80, 198), labels[0]), ((220, 4), sounds[0])):
     page[y : y + zone.shape[0], x : x + zone.shape[1]], spots[y : y + zone.shape[0], x : x + zone.shape[1]] = zone, 0
 
 # I colori a 5 bit per canale, ridotti a quelli che stanno nei posti fermi.
-five = np.round(page / 255 * 31) * 255 / 31
+# Il cielo sull'Amiga cambia colore a ogni riga; qui i toni sono pochi, e i punti si mescolano.
+five = np.round(page / 255 * 31)
+soft = np.zeros((256, WIDE), bool)
+soft[:HIGH] = heaven[TOP : TOP + HIGH, LEFT : LEFT + WIDE]
+for (x, y), zone in (((80, 198), labels[0]), ((220, 4), sounds[0])):
+    soft[y : y + zone.shape[0], x : x + zone.shape[1]] = False
+mixed = np.floor(page / 255 * 31 + np.tile(ORDER, (64, WIDE // 4))[..., None])
+five[soft] = mixed[soft]
+five *= 255 / 31
 still = spots == 0
 still[212:, 128:] = False
 chosen = a.clusters(five[still], LAST - STILL + 1)
