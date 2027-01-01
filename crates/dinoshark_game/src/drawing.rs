@@ -10,6 +10,22 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use serde::{Deserialize, Serialize};
 
+/// Pixel per unità del `viewBox`: i disegni usano 128 unità per casella, quindi una casella
+/// diventa 256 pixel, nitida anche a schermo intero.
+pub const PIXELS_PER_UNIT: f32 = 2.0;
+/// I disegni sfumati non hanno bisogno di dettagli: metà dei pixel, che si caricano prima.
+pub const BLURRED_PIXELS_PER_UNIT: f32 = 1.0;
+
+/// Quanti pixel diventa un'unità di un disegno sfumato di `blur`.
+#[must_use]
+pub fn pixels_per_unit(blur: u8) -> f32 {
+    if blur == 0 {
+        PIXELS_PER_UNIT
+    } else {
+        BLURRED_PIXELS_PER_UNIT
+    }
+}
+
 /// Come preparare un disegno: quanto sfumarlo, in unità del `viewBox`. Lo sfumato si ripete ai
 /// lati, come i piani dello sfondo.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

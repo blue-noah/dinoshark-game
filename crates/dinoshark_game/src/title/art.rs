@@ -84,8 +84,9 @@ impl TitleArt {
             waves: plain("waves"),
             boat: plain("boat"),
             ground: plain("ground"),
-            palm: plain("palm"),
-            fern: plain("fern"),
+            // A pezzi, come le piante del gioco.
+            palm: load("art/living/title_palm.svg".into(), SvgSettings::default()),
+            fern: load("art/living/title_fern.svg".into(), SvgSettings::default()),
             sparkle: plain("sparkle"),
         }
     }

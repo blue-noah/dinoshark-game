@@ -317,7 +317,8 @@ fn given_the_camera_rising_in_the_mountains_when_drawing_them_then_hills_and_woo
     let lowest_back = 236.0 / UNITS_PER_TILE;
     for place in [Place::Forest, Place::Snow] {
         let layers = place.layers();
-        let back = layers[place.grove().layer];
+        let back = layers[5];
+        assert!(back.path.contains("_back.svg"));
         for far in &layers[3..5] {
             for step in 0..=32 {
                 #[allow(clippy::cast_precision_loss)]

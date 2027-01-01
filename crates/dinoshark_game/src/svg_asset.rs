@@ -10,13 +10,7 @@ use bevy::prelude::*;
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
 
-use crate::drawing::{self, SvgSettings};
-
-/// Pixel per unità del `viewBox`: i disegni usano 128 unità per casella, quindi una casella
-/// diventa 256 pixel, nitida anche a schermo intero.
-pub const PIXELS_PER_UNIT: f32 = 2.0;
-/// I disegni sfumati non hanno bisogno di dettagli: metà dei pixel, che si caricano prima.
-pub const BLURRED_PIXELS_PER_UNIT: f32 = 1.0;
+use crate::drawing::{self, BLURRED_PIXELS_PER_UNIT, PIXELS_PER_UNIT, SvgSettings};
 
 /// Perché un disegno non è diventato un'immagine.
 #[derive(Debug)]

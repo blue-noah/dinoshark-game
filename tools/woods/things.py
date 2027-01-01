@@ -1,7 +1,7 @@
 """Le cose che bosco e neve hanno in comune: la casetta, il mulino, i sassi, le file di alberi."""
 
-
 from beach.kit import WIDTH, Sheet, blob, oval, points, shape, stroke
+from rig import drifts, glimmers
 
 
 def quad(*pairs):
@@ -83,10 +83,24 @@ def cabin(sheet, snowy):
             parts.append(stroke(f"M{points([(x - 3 - 5 * step, y)])}H{x + 49 - 3.4 * step}", "#8a4f42", 0.9, 0.5))
         parts += [oval(x + dx, foot + 0.5, r, r * 0.62, tone) for dx, r, tone in
                   [(-42, 6, "#6aa45c"), (-34, 4.5, "#82b965"), (36, 7, "#6aa45c"), (46, 5, "#82b965")]]
-    # Il fumo sale piano: tre sbuffi quasi trasparenti.
-    for dx, dy, r, light in [(28, 74, 3.8, 0.6), (32, 82, 5.2, 0.42), (39, 91, 7, 0.26)]:
-        parts.append(oval(x + dx, foot - dy, r * 1.15, r, "#ffffff", light))
     sheet.add(*parts)
+
+
+# La bocca del camino, sul piano della casetta.
+CHIMNEY = (CABIN[0] + 25.5, CABIN[1] - 69)
+
+
+def living(rig, name):
+    """Il fumo del camino, a sbuffi che salgono e si allargano, e i riflessi del laghetto."""
+    rig.kind(f"{name}_SMOKE")
+    puff = rig.sheet.radial((0, "#ffffff", 0.75), (0.55, "#ffffff", 0.5), (1, "#ffffff", 0))
+    for index in range(6):
+        markup = oval(0, 0, 11, 10, puff) + oval(-5, 2, 7, 6, puff) + oval(6, 1.5, 6.5, 6, puff)
+        rig.piece(markup, (-13, -11, 14, 11), (0, 0), drifts(20 + 5 * (index % 3), -46, 7.5, index / 6, grow=(0.25, 1.15)))
+    rig.kind(f"{name}_LAKE")
+    for index, (dx, dy, half) in enumerate([(-60, 5, 20), (-8, 2, 26), (44, 6, 18), (18, 11, 16), (76, 0, 12), (-34, -3, 13), (30, -5, 15)]):
+        line = shape(f"M{dx - half} {dy}Q{dx} {dy - 1.7} {dx + half} {dy}Q{dx} {dy + 1.7} {dx - half} {dy}Z", "#ffffff", ' fill-opacity="0.9"')
+        rig.piece(line, (dx - half - 1, dy - 2, dx + half + 1, dy + 2), (dx, dy), glimmers(0.16 + 0.025 * (index % 4), index * 0.29))
 
 
 def window_glow(note):

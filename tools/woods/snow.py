@@ -5,6 +5,9 @@ import random
 
 from beach.kit import WIDTH, Profile, Sheet, blade, blob, oval, points, shape, stroke
 
+from rig import around, glimmers, sways
+from rig import drifts as falls
+
 from . import things
 from .things import CLEARING, POND, put, ridge, row, stone, symbol
 
@@ -225,14 +228,17 @@ def sparkles(sheet, profile, depths, seed, count):
                         f"Q{points([(x, y), (x - r, y)])}Q{points([(x, y), (x, y - r)])}Z", "#ffffff"))
 
 
-def straw(x, y, size, seed):
-    """Un ciuffo d'erba secca che buca la neve."""
+def living_straw(rig, x, y, size, seed):
+    """Lo stesso ciuffo, un filo per pezzo, con la spiga in cima."""
     dice = random.Random(seed)
-    parts = [oval(x, y + 1, size * 0.7, size * 0.14, SHADE)]
     for index, side in enumerate((-0.8, 0.75, -0.4, 0.38, 0.0)):
-        parts.append(blade(x + side * size * 0.14, y, side * size * 0.7, -size * dice.uniform(0.7, 1), size * 0.1, side * 2,
-                           ("#c9a97e", "#dcbf90", "#ecd6ac")[index // 2]))
-    return "".join(parts)
+        root, dx, dy = (x + side * size * 0.14, y), side * size * 0.7, -size * dice.uniform(0.7, 1)
+        tone = ("#c9a97e", "#dcbf90", "#ecd6ac")[index // 2]
+        tip = (root[0] + dx * 0.96, root[1] + dy * 0.96)
+        ear = "".join(oval(tip[0] - dx * 0.07 * step + 0.9 * (step % 2 * 2 - 1), tip[1] - dy * 0.07 * step, 1.1, 1.7, tone)
+                      for step in range(4))
+        rig.piece(blade(*root, dx, dy, size * 0.1, side * 2, tone) + ear, around([root, tip], 4), root,
+                  sways(0.07, dice.uniform(0.5, 0.8), dice.random(), 0.2))
 
 
 def snowman(sheet, x, y, size):
@@ -247,12 +253,19 @@ def snowman(sheet, x, y, size):
         oval(x, y - s * 0.66, s * 0.76, s * 0.7, ball), oval(x, y - s * 1.66, s * 0.56, s * 0.53, ball),
         shape(blob([(x - s * 0.5, y - s * 1.3), (x, y - s * 1.16), (x + s * 0.5, y - s * 1.3), (x + s * 0.46, y - s * 1.12),
                     (x, y - s * 0.98), (x - s * 0.48, y - s * 1.12)]), "#d98a8d"),
-        shape(blob([(x + s * 0.2, y - s * 1.08), (x + s * 0.4, y - s * 1.12), (x + s * 0.5, y - s * 0.62), (x + s * 0.3, y - s * 0.58)]), "#c9757c"),
         oval(x - s * 0.18, y - s * 1.76, s * 0.065, s * 0.075, "#57606f"), oval(x + s * 0.2, y - s * 1.76, s * 0.065, s * 0.075, "#57606f"),
         shape(f"M{points([(x, y - s * 1.68)])}L{points([(x + s * 0.56, y - s * 1.56), (x + s * 0.02, y - s * 1.52)])}Z", "#f0a05c"),
         *(oval(x + dx * s, y - s * dy, s * 0.03, s * 0.03, "#57606f") for dx, dy in ((-0.2, 1.46), (-0.07, 1.4), (0.08, 1.39), (0.22, 1.43))),
         oval(x, y - s * 0.78, s * 0.055, s * 0.055, "#57606f"), oval(x, y - s * 0.5, s * 0.055, s * 0.055, "#57606f"),
     )
+
+
+# I pupazzi e i ciuffi secchi: dove stanno e quanto sono grandi.
+SNOWMEN = [(580, 24), (1480, 26)]
+BACK_STRAW = [(110, 15), (560, 17), (820, 14), (1390, 17), (1560, 14), (1900, 16)]
+FRONT_STRAW = [(150, 22), (520, 20), (820, 24), (1130, 20), (1690, 22), (1980, 20)]
+# I rametti d'abete del primo piano.
+NEAR_BOUGHS = [(130, 1.0), (560, 0.8), (1000, 0.95), (1380, 0.8), (1800, 1.0)]
 
 
 def snow_back(note):
@@ -263,10 +276,10 @@ def snow_back(note):
     for x, size in FIRS:
         shade = sheet.radial((0, "#a9c8df", 0.85), (0.6, "#b7d2e5", 0.6), (1, "#c5dbea", 0))
         sheet.add(oval(x + 8, BACK(x) + 8, 128 * size, 15 * size, shade))
-    for x, size in [(110, 15), (560, 17), (820, 14), (1390, 17), (1560, 14), (1900, 16)]:
-        sheet.add(straw(x, BACK(x) + 12, size, x))
-    snowman(sheet, 580, BACK(580) + 13, 24)
-    snowman(sheet, 1480, BACK(1480) + 13, 26)
+    for x, size in BACK_STRAW:
+        sheet.add(oval(x, BACK(x) + 13, size * 0.7, size * 0.14, SHADE))
+    for x, size in SNOWMEN:
+        snowman(sheet, x, BACK(x) + 13, size)
     for x, r in [(70, 20), (100, 11), (900, 17), (1980, 18)]:
         sheet.add(stone(x, BACK(x) + 14, r))
     sparkles(sheet, BACK, (8, 70), 6, 60)
@@ -284,25 +297,13 @@ def snow_front(note):
     drifts(sheet, FRONT, (14, 200), 7, 46)
     for x, dy, r in [(300, 24, 26), (336, 26, 14), (960, 28, 18), (1500, 24, 24), (1466, 27, 13), (1890, 30, 16)]:
         sheet.add(stone(x, FRONT(x) + dy, r))
-    for x, size in [(150, 22), (520, 20), (820, 24), (1130, 20), (1690, 22), (1980, 20)]:
-        sheet.add(straw(x, FRONT(x) + 16, size, x + 2))
+    for x, size in FRONT_STRAW:
+        sheet.add(oval(x, FRONT(x) + 17, size * 0.7, size * 0.14, SHADE))
     sparkles(sheet, FRONT, (10, 190), 9, 130)
     return sheet
 
 
-def front(note):
-    """Il primo piano, sfocato: rametti d'abete carichi di neve che passano davanti alla terra."""
-    sheet = Sheet((0, 0, WIDTH, 96), note)
-    tones = ("#3f6f78", "#527f86", "#bcd4e6", "#f3f9fd")
-    for x, size in [(130, 1.0), (560, 0.8), (1000, 0.95), (1380, 0.8), (1800, 1.0)]:
-        for side in (-0.95, 0.95, -0.6, 0.6, -0.25, 0.28):
-            sheet.add(bough(x + side * 20, 100, side * 78 * size, -(82 - 46 * abs(side)) * size, 30 * size, tones))
-        sheet.add(oval(x, 98, 70 * size, 15 * size, "#f3f9fd"))
-    return sheet
-
-
-def pine_trunk(note):
-    sheet = Sheet((-40, -90, 80, 90), note)
+def pine_trunk(sheet):
     bark = sheet.linear(0, 0, (0, "#c0926f"), (0.45, "#a4775d"), (1, "#7d5a55"), x0=-13, x1=14)
     body = "M-16 0C-11 -6 -10 -20 -9 -88H9C10 -20 12 -6 18 0Z"
     sheet.add(shape(body, "#7d5a55", ' stroke="#7d5a55" stroke-width="2" stroke-linejoin="round"'), shape(body, bark))
@@ -310,23 +311,127 @@ def pine_trunk(note):
         sheet.add(stroke(d, tone, 1.8, 0.7))
     sheet.add(shape(blob([(-34, 0), (-22, -7), (-8, -6), (4, -8), (18, -7), (34, 0), (0, 3)]), "#ffffff"),
               shape(blob([(-26, 0), (-10, -2), (12, -2), (28, 0), (0, 2)]), SHADE, ' fill-opacity="0.7"'))
-    return sheet
 
 
-def pine_crown(note):
-    """La chioma dell'abete di Natale, con la stella in cima; ruota attorno al centro del disegno."""
-    sheet = Sheet((-116, -168, 232, 336), note)
-    glow = sheet.radial((0, "#fff2b0", 0.8), (1, "#ffe07a", 0))
-    gold = sheet.radial((0, "#fff0a8"), (0.6, "#ffd862"), (1, "#f0b440"), at=(0.42, 0.36), radius=0.65)
-    sheet.add(f'<g transform="translate(0 162)">{fir(NEAR, 296, 108, 7, 70, 7)}</g>')
+def living_fir(rig):
+    """L'abete: il tronco, sette palchi di rami che si alzano e si abbassano uno per uno, la stella che brilla.
+
+    Ogni ramo è uno spicchio del palco: il verde con gli aghi sotto, il cuscino di neve sopra.
+    """
+    rig.kind("FIR")
+    rig.piece(rig.drawn(pine_trunk), (-36, -90, 36, 5), (0, 0))
+    dice = random.Random(70)
+    dark, green, shade, snow = NEAR
+    height, half, tiers, foot = 296, 108, 7, -24
+    for tier in range(tiers):
+        t = tier / tiers
+        low = -height * (0.03 + 0.8 * t)
+        high = -height if tier == tiers - 1 else low - height * (0.3 - 0.08 * t)
+        reach = half * (1 - 0.8 * t)
+        count = max(3, round(7 * (1 - 0.5 * t)))
+        top = (dice.uniform(-0.04, 0.04) * reach if tier < tiers - 1 else 0, high + foot)
+        step = 2 * reach / count
+        # Prima i rami di fuori, poi quelli verso chi guarda.
+        for index in sorted(range(count), key=lambda index: -abs(2 * index / (count - 1) - 1)):
+            side = 2 * index / (count - 1) - 1
+            tip = (side * reach * dice.uniform(0.95, 1.03),
+                   low - (low - high) * (0.3 * side * side + dice.uniform(-0.03, 0.05)) + foot)
+            markup, box = fir_bough(top, tip, step, NEAR, dice)
+            phase = 0.08 * tier + 0.23 * side + dice.uniform(-0.1, 0.1)
+            bough_index = rig.piece(markup, box, top, sways(0.026 + 0.018 * abs(side), dice.uniform(0.26, 0.38), phase, 0.03))
+            # Ogni tanto un ramo si scrolla: un pugno di neve cade e si disfa.
+            if tier < 5 and index in (0, count - 1) and (tier + index) % 2 == 0:
+                x, y = top[0] + (tip[0] - top[0]) * 0.8, top[1] + (tip[1] - top[1]) * 0.8
+                for crumb, (dx, dy, r) in enumerate([(0, 0, 4.2), (-4, -3, 2.6), (3, -5, 3), (0, -9, 1.8), (-2, -13, 1.3)]):
+                    rig.piece(oval(x + dx, y + dy, r, r, "#ffffff"), around([(x + dx, y + dy)], r + 1), (x + dx, y + dy),
+                              falls(3 + 1.6 * dx, 62 - 4 * crumb, 13 + 2 * tier, 0.37 * tier + 0.5 * (index > 0) - 0.006 * crumb, 0.11, grow=(1.0, 0.7)))
+    glow = rig.sheet.radial((0, "#fff2b0", 0.8), (1, "#ffe07a", 0))
+    gold = rig.sheet.radial((0, "#fff0a8"), (0.6, "#ffd862"), (1, "#f0b440"), at=(0.42, 0.36), radius=0.65)
 
     def star(r):
-        ring = [(x, y - 140) for x, y in (
+        return things.quad(*(
             ((r if index % 2 == 0 else r * 0.47) * math.sin(math.pi * index / 5),
-             -(r if index % 2 == 0 else r * 0.47) * math.cos(math.pi * index / 5)) for index in range(10))]
-        return things.quad(*ring)
+             -326 - (r if index % 2 == 0 else r * 0.47) * math.cos(math.pi * index / 5)) for index in range(10)))
 
-    sheet.add(oval(0, -140, 28, 28, glow),
-              shape(star(18), "#d99a3c", ' stroke="#d99a3c" stroke-width="3" stroke-linejoin="round"'),
-              shape(star(17), gold, ' stroke="#ffd862" stroke-width="1.4" stroke-linejoin="round"'))
+    rig.piece(oval(0, -326, 40, 40, glow), around([(0, -326)], 41), (0, -326), glimmers(0.23, 0.0))
+    rig.piece(shape(star(18), "#d99a3c", ' stroke="#d99a3c" stroke-width="3" stroke-linejoin="round"')
+              + shape(star(17), gold, ' stroke="#ffd862" stroke-width="1.4" stroke-linejoin="round"'),
+              around([(0, -326)], 22), (0, -310), sways(0.05, 0.31, 0.4, 0.03))
+    ray = "M0 -344Q1.5 -327.5 18 -326Q1.5 -324.5 0 -308Q-1.5 -324.5 -18 -326Q-1.5 -327.5 0 -344Z"
+    rig.piece(f'<g transform="translate(-5 -5)">{shape(ray, "#ffffff")}</g>', around([(-5, -331)], 19), (-5, -331), glimmers(0.31, 0.3))
+
+
+def fir_bough(top, tip, step, tones, dice):
+    """Uno spicchio di palco, dalla cima `top` alla punta `tip`: largo `step` in fondo, e il suo riquadro."""
+    dark, green, shade, snow = tones
+    (tx, ty), (x, y) = top, tip
+    length = math.hypot(x - tx, y - ty)
+    ux, uy = (x - tx) / length, (y - ty) / length
+    nx, ny = -uy, ux
+    at = lambda along, aside: (tx + ux * length * along + nx * step * aside, ty + uy * length * along + ny * step * aside)
+
+    def wedge(end, wide, drop):
+        """Il verde: esce da sotto la neve, si allarga, poi si stringe in tre punte."""
+        ring = [at(0.5, 0), at(0.56, -wide * 0.42), at(0.8 * end, -wide * 0.66), at(0.83 * end, -wide * 0.34),
+                at(0.95 * end, -wide * 0.36), at(0.91 * end, -wide * 0.12), at(end, 0), at(0.91 * end, wide * 0.12),
+                at(0.95 * end, wide * 0.36), at(0.83 * end, wide * 0.34), at(0.8 * end, wide * 0.66),
+                at(0.56, wide * 0.42)]
+        return "M" + "L".join(points([(px, py + drop)]) for px, py in ring) + "Z"
+
+    def pillow(end, wide, lift):
+        """La neve: uno spicchio che finisce in tre lobi tondi."""
+        ring = [at(0.0, -0.05), at(0.4, -wide * 0.36), at(0.72 * end, -wide * 0.56), at(0.86 * end, -wide * 0.46), at(0.86 * end, -wide * 0.2),
+                at(0.95 * end, -wide * 0.14), at(end, 0.0), at(0.95 * end, wide * 0.15), at(0.85 * end, wide * 0.2),
+                at(0.87 * end, wide * 0.44), at(0.73 * end, wide * 0.56), at(0.4, wide * 0.36), at(0.0, 0.05)]
+        return blob([(px, py - lift) for px, py in ring])
+
+    round_edge = f' stroke-width="{step * 0.08:.1f}" stroke-linejoin="round"'
+    parts = [shape(wedge(1.0, 1.05, step * 0.13), dark, f' stroke="{dark}"{round_edge}'),
+             shape(wedge(1.0, 1.0, 0), green, f' stroke="{green}"{round_edge}')]
+    # Gli aghi: trattini scuri e chiari che escono dalla neve.
+    for aside in (-0.42, -0.24, -0.08, 0.08, 0.24, 0.42):
+        a, b = at(0.74, aside * 0.9), at(0.93 - abs(aside) * 0.16 + dice.uniform(-0.02, 0.02), aside)
+        parts.append(stroke(f"M{points([a])}L{points([b])}", dark if int(aside * 50) % 2 else "#7fb5a6", step * 0.045, 0.8))
+    parts += [shape(pillow(0.84, 1.02, -step * 0.05), shade), shape(pillow(0.8, 0.94, step * 0.05), snow)]
+    # Le pieghe azzurrine della neve.
+    for aside, start, stop in ((-0.2, 0.3, 0.56), (0.17, 0.36, 0.62)):
+        parts.append(stroke(f"M{points([at(start, aside * 0.7)])}L{points([at(stop, aside)])}", shade, step * 0.06, 0.8))
+    box = around([at(0, -0.1), at(0, 0.1), at(0.8, -0.72), at(0.8, 0.72), at(1, 0.4), at(1, -0.4), (x, y)], step * 0.18 + 2)
+    return "".join(parts), box
+
+
+def living(rig):
+    """I ciuffi secchi che bucano la neve e la sciarpa dei pupazzi."""
+    for index, seed in enumerate((110, 522, 1690)):
+        rig.kind(f"STRAW_{index}")
+        living_straw(rig, 0, 0, 22, seed)
+    rig.kind("SCARF")
+    # Due capi corti che svolazzano, in due pezzi: il primo regge la frangia.
+    for index, (lean, tone, stripe) in enumerate([(0.3, "#b9656d", "#e3a5a4"), (0.16, "#c9757c", "#eeb6b2")]):
+        x = 7 - 3 * index
+        upper = rig.piece(shape(f"M{x - 3} -28Q{x - 2} -20 {x - 3.4} -16L{x + 3.4} -15.4Q{x + 3.4} -22 {x + 3} -28.6Z", tone)
+                          + stroke(f"M{x - 2.8} -21.5L{x + 3} -21", stripe, 1.5, 0.9),
+                          (x - 5, -30, x + 5, -14), (x, -28), sways(0.13, 0.6, 0.2 * index, lean))
+        fringe = "".join(stroke(f"M{x + dx} -10.5v3", tone, 1.3) for dx in (-2.6, 0, 2.6))
+        rig.piece(shape(f"M{x - 3.4} -16.8Q{x - 3} -13 {x - 3.8} -10L{x + 3.6} -10Q{x + 3.8} -13 {x + 3.4} -16.4Z", tone)
+                  + stroke(f"M{x - 3.2} -13.4L{x + 3.2} -13", stripe, 1.5, 0.9) + fringe,
+                  (x - 5.5, -18, x + 5.5, -6), (x, -16), sways(0.2, 0.6, 0.2 * index - 0.16, lean), upper)
+
+
+def living_front(rig):
+    """I rametti sfocati del primo piano."""
+    rig.kind("NEAR_BOUGHS")
+    tones = ("#3f6f78", "#527f86", "#bcd4e6", "#f3f9fd")
+    for index, side in enumerate((-0.95, 0.95, -0.6, 0.6, -0.25, 0.28)):
+        root, dx, dy = (side * 20, 4), side * 78, -(82 - 46 * abs(side))
+        rig.piece(bough(*root, dx, dy, 30, tones), around([root, (root[0] + dx, root[1] + dy)], 18), root,
+                  sways(0.03, 0.3 + 0.03 * index, index * 0.29, 0.06))
+    rig.piece(oval(0, 2, 70, 15, "#f3f9fd"), (-71, -14, 71, 18), (0, 2))
+
+
+def front(note):
+    """Il piano del primo piano: la neve bassa da cui spuntano i rametti, che sono a parte."""
+    sheet = Sheet((0, 0, WIDTH, 96), note)
+    for x, size in NEAR_BOUGHS:
+        sheet.add(oval(x, 99, 104 * size, 11 * size, "#dfebf5", 0.9))
     return sheet

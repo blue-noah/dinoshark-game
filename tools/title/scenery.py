@@ -5,6 +5,7 @@ import math
 import random
 
 from beach import palms
+from rig import around, sways
 from beach.kit import Sheet, blade, blob, num, oval, points, shape, spline, stroke
 from beach.sky import cloud
 
@@ -287,39 +288,47 @@ JUNGLE = [
 ]
 
 
-def palm(note):
+def palm(rig):
     """La chioma di palma del quadro: le fronde di quelle della spiaggia, con i verdi del mattino."""
     kept, palms.TONES = palms.TONES, JUNGLE
-    sheet = palms.crown(note)
+    rig.kind("TITLE_PALM")
+    palms.living_crown(rig, 0, 0)
     palms.TONES = kept
-    return sheet
 
 
-def fern(note):
+def fern(rig):
     """Il cespuglio di felci dell'angolo in basso a sinistra; a destra lo stesso, girato."""
-    sheet = Sheet((0, 0, 330, 260), note)
     kept, palms.TONES = palms.TONES, JUNGLE
-    for x, y, curve, width, depth in [
+    rig.kind("TITLE_FERN")
+    for index, (x, y, curve, width, depth) in enumerate([
         (30, 250, [(0, 0), (-6, -90), (20, -170), (84, -214)], 34, 0),
         (70, 262, [(0, 0), (10, -80), (60, -150), (150, -160)], 34, 0),
         (10, 262, [(0, 0), (30, -70), (90, -110), (180, -90)], 38, 1),
         (120, 266, [(0, 0), (20, -60), (70, -100), (150, -86)], 32, 1),
         (40, 270, [(0, 0), (60, -50), (140, -56), (220, -10)], 36, 2),
         (150, 268, [(0, 0), (30, -40), (80, -56), (140, -20)], 28, 2),
-    ]:
-        sheet.add(f'<g transform="translate({x} {y})">{palms.frond(curve, width, depth)}</g>')
+    ]):
+        # La base del cespuglio è al centro del bordo in basso del vecchio foglio, largo 330 e alto 260.
+        moved = [(x + px - 165, y + py - 260) for px, py in curve]
+        palms.living_frond(rig, moved, width, depth, index * 0.29, limp=0.7)
     palms.TONES = kept
     # Una spiga rossa, come nel quadro.
+    spike = ""
     for index in range(9):
         y = 196 - index * 15
         size = 27 - index * 1.9
         for side in (-1, 1):
-            sheet.add(shape(f"M{58 + index} {y}Q{num(58 + index + side * size)} {num(y - 2)} {num(58 + index + side * size * .9)} {num(y - size)}"
-                            f"Q{num(58 + index + side * 3)} {num(y - size * .7)} {58 + index} {y}Z",
-                            "#ff6c6c" if side < 0 else "#d83a5c", ' stroke="#8c1f40" stroke-width="1.6"'))
-    sheet.add(flower(190, 190, 15, "#ffb05a", "#fff3a0"), flower(232, 226, 13, "#ff7d96", "#ffe06a", 0.5),
-              flower(120, 222, 13, "#ffffff", "#ffc83c", 0.9))
-    return sheet
+            spike += shape(f"M{58 + index} {y}Q{num(58 + index + side * size)} {num(y - 2)} {num(58 + index + side * size * .9)} {num(y - size)}"
+                           f"Q{num(58 + index + side * 3)} {num(y - size * .7)} {58 + index} {y}Z",
+                           "#ff6c6c" if side < 0 else "#d83a5c", ' stroke="#8c1f40" stroke-width="1.6"')
+    moved = f'<g transform="translate(-165 -260)">{spike}</g>'
+    rig.piece(moved, (-138, -210, -74, -60), (-107, -40), sways(0.02, 0.3, 0.2, 0.03))
+    for turn, (x, y, r, petal, heart, tilt) in enumerate([
+        (190, 190, 15, "#ffb05a", "#fff3a0", 0), (232, 226, 13, "#ff7d96", "#ffe06a", 0.5),
+        (120, 222, 13, "#ffffff", "#ffc83c", 0.9)]):
+        x, y = x - 165, y - 260
+        rig.piece(flower(x, y, r, petal, heart, tilt), around([(x, y)], r * 2), (x, y + 2.5 * r),
+                  sways(0.07, 0.42, turn * 0.31, 0.08))
 
 
 def sparkle(note):
