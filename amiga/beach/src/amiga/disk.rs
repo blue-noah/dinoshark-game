@@ -10,6 +10,7 @@ use core::ptr::{read_volatile, write_volatile};
 use dinoshark_core::{Settings, Tally};
 
 use super::{CLOSE_LIBRARY, DOS_NAME, OPEN_LIBRARY, call};
+use crate::options::Choices;
 use crate::save;
 
 unsafe extern "C" {
@@ -68,13 +69,13 @@ impl Disk {
 
     /// I conti e le scelte salvati: dal file o, se lì non ci sono, dalla copia nuova che non ha fatto in tempo a
     /// prenderne il posto.
-    pub fn load(&self) -> Option<(Tally, Settings)> {
+    pub fn load(&self) -> Option<(Tally, Settings, Choices)> {
         [save::FILE, save::NEW_FILE]
             .into_iter()
             .find_map(|name| self.read(name))
     }
 
-    fn read(&self, name: &'static [u8]) -> Option<(Tally, Settings)> {
+    fn read(&self, name: &'static [u8]) -> Option<(Tally, Settings, Choices)> {
         let file = self.dos(OPEN, name.as_ptr() as u32, MODE_OLDFILE, 0);
         if file == 0 {
             return None;
@@ -88,8 +89,8 @@ impl Disk {
     }
 
     /// Scrive i conti in un file nuovo, che prende il posto del vecchio solo quando è intero.
-    pub fn save(&self, tally: &Tally, settings: Settings) -> bool {
-        let text = save::text(tally, settings);
+    pub fn save(&self, tally: &Tally, settings: Settings, choices: Choices) -> bool {
+        let text = save::text(tally, settings, choices);
         let length = u32::try_from(text.len()).unwrap_or(0);
         let [old, new] = [save::FILE, save::NEW_FILE].map(|name| name.as_ptr() as u32);
         let file = self.dos(OPEN, new, MODE_NEWFILE, 0);

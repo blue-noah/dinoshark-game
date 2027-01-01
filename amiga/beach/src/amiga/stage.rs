@@ -67,6 +67,8 @@ pub struct Stage {
     /// Senza memoria per il riepilogo si gioca lo stesso, e la notte passa senza.
     pub board_planes: Option<Memory>,
     pub larder: Larder,
+    /// Per gli altri quadri dei cibi è mancata la memoria.
+    pub starved: bool,
     /// Il prossimo pezzo degli sprite che stanno nel programma, di quello che arriva dal disco, nell'ordine
     /// di [`Stage::ask`], e del livello.
     fixed: usize,
@@ -78,8 +80,8 @@ pub struct Stage {
 }
 
 impl Stage {
-    /// Prende la memoria per `drawn`; `None` se non basta. I cibi si animano se `lively`.
-    pub fn new(exec: u32, drawn: Level, difficulty: Difficulty, lively: bool) -> Option<Self> {
+    /// Prende la memoria per `drawn`; `None` se non basta.
+    pub fn new(exec: u32, drawn: Level, difficulty: Difficulty) -> Option<Self> {
         let geometry = Geometry::of(&drawn);
         let planes = Memory::chip(exec, geometry.bytes())?;
         let bank = Bank::new(drawn.critters().iter().map(|(_, species)| *species)).with_effects();
@@ -109,10 +111,9 @@ impl Stage {
             board_planes: Memory::chip(exec, scoreboard::geometry().bytes()),
             larder: Larder {
                 still: Some(Memory::any(exec, pantry::STILL_BYTES)?),
-                moving: lively
-                    .then(|| Memory::any(exec, pantry::MOVING_BYTES))
-                    .flatten(),
+                moving: None,
             },
+            starved: false,
             fixed: 0,
             loaded: 0,
             painted: 0,
@@ -137,8 +138,7 @@ impl Stage {
     }
 
     /// Chiede al disco quello che serve a questo livello, nell'ordine in cui è comodo averlo, e niente
-    /// degli altri: i cibi, lo sfondo, le specie che ci vivono e, se si animano, gli altri quadri dei
-    /// suoi cibi.
+    /// degli altri: i cibi, lo sfondo, le specie che ci vivono.
     pub fn ask(&self, loader: &mut Loader) {
         let offset = |bytes: usize| u32::try_from(bytes).unwrap_or(0);
         if let Some(still) = &self.larder.still {
@@ -150,14 +150,25 @@ impl Stage {
             let to = self.sprites.chip.address + offset(2 * Bank::raw(index).start);
             loader.ask(Part::Critters(*species), data::critters(*species), to);
         }
-        if let Some(moving) = &self.larder.moving {
-            for food in Food::ALL {
-                if self.drawn.foods().iter().any(|(_, other)| *other == food) {
-                    let to = moving.address + offset(food.index() * pantry::FOOD_BYTES);
-                    loader.ask(Part::Moving, data::moving(food), to);
-                }
+    }
+
+    /// Chiede anche gli altri quadri dei cibi del livello, per animarli, se non l'ha già fatto.
+    pub fn animate(&mut self, exec: u32, loader: &mut Loader) {
+        if self.larder.moving() {
+            return;
+        }
+        let Some(moving) = Memory::any(exec, pantry::MOVING_BYTES) else {
+            self.starved = true;
+            return;
+        };
+        self.starved = false;
+        for food in Food::ALL {
+            if self.drawn.foods().iter().any(|(_, other)| *other == food) {
+                let offset = u32::try_from(food.index() * pantry::FOOD_BYTES).unwrap_or(0);
+                loader.ask(Part::Moving, data::moving(food), moving.address + offset);
             }
         }
+        self.larder.moving = Some(moving);
     }
 
     /// Mette a posto il prossimo pezzo di quello che `loader` ha già letto, se ce n'è uno.

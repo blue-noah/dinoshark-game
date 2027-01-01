@@ -78,6 +78,8 @@ const TWINKLE: u32 = 10;
 pub enum Sky {
     /// Il sole, con il centro lì, sullo schermo che non è salito.
     Sun(i32, i32),
+    /// Niente: il cielo è spento nelle impostazioni (ADR 0074).
+    Empty,
     /// La luna e le stelle; quella che manca un attimo, perché luccica.
     Night(usize),
 }
@@ -247,7 +249,8 @@ impl Heaven {
     pub fn show(&mut self, planes: &mut [u32], sky: Sky, back: &[Fetch], lift: i32) -> bool {
         let place = Place::new(back, lift);
         let before = self.shown.replace((sky, place));
-        if before == self.shown {
+        let empty = |shown: Option<(Sky, Place)>| matches!(shown, None | Some((Sky::Empty, _)));
+        if before == self.shown || empty(before) && empty(self.shown) {
             return false;
         }
         let Some((low, high)) = planes[2 * PLANE_LONGS..].split_at_mut_checked(PLANE_LONGS) else {
@@ -262,6 +265,7 @@ impl Heaven {
         if let Some((old, old_place)) = before {
             match (old, sky) {
                 (Sky::Sun(..), Sky::Sun(..)) if near((old, old_place), (sky, place)) => {}
+                (Sky::Empty, _) => {}
                 (Sky::Sun(..), _) => {
                     canvas.body(&old_place, &self.sun, sun_corner(old, &old_place), false);
                 }
@@ -278,6 +282,7 @@ impl Heaven {
             }
         }
         match sky {
+            Sky::Empty => {}
             Sky::Sun(..) => canvas.body(&place, &self.sun, sun_corner(sky, &place), true),
             Sky::Night(missing) => {
                 canvas.body(&place, &self.moon, MOON_PLACE, true);
@@ -293,7 +298,7 @@ fn sun_corner(sky: Sky, place: &Place) -> (i32, i32) {
     let half = i32::try_from(SUN.len() / 2).unwrap_or(0);
     match sky {
         Sky::Sun(x, y) => (x - half, y - half + place.drops[1]),
-        Sky::Night(_) => MOON_PLACE,
+        Sky::Night(_) | Sky::Empty => MOON_PLACE,
     }
 }
 

@@ -10,7 +10,7 @@ use super::records::Records;
 use super::stage::{Stage, Work};
 use super::{
     BELOW_SCREEN, CIA_A_SDR, DMA_NEEDED, DMA_SET, DMACON, FIELD_LINES, Memory, Sprites, beam_line,
-    on_reference_machine, read_cia, read_stick, start_copper, wait_watching, write_custom,
+    options, read_cia, read_stick, start_copper, wait_watching, write_custom,
 };
 use crate::art::title::BOAT;
 use crate::art::{CRITTER_ROWS, critter_frame};
@@ -19,6 +19,8 @@ use crate::cast::Kind;
 use crate::data;
 use crate::gallery::ROWS;
 use crate::joystick::Keyboard;
+use crate::machine::Machine;
+use crate::options::{Facts, Feature, Foods};
 use crate::sound::Cue;
 use crate::sprite;
 use crate::title::{self, Layout, Shades, Step, Swaying, TWINKLE_ROWS, TWINKLES, Title};
@@ -57,7 +59,8 @@ pub struct Screen {
     copper: Memory,
     layout: Layout,
     shades: Shades,
-    fast: bool,
+    machine: Machine,
+    exec: u32,
     preparing: u32,
 }
 
@@ -69,7 +72,7 @@ fn lines() -> u32 {
 impl Screen {
     /// Prepara la schermata, cominciata al quadro `preparing`; `None` se manca memoria. Aspetta solo
     /// l'immagine: le lettere ondeggiano e il granchio passa quando arrivano i loro disegni.
-    pub fn new(exec: u32, preparing: u32, loader: &mut Loader) -> Option<Self> {
+    pub fn new(exec: u32, machine: Machine, preparing: u32, loader: &mut Loader) -> Option<Self> {
         let planes = Memory::chip(exec, title::BYTES)?;
         let patches = Memory::any(exec, title::PATCH_BYTES)?;
         let steps = Memory::any(exec, title::STEPS_BYTES)?;
@@ -114,7 +117,8 @@ impl Screen {
             copper,
             layout,
             shades: Shades::default(),
-            fast: on_reference_machine(exec),
+            machine,
+            exec,
             preparing,
         })
     }
@@ -131,6 +135,9 @@ impl Screen {
     ) -> Exit {
         let mut title = Title::default();
         let mut swaying = Swaying::default();
+        let fast = self.machine.is_reference();
+        // I quadri passati nelle impostazioni.
+        let mut away = 0;
         title::draw_sound(
             self.planes.bytes(),
             self.patches.bytes(),
@@ -164,7 +171,7 @@ impl Screen {
             self.place(&title);
             if moving {
                 self.layout
-                    .live(self.copper.words(), &self.shades, title.frame, self.fast);
+                    .live(self.copper.words(), &self.shades, title.frame, fast);
             }
             if step == Step::Relabel {
                 title::write_label(self.planes.bytes(), self.patches.bytes(), title.difficulty);
@@ -181,6 +188,16 @@ impl Screen {
                     self.patches.bytes(),
                     records.settings.muted,
                 );
+            }
+            if keyboard.settings() && !title.begun() {
+                let opened = frames();
+                self.settings(stage, loader, paula.as_deref_mut(), records);
+                // La schermata riparte da qui: quello che si teneva premuto nella pagina non conta.
+                title.pause();
+                keyboard = Keyboard::new(read_cia(CIA_A_SDR));
+                ready = None;
+                away += frames().wrapping_sub(opened) & 0x00FF_FFFF;
+                continue;
             }
             if title.begun() && pressed.is_none() {
                 pressed = Some(frames());
@@ -212,7 +229,7 @@ impl Screen {
                 break Exit::Quit;
             }
         };
-        let elapsed = frames().wrapping_sub(started) & 0x00FF_FFFF;
+        let elapsed = (frames().wrapping_sub(started) & 0x00FF_FFFF).saturating_sub(away);
         print(
             b"schermata: visibile dopo %ld quadri, riga piu' tarda %ld\n\0",
             started.wrapping_sub(self.preparing) & 0x00FF_FFFF,
@@ -229,6 +246,34 @@ impl Screen {
             swayed,
         );
         exit
+    }
+
+    /// Apre le impostazioni, e poi applica quello che riguarda il livello e l'icona del suono.
+    fn settings(
+        &mut self,
+        stage: &mut Stage,
+        loader: &mut Loader,
+        paula: Option<&mut Paula>,
+        records: &mut Records,
+    ) {
+        let facts = Facts {
+            machine: self.machine,
+            foods: if stage.starved {
+                Foods::NoMemory
+            } else {
+                Foods::Ready
+            },
+            cost: None,
+        };
+        options::open(self.exec, self.copper.address, paula, records, facts);
+        if records.choices.on(Feature::Foods, self.machine) {
+            stage.animate(self.exec, loader);
+        }
+        title::draw_sound(
+            self.planes.bytes(),
+            self.patches.bytes(),
+            records.settings.muted,
+        );
     }
 
     /// Mette gli sprite dove li vuole `title`.

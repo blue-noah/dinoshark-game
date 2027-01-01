@@ -109,7 +109,7 @@ fn given_a_scrolling_sky_when_showing_the_sun_then_it_stays_still_on_the_screen(
 fn given_the_day_when_it_passes_then_the_sun_rises_and_sets_on_the_horizon() {
     let y = |progress: i32| match Sky::of_day(Fixed::from_raw(progress << 8), 0, false, 0) {
         Sky::Sun(x, y) => (x, y),
-        Sky::Night(_) => unreachable!(),
+        Sky::Night(_) | Sky::Empty => unreachable!(),
     };
     assert_eq!(y(0).0, FROM);
     assert_eq!(y(256), (TO, HORIZON_LINE));
@@ -227,5 +227,22 @@ fn given_any_path_when_the_sky_moves_then_it_is_as_if_drawn_from_scratch() {
         let mut fresh = clean.clone();
         Heaven::new(&clean).show(&mut fresh, sky, &back, lift);
         assert!(planes == fresh, "passo {step}: {sky:?}");
+    }
+}
+
+#[test]
+fn given_the_sky_switched_off_and_on_when_showing_then_it_empties_and_fills_again() {
+    for sky in [Sky::of_day(NOON, 0, false, 0), Sky::Night(3)] {
+        let (mut planes, mut heaven) = start();
+        let back = backdrop::fetches(0, 0);
+        assert!(!heaven.show(&mut planes, Sky::Empty, &back, 0));
+        assert!(heaven.show(&mut planes, sky, &back, 0));
+        let full = planes.clone();
+        assert!(heaven.show(&mut planes, Sky::Empty, &back, 0));
+        assert!(planes.iter().all(|long| *long == 0));
+        // Spento, lo schermo che scorre non gli costa niente.
+        assert!(!heaven.show(&mut planes, Sky::Empty, &backdrop::fetches(900, 9), 4));
+        assert!(heaven.show(&mut planes, sky, &back, 0));
+        assert_eq!(planes, full);
     }
 }

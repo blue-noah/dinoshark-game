@@ -18,6 +18,8 @@ const ESCAPE: u8 = 0x45;
 /// M e V, che spengono e riaccendono il suono, come nel gioco.
 const M: u8 = 0x37;
 const V: u8 = 0x34;
+/// S, che apre e chiude le impostazioni.
+const S: u8 = 0x21;
 const CURSOR_UP: u8 = 0x4C;
 const CURSOR_DOWN: u8 = 0x4D;
 const CURSOR_RIGHT: u8 = 0x4E;
@@ -96,6 +98,7 @@ pub struct Keyboard {
     held: Stick,
     escape: bool,
     sound: bool,
+    settings: bool,
 }
 
 impl Keyboard {
@@ -124,6 +127,7 @@ impl Keyboard {
             SPACE => self.held.fire = pressed,
             ESCAPE => self.escape = pressed,
             M | V => self.sound |= pressed,
+            S => self.settings |= pressed,
             _ => {}
         }
     }
@@ -137,6 +141,11 @@ impl Keyboard {
     /// È stato premuto M o V dall'ultima volta che si è chiesto.
     pub fn sound(&mut self) -> bool {
         core::mem::take(&mut self.sound)
+    }
+
+    /// È stato premuto S dall'ultima volta che si è chiesto.
+    pub fn settings(&mut self) -> bool {
+        core::mem::take(&mut self.settings)
     }
 
     /// Esc è premuto.

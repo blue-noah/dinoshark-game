@@ -165,3 +165,15 @@ fn given_m_or_v_when_pressed_then_the_sound_changes_once() {
         assert!(!keyboard.sound());
     }
 }
+
+#[test]
+fn given_s_when_pressed_then_the_settings_open_once() {
+    let serial = |code: u8| (!code).rotate_left(1);
+    let mut keyboard = Keyboard::new(serial(SPACE | RELEASED));
+
+    keyboard.watch(serial(S));
+    keyboard.watch(serial(S | RELEASED));
+
+    assert!(keyboard.settings());
+    assert!(!keyboard.settings() && !keyboard.sound());
+}

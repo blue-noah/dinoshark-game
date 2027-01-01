@@ -419,7 +419,7 @@ def label(text):
 
 # L'icona del suono con accanto il suo tasto: si capisce che cosa premere senza leggere istruzioni.
 ICON = (280, 5, 32, 15)
-KEY = """
+KEY_M = """
 .##########.
 ############
 ##oo###oo###
@@ -431,6 +431,35 @@ KEY = """
 ##oo###oo###
 ############
 .##########.
+""".split()
+# Il tasto S e l'ingranaggio delle impostazioni (ADR 0074): non cambiano mai, stanno nell'immagine.
+SETTINGS = (246, 5, 32, 15)
+KEY_S = """
+.##########.
+############
+####oooo####
+###oo##oo###
+###oo#######
+####oooo####
+#######oo###
+###oo##oo###
+####oooo####
+############
+.##########.
+""".split()
+GEAR = """
+....###....
+.#..###..#.
+###########
+.#########.
+.###...###.
+####...####
+####...####
+.###...###.
+.#########.
+###########
+.#..###..#.
+....###....
 """.split()
 SPEAKER = """
 ......#........
@@ -460,12 +489,12 @@ SILENT = """
 """.split()
 
 
-def icon(rows):
-    """Il tasto M e l'altoparlante, sul cielo."""
-    left, top, wide, high = ICON
+def icon(place, key, rows):
+    """Un tasto e che cosa fa, sul cielo."""
+    left, top, wide, high = place
     zone = index[top : top + high, left : left + wide].copy()
     drawn = np.full((high, wide), ".")
-    for x, picture in ((1, KEY), (16, rows)):
+    for x, picture in ((1, key), (16, rows)):
         for y, row in enumerate(picture):
             drawn[y + 1, x : x + len(row)] = list(row)
     ink = drawn != "."
@@ -478,7 +507,8 @@ def icon(rows):
     return zone
 
 
-icons = [icon(SPEAKER), icon(SILENT)]
+icons = [icon(ICON, KEY_M, SPEAKER), icon(ICON, KEY_M, SILENT)]
+index[SETTINGS[1] : SETTINGS[1] + SETTINGS[3], SETTINGS[0] : SETTINGS[0] + SETTINGS[2]] = icon(SETTINGS, KEY_S, GEAR)
 index[ICON[1] : ICON[1] + ICON[3], ICON[0] : ICON[0] + ICON[2]] = icons[0]
 labels = [label(text) for text in LABELS]
 index[LABEL[1] : LABEL[1] + LABEL[3], LABEL[0] : LABEL[0] + LABEL[2]] = labels[0]

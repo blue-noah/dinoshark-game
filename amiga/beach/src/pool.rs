@@ -139,7 +139,13 @@ pub struct Pool {
     seen: bool,
     /// Quale dei tre riflessi si rifà in questo quadro.
     turn: usize,
+    /// Con le onde ferme, di quanto era salito lo schermo e quanti quadri mancano a riscrivere tutto.
+    lift: i32,
+    left: usize,
 }
+
+/// In quanti quadri [`Pool::show`] riscrive tutte le righe e tutti i riflessi.
+const ROUND: usize = 6;
 
 impl Pool {
     /// L'acqua delle buche di `level`.
@@ -158,6 +164,8 @@ impl Pool {
                 .collect(),
             seen: false,
             turn: 0,
+            lift: 0,
+            left: 0,
         }
     }
 
@@ -193,6 +201,7 @@ impl Pool {
 
     /// Rifà i colori delle otto righe del gruppo `bucket` con la luce di `moment`.
     fn bucket(&mut self, moment: Moment, bucket: usize) {
+        self.left = ROUND;
         let plain = |pen: usize| halves(tint(SCENERY_COLORS[pen - 1], moment.light));
         let first = bucket * BUCKET;
         let mut middle = 0;
@@ -234,23 +243,33 @@ impl Pool {
     /// una buca, come dice `seen`. Ogni quadro si rifanno metà delle sfumature e un terzo dei riflessi: le onde
     /// sono lente, e se intanto lo schermo sale una riga resta indietro di poco. Tutto insieme si scrive solo
     /// quando l'acqua ricompare.
+    ///
+    /// Senza `frame` le onde stanno ferme, e si scrive solo se cambiano la luce o l'altezza dello schermo.
     pub fn show(
         &mut self,
         words: &mut [u16],
         layout: &Layout,
         (lift, seen): (i32, bool),
-        frame: u32,
+        frame: Option<u32>,
     ) {
         let every = seen && !self.seen;
         self.seen = seen;
         if !seen {
             return;
         }
-        let time = usize::try_from(frame & 0xFFFF).unwrap_or(0);
+        if frame.is_some() || every || lift != self.lift {
+            self.left = ROUND;
+        } else if self.left == 0 {
+            return;
+        }
+        self.lift = lift;
+        self.left -= 1;
+        let time = usize::try_from(frame.unwrap_or(0) & 0xFFFF).unwrap_or(0);
+        let half = if frame.is_some() { time } else { self.left } % 2;
         let top = usize::try_from(TOP + lift).unwrap_or(0);
         let depth = |row: usize| (FIRST + row).saturating_sub(top).min(DEPTHS - 1);
         self.turn = if self.turn == 2 { 0 } else { self.turn + 1 };
-        let rows = if every { 0..2 } else { time % 2..time % 2 + 1 };
+        let rows = if every { 0..2 } else { half..half + 1 };
         for row in rows.flat_map(|first| (first..LINES).step_by(2)) {
             let shade = self.shades[rippled(depth(row), time)];
             let at = layout.pool_line(row);

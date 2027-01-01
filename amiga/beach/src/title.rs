@@ -650,6 +650,11 @@ impl Title {
         Step::Stay
     }
 
+    /// Si torna da un'altra pagina: quello che è già premuto non conta.
+    pub fn pause(&mut self) {
+        self.held = Self::default().held;
+    }
+
     /// START è stato premuto.
     #[must_use]
     pub fn begun(&self) -> bool {
