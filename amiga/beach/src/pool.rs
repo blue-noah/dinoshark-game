@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 use dinoshark_core::{Level, Tile};
 
 use crate::art::{Moment, SCENERY_COLORS, halves};
-use crate::copper::Layout;
+use crate::copper::{Layout, POOL_STEP};
 use crate::light::{mix, tint};
 use crate::view::FINE;
 use crate::{SCREEN_HEIGHT, SCREEN_WIDTH, TILE};
@@ -373,14 +373,20 @@ impl Pool {
         let depth = |row: usize| (FIRST + row).saturating_sub(top).min(DEPTHS - 1);
         self.turn = if self.turn == 2 { 0 } else { self.turn + 1 };
         let rows = if every { 0..2 } else { half..half + 1 };
-        for row in rows.flat_map(|first| (first..LINES).step_by(2)) {
-            let shade = self.shades[rippled(depth(row), time)];
-            let at = layout.pool_line(row);
-            if let Some(line) = words.get_mut(at..at + HALF + 3) {
-                line[0] = shade[0];
-                line[2] = shade[1];
-                line[HALF] = shade[2];
-                line[HALF + 2] = shade[3];
+        // I posti nella lista sono in due tratti, e dentro ognuno basta una somma per passare alla riga dopo.
+        let phase = 16 - time / 8 % 16;
+        for first in rows {
+            for (rows, mut at) in layout.pool_runs(first, 2) {
+                for row in rows.step_by(2) {
+                    let shade = &self.shades[rippled(depth(row), phase)];
+                    if let Some(line) = words.get_mut(at..at + HALF + 3) {
+                        line[0] = shade[0];
+                        line[2] = shade[1];
+                        line[HALF] = shade[2];
+                        line[HALF + 2] = shade[3];
+                    }
+                    at += 2 * POOL_STEP;
+                }
             }
         }
         let pens = if every {
@@ -390,26 +396,29 @@ impl Pool {
         };
         for pen in pens {
             let level = usize::from(PULSE[(time / 2 + TURNS[pen]) % 32]);
-            for row in (pen..LINES).step_by(3) {
-                let bucket = depth(row) / BUCKET;
-                let glint = self.glints[bucket][if bucket == 0 { pen } else { level }];
-                let at = layout.pool_line(row) + 4;
-                if let Some(line) = words.get_mut(at..=at + HALF) {
-                    line[0] = glint[0];
-                    line[HALF] = glint[1];
+            for (rows, at) in layout.pool_runs(pen, 3) {
+                let mut at = at + 4;
+                for row in rows.step_by(3) {
+                    let bucket = depth(row) / BUCKET;
+                    let glint = self.glints[bucket][if bucket == 0 { pen } else { level }];
+                    if let Some(line) = words.get_mut(at..=at + HALF) {
+                        line[0] = glint[0];
+                        line[HALF] = glint[1];
+                    }
+                    at += 3 * POOL_STEP;
                 }
             }
         }
     }
 }
 
-/// La profondità di cui la riga `depth` prende il colore al quadro `time`: le onde la spostano di poco,
-/// mai sopra la superficie.
-fn rippled(depth: usize, time: usize) -> usize {
+/// La profondità di cui la riga `depth` prende il colore con le onde arrivate a `phase`, da 1 a 16: la
+/// spostano di poco, mai sopra la superficie.
+fn rippled(depth: usize, phase: usize) -> usize {
     if depth <= SURFACE {
         return depth;
     }
-    let wave = RIPPLE[(depth + 16 - time / 8 % 16) % 16];
+    let wave = RIPPLE[(depth + phase) % 16];
     depth
         .saturating_add_signed(isize::from(wave))
         .clamp(SURFACE, DEPTHS - 1)

@@ -17,27 +17,28 @@ pub const MOONRISE: usize = DAY_STEPS + 4;
 /// I quadri dopo la fine della giornata in cui la notte scende tutta: metà del sonno, come nel gioco.
 pub const NIGHT_FALL: u32 = 75;
 
+/// Il rosso e il blu di un colore.
+const SIDES: u32 = 0xFF_00FF;
+
 /// Mescola `from` e `to` canale per canale: `amount` 0 è `from`, 256 è `to`.
 #[must_use]
 pub fn mix(from: u32, to: u32, amount: u32) -> u32 {
+    // Rosso e blu insieme: tra i due c'è un byte libero, e i prodotti ci stanno.
     let amount = amount.min(256);
-    [16, 8, 0].into_iter().fold(0, |colour, shift| {
-        let start = from >> shift & 0xFF;
-        let end = to >> shift & 0xFF;
-        let value = (start * (256 - amount) + end * amount + 128) >> 8;
-        colour | value << shift
-    })
+    let rest = 256 - amount;
+    let sides = (from & SIDES) * rest + (to & SIDES) * amount + 0x80_0080;
+    let middle = (from >> 8 & 0xFF) * rest + (to >> 8 & 0xFF) * amount + 0x80;
+    sides >> 8 & SIDES | middle & 0xFF00
 }
 
 /// Il colore `colour` illuminato dalla luce `light`: canale per canale, come fa il gioco quando
 /// tinge un disegno.
 #[must_use]
 pub fn tint(colour: u32, light: u32) -> u32 {
-    [16, 8, 0].into_iter().fold(0, |out, shift| {
-        let value = colour >> shift & 0xFF;
-        let light = light >> shift & 0xFF;
-        out | ((value * (light + 1)) >> 8) << shift
-    })
+    let red = (colour >> 16 & 0xFF) * ((light >> 16 & 0xFF) + 1);
+    let green = (colour >> 8 & 0xFF) * ((light >> 8 & 0xFF) + 1);
+    let blue = (colour & 0xFF) * ((light & 0xFF) + 1);
+    (red & 0xFF00) << 8 | green & 0xFF00 | blue >> 8
 }
 
 /// I tre tratti del cielo: da quello in cima a quello di metà, poi fino all'orizzonte, e sotto
@@ -79,24 +80,31 @@ pub fn sky(moment: Moment, line: i32) -> u32 {
     colour(channels)
 }
 
-/// Il cielo delle righe `lines` dello schermo, dall'alto: come [`sky`], ma con sole somme dopo la
-/// prima riga di ogni tratto, che il 68020 fa molto più in fretta delle moltiplicazioni.
-pub fn sky_lines(moment: Moment, lines: core::ops::Range<i32>) -> impl Iterator<Item = u32> {
-    stretches(moment)
-        .into_iter()
-        .flat_map(move |(from, to, start, end)| {
-            let first = from.max(lines.start);
-            let last = to.min(lines.end);
-            let mut channels = steps(start, end, to - from)
-                .map(|(value, step)| (value + (first - from) * step, step));
-            (first..last).map(move |_| {
-                let out = colour(channels);
-                for (value, step) in &mut channels {
-                    *value += *step;
-                }
-                out
-            })
-        })
+/// Il cielo delle righe `lines` dello schermo, dall'alto: come [`sky`], ma dà a `put` i colori già nelle
+/// due metà da 12 bit dei registri. Dopo la prima riga di ogni tratto fa solo somme: le righe sono tante, e
+/// scritto così il 68020 lo fa molto più in fretta che con una catena di iteratori.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub fn sky_lines(moment: Moment, lines: core::ops::Range<i32>, mut put: impl FnMut(u16, u16)) {
+    for (from, to, start, end) in stretches(moment) {
+        let first = from.max(lines.start);
+        let last = to.min(lines.end);
+        if first >= last {
+            continue;
+        }
+        // Mezzo in più, e poi si taglia: è l'arrotondamento. Tra i due colori il canale non esce mai da 0-255.
+        let [red, green, blue] = steps(start, end, to - from)
+            .map(|(value, step)| (value + (first - from) * step + 0x8000, step));
+        let (mut r, mut g, mut b) = (red.0, green.0, blue.0);
+        for _ in first..last {
+            put(
+                (r >> 12 & 0xF00 | g >> 16 & 0xF0 | b >> 20 & 0xF) as u16,
+                (r >> 8 & 0xF00 | g >> 12 & 0xF0 | b >> 16 & 0xF) as u16,
+            );
+            r += red.1;
+            g += green.1;
+            b += blue.1;
+        }
+    }
 }
 
 /// La luce di un piano che prende `haze` 256esimi del colore dell'orizzonte: più è lontano, più è
@@ -117,9 +125,9 @@ pub fn moment(progress: Fixed, night: u32) -> usize {
         let step = night.saturating_mul(nights).div_ceil(fall);
         return DAY_STEPS + step.min(nights);
     }
-    let steps = i64::try_from(DAY_STEPS).unwrap_or(0);
-    let raw = i64::from(progress.raw().max(0));
-    let step = (raw * steps + i64::from(Fixed::ONE.raw() / 2)) / i64::from(Fixed::ONE.raw());
+    let steps = i32::try_from(DAY_STEPS).unwrap_or(0);
+    let raw = progress.raw().clamp(0, Fixed::ONE.raw());
+    let step = (raw * steps + Fixed::ONE.raw() / 2) / Fixed::ONE.raw();
     usize::try_from(step).unwrap_or(0).min(DAY_STEPS)
 }
 

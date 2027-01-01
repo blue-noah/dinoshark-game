@@ -246,3 +246,21 @@ fn given_the_sky_switched_off_and_on_when_showing_then_it_empties_and_fills_agai
         assert_eq!(planes, full);
     }
 }
+
+#[test]
+fn given_the_sun_when_the_screen_climbs_and_scrolls_then_nothing_is_left_behind() {
+    let clean = sky();
+    let (mut planes, mut heaven) = start();
+    // Salti brevi e lunghi, a ogni altezza del sole, anche a cavallo dell'orizzonte.
+    for step in 0..240_u32 {
+        let way = i32::try_from(step).unwrap();
+        let progress = Fixed::from_raw(way * Fixed::ONE.raw() / 200).min(Fixed::ONE);
+        let sun = Sky::of_day(progress, step.saturating_sub(200), false, step);
+        let lift = [0, 3, 9, 20, 34, 41, 30, 12][(step / 2 % 8) as usize];
+        let back = backdrop::fetches(way * 13, step);
+        heaven.show(&mut planes, sun, &back, lift);
+        let mut fresh = clean.clone();
+        Heaven::new(&clean).show(&mut fresh, sun, &back, lift);
+        assert!(planes == fresh, "quadro {step}");
+    }
+}

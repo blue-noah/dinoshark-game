@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use super::*;
 
 #[test]
@@ -38,16 +40,16 @@ fn given_a_moment_when_going_down_the_sky_then_it_passes_middle_and_stops_at_the
 #[test]
 fn given_every_moment_when_drawing_the_sky_line_by_line_then_the_sums_give_the_same_colours() {
     for moment in MOMENTS {
-        let lines: Vec<u32> = sky_lines(moment, 0..256).collect();
+        let lines = lines_of(moment, 0..256);
         assert_eq!(lines.len(), 256);
         for (line, colour) in (0..).zip(lines) {
-            assert_eq!(colour, sky(moment, line), "riga {line}");
+            assert_eq!(colour, crate::art::halves(sky(moment, line)), "riga {line}");
         }
         // Anche da metà strada.
-        let part: Vec<u32> = sky_lines(moment, 64..128).collect();
+        let part = lines_of(moment, 64..128);
         assert_eq!(part.len(), 64);
         for (line, colour) in (64..).zip(part) {
-            assert_eq!(colour, sky(moment, line), "riga {line}");
+            assert_eq!(colour, crate::art::halves(sky(moment, line)), "riga {line}");
         }
     }
 }
@@ -88,4 +90,36 @@ fn given_the_dawn_when_it_passes_then_it_goes_from_the_night_to_the_morning_and_
     for step in 0..DAWN_STEPS {
         assert!(green(step) <= green(step + 1), "{step}");
     }
+}
+
+#[test]
+fn given_any_channel_when_mixing_and_tinting_then_each_one_is_worked_out_on_its_own() {
+    let channels = |colour: u32| [16, 8, 0].map(|shift| colour >> shift & 0xFF);
+    for first in (0..=255).step_by(5) {
+        for second in (0..=255).step_by(3) {
+            let (from, to) = (
+                first << 16 | second << 8 | (255 - first),
+                second << 16 | (255 - first) << 8 | first,
+            );
+            for amount in [0, 1, 77, 128, 255, 256] {
+                let mixed = channels(mix(from, to, amount));
+                for ((mixed, from), to) in mixed.into_iter().zip(channels(from)).zip(channels(to)) {
+                    assert_eq!(mixed, (from * (256 - amount) + to * amount + 128) >> 8);
+                }
+            }
+            let tinted = channels(tint(from, to));
+            for ((tinted, colour), light) in
+                tinted.into_iter().zip(channels(from)).zip(channels(to))
+            {
+                assert_eq!(tinted, (colour * (light + 1)) >> 8);
+            }
+        }
+    }
+}
+
+/// I colori di [`sky_lines`], rimessi insieme dalle loro due metà.
+fn lines_of(moment: Moment, lines: core::ops::Range<i32>) -> Vec<(u16, u16)> {
+    let mut colours = Vec::new();
+    sky_lines(moment, lines, |high, low| colours.push((high, low)));
+    colours
 }

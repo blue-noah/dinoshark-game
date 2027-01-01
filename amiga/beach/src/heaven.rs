@@ -310,13 +310,26 @@ fn sun_corner(sky: Sky, place: &Place) -> (i32, i32) {
     }
 }
 
-/// Se il sole passa da `old` a `new` restando nelle stesse parole dei bitplane e nelle righe vuote
-/// intorno alla sua forma.
+/// Se disegnare il sole in `new` copre da sé quello in `old`: in ogni fascia deve cadere nelle stesse parole dei
+/// bitplane, e le righe di prima devono stare tra quelle che si riscrivono, comprese le [`PAD`] vuote.
+/// Si guarda nei bitplane e non sullo schermo: quando lo schermo sale, lì il sole si sposta appena.
 fn near((old, from): (Sky, Place), (new, to): (Sky, Place)) -> bool {
     let ((old_x, old_y), (x, y)) = (sun_corner(old, &from), sun_corner(new, &to));
-    from.drops == to.drops
-        && (y - old_y).unsigned_abs() as usize <= PAD
-        && (0..BANDS).all(|band| (from.left[band] + old_x) / 32 == (to.left[band] + x) / 32)
+    let size = i32::try_from(SUN.len()).unwrap_or(0);
+    let pad = i32::try_from(PAD).unwrap_or(0);
+    let rows = |place: &Place, band: usize, first: i32, last: i32| {
+        let (top, bottom) = place.lines(band);
+        let down = place.row(band);
+        (first.max(top) + down, last.min(bottom) + down)
+    };
+    (0..BANDS).all(|band| {
+        let (gone, end) = rows(&from, band, old_y, old_y + size);
+        let (first, last) = rows(&to, band, y - pad, y + size + pad);
+        gone >= end
+            || first <= gone
+                && end <= last
+                && (from.left[band] + old_x) / 32 == (to.left[band] + x) / 32
+    })
 }
 
 /// I due bitplane in cui si scrive e la maschera del cielo.
@@ -355,19 +368,26 @@ impl Canvas<'_> {
                 continue;
             }
             let columns = [column - MARGIN, column + 1 - MARGIN].map(|at| at % CLEAR_LONGS);
-            let start = row * ROW_LONGS + column;
-            let lows = self.low[start..].chunks_mut(ROW_LONGS);
-            let highs = self.high[start..].chunks_mut(ROW_LONGS);
-            let (clears, _) = self.clear[row * CLEAR_LONGS..].as_chunks::<CLEAR_LONGS>();
-            let shapes = rows[skip..skip + take].iter();
-            for (((low, high), clear), &(disc, all)) in lows.zip(highs).zip(clears).zip(shapes) {
-                let (disc, all) = if lit { (disc, all) } else { (0, 0) };
-                let sky = (clear[columns[0]], clear[columns[1]]);
-                let (disc, all) = (spread(disc, shift), spread(all, shift));
-                low[0] = low[0] & !sky.0 | disc.0 & sky.0;
-                low[1] = low[1] & !sky.1 | disc.1 & sky.1;
-                high[0] = high[0] & !sky.0 | all.0 & sky.0;
-                high[1] = high[1] & !sky.1 | all.1 & sky.1;
+            // Una colonna di parole alla volta, con un posto solo che scende: così al 68020 bastano i suoi
+            // registri. Dove davanti c'è tutto il resto non si scrive.
+            for (side, clear) in columns.into_iter().enumerate() {
+                let mut at = row * ROW_LONGS + column + side;
+                let mut mask = row * CLEAR_LONGS + clear;
+                for &(disc, all) in &rows[skip..skip + take] {
+                    let sky = self.clear[mask];
+                    if sky != 0 {
+                        let (disc, all) = match (lit, side) {
+                            (false, _) => (0, 0),
+                            (true, 0) => (disc >> shift, all >> shift),
+                            (true, _) => (disc << 1 << (31 - shift), all << 1 << (31 - shift)),
+                        };
+                        let (low, high) = (self.low[at], self.high[at]);
+                        self.low[at] = low ^ (low ^ disc) & sky;
+                        self.high[at] = high ^ (high ^ all) & sky;
+                    }
+                    at += ROW_LONGS;
+                    mask += CLEAR_LONGS;
+                }
             }
         }
     }

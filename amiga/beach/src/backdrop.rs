@@ -59,11 +59,13 @@ pub fn paint_part(planes: &mut [u8], part: usize) {
 /// sposta di punti interi, così sole, luna e stelle, disegnati nella fascia, restano fermi (ADR 0071).
 #[must_use]
 pub fn scroll(band: Band, scroll: i32, frames: u32) -> i32 {
-    let width = FINE * i32::try_from(BACKGROUND_WIDTH).unwrap_or(1);
-    let ground = (i64::from(scroll) * i64::from(band.speed)) >> 8;
-    let wind = (i64::from(frames) * i64::from(band.drift)) >> 8;
-    let point = ground + i64::from(FINE) * wind;
-    i32::try_from(point.rem_euclid(i64::from(width))).unwrap_or(0)
+    // Lo sfondo è largo una potenza di due: se il conto del vento passa i 32 bit, il punto resta giusto.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+    const WIDTH: i32 = FINE * BACKGROUND_WIDTH as i32;
+    const _: () = assert!(WIDTH.count_ones() == 1);
+    let ground = (scroll * band.speed) >> 8;
+    let wind = frames.cast_signed().wrapping_mul(band.drift) >> 8;
+    (ground + FINE * wind) & (WIDTH - 1)
 }
 
 /// Di quante righe scende la fascia `band` con lo schermo salito di `lift` (ADR 0054).

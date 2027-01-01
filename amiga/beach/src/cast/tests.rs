@@ -81,3 +81,30 @@ fn given_the_free_sprites_when_listing_them_then_they_are_the_even_halves_of_the
     assert_eq!(SPRITES.len(), SLOTS);
     assert!(SPRITES.iter().all(|sprite| sprite % 2 == 0 && *sprite > 1));
 }
+
+#[test]
+fn given_the_beach_when_looking_anywhere_then_there_are_never_more_critters_than_sprites() {
+    use crate::art::CRITTER_WIDTH;
+    use crate::view::{FINE, fine_point};
+    use dinoshark_core::{Difficulty, Intent, Level, Simulation};
+
+    let level = Level::from_ascii(crate::LEVEL).unwrap();
+    let wide = FINE * (crate::SCREEN_WIDTH + i32::try_from(CRITTER_WIDTH).unwrap());
+    for difficulty in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+        let mut simulation = Simulation::new(level.clone(), difficulty.tuning());
+        for tick in 0..3600 {
+            let mut places: Vec<i32> = simulation
+                .critters()
+                .iter()
+                .map(|critter| fine_point(critter.position).0)
+                .collect();
+            places.sort_unstable();
+            // Chi è nello stesso schermo del primo, per ogni primo.
+            let crowd = places
+                .windows(SLOTS + 1)
+                .any(|row| row[SLOTS] - row[0] < wide);
+            assert!(!crowd, "passo {tick}: {places:?}");
+            simulation.step(Intent::default());
+        }
+    }
+}
