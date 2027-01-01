@@ -1,4 +1,7 @@
+use std::time::Duration;
+
 use bevy::asset::AssetPlugin;
+use bevy::time::TimeUpdateStrategy;
 use dinoshark_core::{DAYS_PER_WORLD, Horizontal};
 
 use super::*;
@@ -8,6 +11,8 @@ use crate::tests::{logged, single_threaded};
 
 const BED_NEXT_DOOR: &str = "SB\n##";
 const FLAT: &str = "S....\n#####";
+/// Con l'orologio vero, su un computer carico un frame lento farebbe scattare un tick in più.
+const STILL_CLOCK: TimeUpdateStrategy = TimeUpdateStrategy::ManualDuration(Duration::ZERO);
 
 fn level(text: &str) -> Level {
     Level::from_ascii(text).unwrap()
@@ -123,6 +128,7 @@ fn given_a_dinoshark_in_bed_when_the_night_is_over_then_a_new_day_starts_at_the_
 fn app_with_level_asset(text: &str) -> (App, Handle<LevelSource>) {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), DayPlugin))
+        .insert_resource(STILL_CLOCK)
         .init_asset::<LevelSource>();
     let handle = app
         .world_mut()
@@ -270,6 +276,7 @@ fn app_with_places(count: usize) -> App {
     let texts = ["SB\n##", "S.B\n###", "S..B\n####"];
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), DayPlugin))
+        .insert_resource(STILL_CLOCK)
         .init_asset::<LevelSource>();
     let handles: Vec<Handle<LevelSource>> = texts[..count]
         .iter()
