@@ -1,11 +1,13 @@
 use dinoshark_amiga_beach::art::MOMENTS;
 
 use crate::palette::{
-    CREATURES, PICTURE_FIRST, Picture, SCENERY, SIGNS, SKY, SKY_FIRST, STARS_FIRST, bytes, sky_step,
+    CREATURES, DINOSHARK, PICTURE_FIRST, Picture, SCENERY, SIGNS, SKY, SKY_FIRST, STARS_FIRST,
+    bytes, sky_step,
 };
 use crate::scenery::{earth, water_colour};
 use crate::shade::{PARTS, along, blend, tone};
 use crate::sheet::{BYTES, Sheet};
+use crate::tones::{SET, codes, paint, palette, split};
 
 /// Un disegno di `width` × `height` punti, tutti del colore `code`.
 fn block(width: usize, height: usize, code: u8) -> Vec<Vec<u8>> {
@@ -36,7 +38,7 @@ fn given_the_same_colour_twice_when_placing_it_then_it_takes_one_place_but_anoth
 #[test]
 fn given_more_colours_than_places_when_placing_them_then_the_sprites_keep_theirs() {
     let mut picture = Picture::default();
-    let places = u32::from(SIGNS * 16 - PICTURE_FIRST);
+    let places = u32::from(DINOSHARK * 16 - PICTURE_FIRST);
 
     for colour in 0..places {
         assert!(picture.place(colour, 0).is_ok());
@@ -47,7 +49,8 @@ fn given_more_colours_than_places_when_placing_them_then_the_sprites_keep_theirs
 
 #[test]
 fn given_the_day_when_it_becomes_night_then_the_light_changes_everything_but_the_signs() {
-    let picture = Picture::default();
+    let mut picture = Picture::default();
+    picture.sprites(CREATURES, 1, vec![0xFF_FFFF]);
     let (noon, night) = (picture.at(MOMENTS.len() / 3), picture.at(MOMENTS.len() - 1));
     let set = |palette: &[u32; 256], set: u8| {
         let first = usize::from(set) * 16;
@@ -202,4 +205,77 @@ fn given_the_water_of_a_pit_when_going_down_then_it_gets_darker_and_the_rays_are
     assert!(blue(8) & 0xFF > blue(60) & 0xFF);
     assert!(water_colour(1, 0, 20).unwrap() >> 16 > blue(20) >> 16);
     assert_eq!(water_colour(0, 0, 20), None);
+}
+
+/// Il contorno, un blu, un rosso, un verde e un giallo.
+const INKS: [u32; SET] = {
+    let mut inks = [0; SET];
+    inks[0] = 0x32_2C43;
+    inks[1] = 0x98_CAD6;
+    inks[2] = 0xC8_283C;
+    inks[3] = 0x53_B339;
+    inks[4] = 0xFF_D23F;
+    inks
+};
+
+/// Un quadrato di `code` con il contorno.
+fn ball(code: u8) -> Vec<Vec<u8>> {
+    let mut drawing = block(20, 20, code);
+    for at in 0..20 {
+        for (x, y) in [(at, 0), (at, 19), (0, at), (19, at)] {
+            drawing[y][x] = 1;
+        }
+    }
+    drawing[0][0] = 0;
+    drawing
+}
+
+#[test]
+fn given_a_flat_drawing_when_painting_it_then_the_light_comes_from_above_and_the_outline_stays() {
+    let light = |colour: u32| (colour >> 16) + (colour >> 8 & 0xFF) + (colour & 0xFF);
+    for code in 2..6 {
+        let painted = &paint(&[ball(code)], &INKS, 5)[0];
+
+        assert_eq!(painted[0][0], None);
+        assert_eq!(painted[0][5], Some(INKS[0]));
+        let (lit, dim) = (painted[1][1].unwrap(), painted[18][18].unwrap());
+        assert!(light(lit) > light(dim), "{code}");
+        assert!(palette([painted], SET).len() > 3);
+    }
+}
+
+#[test]
+fn given_few_points_or_one_tone_when_painting_then_the_colour_stays_as_it_was() {
+    let mut drawing = block(8, 8, 0);
+    drawing[3][3] = 3;
+    assert_eq!(paint(&[drawing], &INKS, 5)[0][3][3], Some(INKS[2]));
+
+    let painted = paint(&[ball(3)], &INKS, 1);
+    assert_eq!(palette(&painted, SET), [INKS[0], INKS[2]]);
+}
+
+#[test]
+fn given_a_set_that_starts_later_when_writing_the_codes_then_they_start_there() {
+    let painted = paint(&[ball(2)], &INKS, 1);
+    let colours = palette(&painted, SET);
+
+    let codes = codes(&painted[0], &colours, 3);
+
+    assert_eq!((codes[0][0], codes[0][1], codes[5][5]), (0, 3, 4));
+}
+
+#[test]
+fn given_drawings_of_two_kinds_when_splitting_them_then_each_kind_has_its_colours() {
+    let items = [3, 2, 3, 2].map(|code| paint(&[ball(code)], &INKS, 5));
+
+    let (colours, places) = split(&items);
+
+    assert_eq!(places[0], places[2]);
+    assert_eq!(places[1], places[3]);
+    assert_ne!(places[0], places[1]);
+    assert!(
+        colours
+            .iter()
+            .all(|colours| (2..=SET).contains(&colours.len()))
+    );
 }

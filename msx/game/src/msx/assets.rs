@@ -9,6 +9,7 @@ include!("../../../build/assets/assets.rs");
 pub const SHEET_PAGE: u8 = 2;
 pub const CELLS_PAGE: u8 = 3;
 /// I gruppi da 16 colori degli sprite (`msx/artgen/src/palette.rs`).
+pub const DINOSHARK_SET: u8 = 9;
 pub const SIGNS: u8 = 12;
 pub const HEAVEN: u8 = 13;
 pub const SCENERY: u8 = 14;

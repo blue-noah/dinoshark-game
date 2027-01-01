@@ -9,7 +9,7 @@ use core::ptr::{addr_of, addr_of_mut};
 
 use dinoshark_core::{Difficulty, Event, Horizontal, Intent, Simulation};
 
-use super::assets::{self, CREATURES, HEAVEN, SCENERY, SIGNS};
+use super::assets::{self, CREATURES, DINOSHARK_SET, HEAVEN, SCENERY, SIGNS};
 use super::call::{sound_play, sound_start};
 use super::cast::{self, GHOST};
 use super::controls::{self, Presses};
@@ -410,7 +410,7 @@ impl Show {
         if let Some(pieces) = assets::DINOSHARK.get(usize::from(pose)) {
             // Dopo uno spintone per un po' niente lo tocca: lampeggia, mezzo trasparente.
             let ghost = self.time & 4 != 0 && dinoshark.shielded(simulation.tuning());
-            let look = CREATURES | if ghost { GHOST } else { 0 };
+            let look = DINOSHARK_SET | if ghost { GHOST } else { 0 };
             cast::put(
                 pieces,
                 (x - 24 - left, feet - 32 - top),
@@ -432,7 +432,7 @@ impl Show {
                 cast::put(assets::HEART[0], (at.0 + 4, at.1), 32, true, SIGNS);
             } else if let Some(pieces) = assets::FOODS.get(usize::from(pop.what)) {
                 pop.y -= 1;
-                cast::shrunk(pieces, at, (POP - pop.left) >> 2, SCENERY);
+                cast::shrunk(pieces, at, (POP - pop.left) >> 2, food_look(pop.what));
             }
         }
 
@@ -455,7 +455,8 @@ impl Show {
             let kind = assets::SPECIES[critter.species.index()] * 2 + u8::from(critter.demonic);
             let frame = kind * assets::CRITTER_FRAMES + road % assets::CRITTER_FRAMES;
             if let Some(pieces) = assets::CRITTERS.get(usize::from(frame)) {
-                cast::put(pieces, (at, feet - 40 - top), 48, right, CREATURES);
+                let look = if critter.demonic { HEAVEN } else { CREATURES };
+                cast::put(pieces, (at, feet - 40 - top), 48, right, look);
             }
             scene.pump(self.first);
         }
@@ -487,7 +488,7 @@ impl Show {
             // I vicini non si muovono insieme.
             let frame = food.frame + (shake ^ (food.index & 1));
             if let Some(pieces) = assets::FOODS.get(usize::from(frame)) {
-                cast::put(pieces, (at, food.y - top), 32, true, SCENERY);
+                cast::put(pieces, (at, food.y - top), 32, true, food_look(frame));
             }
         }
         scene.pump(self.first);
@@ -551,4 +552,11 @@ fn number(value: u8, (mut x, y): (i16, i16)) {
         true,
         SIGNS,
     );
+}
+
+/// Il gruppo di colori del quadro `frame` di un cibo.
+fn food_look(frame: u8) -> u8 {
+    *assets::FOOD_LOOKS
+        .get(usize::from(frame))
+        .unwrap_or(&SCENERY)
 }
