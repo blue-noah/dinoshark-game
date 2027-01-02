@@ -96,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "Il primo livello della spiaggia, per le pagine del sito. Provati solo negli emulatori."
+            echo "La spiaggia e il bosco, per le pagine del sito. Provati solo negli emulatori."
             echo
             echo '```'
             sha256sum dinoshark.adf dinoshark.rom keys.json
