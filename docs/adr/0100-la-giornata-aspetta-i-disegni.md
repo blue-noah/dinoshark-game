@@ -19,6 +19,8 @@ ci sono non si vede niente, e lampeggia. Lo stesso poteva succedere al risveglio
 - **Un disegno che non arriverà non si aspetta**: senza rete il gioco parte lo stesso.
 - **Cibi e animaletti tengono il fotogramma di prima** se quello nuovo non c'è ancora. Serve quando si
   cambia mondo dalla mappa, a giornata già aperta: in quel caso il dinoshark aspetta fermo.
+- **Sul web i disegni del titolo passano per primi** (`web/index.html`): quelli della giornata partono
+  quando sono arrivati. Prima viaggiavano insieme, e lo schermo restava vuoto più a lungo.
 
 Scartato: cominciare a scaricare il posto di domani durante il giorno. Aprire i disegni grandi blocca il
 gioco per qualche decimo di secondo su un telefono, e di notte non si nota.
@@ -32,6 +34,9 @@ START premuto appena si vede:
 | --- | --- | --- |
 | Rete a 10 Mbit/s, si riparte dal bosco | il bosco si compone in oltre 4 secondi, sotto gli occhi | dopo circa 5 secondi sul titolo compare intero |
 | Rete a 4 Mbit/s, dalla spiaggia al bosco di notte | non misurato | al risveglio il bosco è intero |
+
+Con i disegni del titolo per primi, a 10 Mbit/s su HTTP/2, la schermata iniziale compare dopo 3,1 secondi di
+schermo vuoto invece di 9,2; l'ultimo disegno del bosco arriva nello stesso momento di prima.
 
 Da riprovare sull'iPhone vero.
 
