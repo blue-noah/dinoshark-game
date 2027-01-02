@@ -15,7 +15,7 @@ use dinoshark_core::{Difficulty, Event, Fixed, Intent, Level, Pit, Simulation, T
 use crate::art::{Backcloth, CRITTER_ROWS, CRITTER_WIDTH, MOMENTS, Moment, Pose, critter_frame};
 use crate::backdrop;
 use crate::bank::{self, Bank};
-use crate::cast::{Kind, SPRITES, Shown, cast};
+use crate::cast::{Cast, Kind, Reuses, SLOTS, SPRITES, Shown, cast};
 use crate::copper;
 use crate::data;
 use crate::effects::{self, Effect, Effects, Night, Scene};
@@ -280,6 +280,20 @@ impl Sprites {
         }
     }
 
+    /// La coppia che riparte dallo sprite `first` con `pair`, nel posto `place` della lista.
+    fn again(&self, (first, pair, place): (usize, Pair, usize)) -> copper::Again {
+        let data = [0, 1].map(|piece| {
+            let at = pair.at + piece * sprite::words(pair.rows) + sprite::CONTROL_WORDS;
+            self.chip.address + u32::try_from(2 * at).unwrap_or(0)
+        });
+        copper::Again {
+            place,
+            first,
+            data,
+            controls: [false, true].map(|attach| sprite::controls(pair.rows, pair.place, attach)),
+        }
+    }
+
     /// Un effetto da mostrare, con lo schermo spostato di `scroll` quarti di punto e sceso di `lift`
     /// righe.
     fn scene(&self, scene: Scene, (scroll, lift): (i32, i32)) -> Pair {
@@ -319,6 +333,8 @@ struct Picture {
     aim: copper::Aim,
     sky: Sky,
     pairs: [Option<Pair>; 4],
+    /// Chi riusa una coppia più in basso: il suo sprite pari, che cosa mostra e in quale posto della lista.
+    again: [Option<(usize, Pair, usize)>; SLOTS],
 }
 
 /// Il processore e la memoria della macchina (ADR 0045).
@@ -667,7 +683,7 @@ fn play_days(
     day.list = copper.address;
     day.board_planes = board_planes;
     day.spare = spare;
-    day.next = day.plan(geometry, &planes, &sprites, 0);
+    day.next = day.plan(geometry, (&planes, layout.reuses()), &sprites, 0);
     day.show(&mut copper, &mut layout, geometry, &mut sprites);
     day.shine(&mut copper, &layout, true);
 
@@ -1101,7 +1117,8 @@ impl Day {
             }
             if self.evening.is_none() {
                 // Il prossimo quadro mostra questo punto tra gli ultimi due passi.
-                self.next = self.plan(geometry, planes, sprites, self.pacer.part());
+                let around = (&*planes, layout.reuses());
+                self.next = self.plan(geometry, around, sprites, self.pacer.part());
             }
             let lines = lines();
             busiest = busiest.max(lines);
@@ -1391,8 +1408,10 @@ impl Day {
             self.records.total = self.records.total.plus(&today);
             self.records.days = self.records.days.saturating_add(1);
             self.days += 1;
-            self.set_out();
             return true;
+        }
+        if self.night == 2 {
+            self.set_out();
         }
         let (Some(planes), Some(board)) = (&mut self.board_planes, &self.board) else {
             if self.night == SLEEP_FRAMES {
@@ -1632,6 +1651,7 @@ impl Day {
             sprites.show(slot, at, CRITTER_ROWS, place);
         }
         copper::point_sprites(copper.words(), layout, sprites.pointers());
+        copper::reuse(copper.words(), layout, [None; SLOTS]);
         let sky = self.sky();
         let face = self.face(sky);
         show_heaven(
@@ -1664,7 +1684,13 @@ impl Day {
         geometry: Geometry,
         sprites: &mut Sprites,
     ) {
-        let Some(Picture { aim, sky, pairs }) = self.next.take() else {
+        let Some(Picture {
+            aim,
+            sky,
+            pairs,
+            again,
+        }) = self.next.take()
+        else {
             return;
         };
         sprites.restore();
@@ -1675,6 +1701,8 @@ impl Day {
             }
         }
         copper::point_sprites(copper.words(), layout, sprites.pointers());
+        let again = again.map(|again| again.map(|again| sprites.again(again)));
+        copper::reuse(copper.words(), layout, again);
         copper::aim(copper.words(), layout, geometry, aim);
         let face = self.face(sky);
         self.moved_sky = show_heaven(
@@ -1758,7 +1786,7 @@ impl Day {
     fn plan(
         &mut self,
         geometry: Geometry,
-        planes: &Memory,
+        (planes, reuses): (&Memory, &Reuses),
         sprites: &Sprites,
         part: i32,
     ) -> Option<Picture> {
@@ -1825,13 +1853,14 @@ impl Day {
                 facing_right,
             })
         });
-        let slots = cast(shown, x - scroll - width / 2);
+        let cast = cast(shown, x - scroll - width / 2, reuses);
+        let free = cast.free();
+        let Cast { slots, again } = cast;
         let visible = self.world.effects.visible(simulation);
         let day: [Option<Scene>; 3] = self.world.effects.day((x, feet));
         let view = (scroll, lift);
         // Le coppie più basse stanno davanti: prima gli effetti, se gli animaletti gliene lasciano,
         // poi il dinoshark, poi gli animaletti.
-        let free = slots.iter().filter(|slot| slot.is_none()).count();
         let play = |scene: Scene| sprites.scene(scene, view);
         let stand = |at, (x, y): (i32, i32)| Pair {
             at,
@@ -1862,17 +1891,29 @@ impl Day {
             }
         };
         push(hero);
-        for shown in slots.into_iter().flatten() {
-            let at = sprites
+        let critter = |shown: Shown| Pair {
+            at: sprites
                 .bank
-                .critter(shown.kind, shown.frame, shown.facing_right);
-            push(Some(Pair {
-                at,
-                rows: CRITTER_ROWS,
-                place: (shown.x, shown.y),
-            }));
+                .critter(shown.kind, shown.frame, shown.facing_right),
+            rows: CRITTER_ROWS,
+            place: (shown.x, shown.y),
+        };
+        for shown in slots.into_iter().flatten() {
+            push(Some(critter(shown)));
         }
-        Some(Picture { aim, sky, pairs })
+        // Gli animaletti hanno le ultime coppie prese, nello stesso ordine.
+        let mut pair = count - (SLOTS - free);
+        let again = again.map(|again| {
+            let here = pair;
+            pair += 1;
+            again.map(|(shown, place)| (2 * here, critter(shown), place))
+        });
+        Some(Picture {
+            aim,
+            sky,
+            pairs,
+            again,
+        })
     }
 
     /// Porta i colori della lista verso il momento `moment`: la prima volta tutti insieme, poi una

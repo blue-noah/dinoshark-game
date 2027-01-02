@@ -29,7 +29,7 @@ Caricare uno sfondo tra una giornata e l'altra vorrebbe dire fermare il gioco ad
 - **Le prove delle versioni Amiga e MSX girano in CI**: prima si lanciavano a mano, e una era rotta senza che nessuno
   lo vedesse.
 
-Da fare poi: far disegnare allo stesso sprite due animaletti a altezze diverse, che ne lascerebbe fuori circa la metà.
+Lo stesso sprite può disegnare due animaletti a altezze diverse: vedi l'[ADR 0097](0097-due-animaletti-per-sprite.md).
 
 ## Misure
 
