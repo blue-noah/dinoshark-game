@@ -1,16 +1,18 @@
 //! Lo schermo del gioco: le caselle del livello, che entrano mentre si cammina, e la luce della giornata.
 
-use dinoshark_core::Difficulty;
-
-use super::assets::{self, CELLS_PAGE, SHEET_PAGE};
-use super::vdp::{self, Copy, Part};
+use super::assets::{CELLS_PAGE, SHEET_PAGE, WORLDS, World};
+use super::cast;
+use super::vdp::{self, Copy};
 use crate::ring::Ring;
 
 /// Nessuna casella, nelle mappe (`msx/artgen/src/cells.rs`).
 const NONE: u8 = 0xFF;
 
 pub struct Scene {
-    map: Part,
+    /// Il posto che sta nella VRAM.
+    world: Option<&'static World>,
+    /// Il livello, tra quelli del posto.
+    level: u8,
     ring: Ring,
     /// La coppia di colonne della mappa che sta in `cells`: 16 byte a colonna.
     pair: u8,
@@ -23,7 +25,8 @@ pub struct Scene {
 impl Scene {
     pub const fn new() -> Self {
         Self {
-            map: assets::MAP_EASY,
+            world: None,
+            level: 0,
             ring: Ring::new(0),
             pair: NONE,
             cells: [0; 32],
@@ -32,17 +35,27 @@ impl Scene {
         }
     }
 
-    /// Un livello nuovo, largo `width` colonne: non c'è ancora niente.
-    pub fn open(&mut self, difficulty: Difficulty, width: u8) {
-        self.map = match difficulty {
-            Difficulty::Easy => assets::MAP_EASY,
-            Difficulty::Normal => assets::MAP_NORMAL,
-            Difficulty::Hard => assets::MAP_HARD,
-        };
+    /// Porta nella VRAM i disegni di `world`, se non ci sono già: un secondo scarso, a schermo spento.
+    pub fn travel(&mut self, world: &'static World) {
+        if self.world.is_none_or(|old| !core::ptr::eq(old, world)) {
+            world.sheet.load(SHEET_PAGE);
+            world.cells.load(CELLS_PAGE);
+            cast::open(world.frames);
+            self.world = Some(world);
+        }
+    }
+
+    /// Il livello numero `level` di questo posto, largo `width` colonne: non c'è ancora niente.
+    pub fn open(&mut self, level: u8, width: u8) {
+        self.level = level;
         self.ring = Ring::new(width);
         self.pair = NONE;
         self.front = None;
         self.moment = NONE;
+    }
+
+    fn world(&self) -> &'static World {
+        self.world.unwrap_or(&WORLDS[0])
     }
 
     /// Se il motore dei comandi è fermo gli dà la prossima copia che serve, con la prima colonna visibile
@@ -61,7 +74,9 @@ impl Scene {
         };
         if self.pair != column >> 1 {
             self.pair = column >> 1;
-            self.map.read(u16::from(self.pair) * 32, &mut self.cells);
+            self.world()
+                .map(self.level)
+                .read(u16::from(self.pair) * 32, &mut self.cells);
         }
         let at = usize::from((column & 1) << 4 | row << 1);
         let &[back, front] = self.cells.get(at..at + 2).unwrap_or(&[0; 2]) else {
@@ -94,7 +109,10 @@ impl Scene {
     pub fn light(&mut self, moment: u8) {
         if self.moment != moment {
             self.moment = moment;
-            assets::PALETTES.blocks(moment * 3, 768).load_palette(0);
+            self.world()
+                .palettes
+                .blocks(moment * 3, 768)
+                .load_palette(0);
         }
     }
 }

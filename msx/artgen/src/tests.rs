@@ -1,4 +1,6 @@
-use dinoshark_amiga_beach::art::MOMENTS;
+use dinoshark_amiga_beach::art::{BEACH, FOREST, MOMENTS};
+use dinoshark_amiga_beach::place::Place;
+use dinoshark_core::{Food, Level};
 
 use crate::palette::{
     CREATURES, DINOSHARK, PICTURE_FIRST, Picture, SCENERY, SIGNS, SKY, SKY_FIRST, STARS_FIRST,
@@ -17,7 +19,10 @@ fn block(width: usize, height: usize, code: u8) -> Vec<Vec<u8>> {
 #[test]
 fn given_the_lines_of_the_sky_when_going_down_then_the_steps_grow_and_stop_at_the_last() {
     // Una riga sola di ogni gruppo di quattro: dentro il gruppo i gradini si mescolano.
-    let steps: Vec<u8> = (0..256).step_by(4).map(|line| sky_step(0, line)).collect();
+    let steps: Vec<u8> = (0..256)
+        .step_by(4)
+        .map(|line| sky_step(&BEACH, 0, line))
+        .collect();
 
     assert_eq!(steps[0], 0);
     assert!(steps.is_sorted());
@@ -27,7 +32,7 @@ fn given_the_lines_of_the_sky_when_going_down_then_the_steps_grow_and_stop_at_th
 #[test]
 fn given_the_same_colour_twice_when_placing_it_then_it_takes_one_place_but_another_haze_takes_another()
  {
-    let mut picture = Picture::default();
+    let mut picture = Picture::new(&BEACH);
 
     assert_eq!(picture.place(0x12_3456, 0), Ok(PICTURE_FIRST));
     assert_eq!(picture.place(0x12_3456, 0), Ok(PICTURE_FIRST));
@@ -37,7 +42,7 @@ fn given_the_same_colour_twice_when_placing_it_then_it_takes_one_place_but_anoth
 
 #[test]
 fn given_more_colours_than_places_when_placing_them_then_the_sprites_keep_theirs() {
-    let mut picture = Picture::default();
+    let mut picture = Picture::new(&BEACH);
     let places = u32::from(DINOSHARK * 16 - PICTURE_FIRST);
 
     for colour in 0..places {
@@ -49,7 +54,7 @@ fn given_more_colours_than_places_when_placing_them_then_the_sprites_keep_theirs
 
 #[test]
 fn given_the_day_when_it_becomes_night_then_the_light_changes_everything_but_the_signs() {
-    let mut picture = Picture::default();
+    let mut picture = Picture::new(&BEACH);
     picture.sprites(CREATURES, 1, vec![0xFF_FFFF]);
     let (noon, night) = (picture.at(MOMENTS.len() / 3), picture.at(MOMENTS.len() - 1));
     let set = |palette: &[u32; 256], set: u8| {
@@ -65,7 +70,7 @@ fn given_the_day_when_it_becomes_night_then_the_light_changes_everything_but_the
 
 #[test]
 fn given_the_day_when_looking_for_the_stars_then_they_have_the_colour_of_the_sky_around_them() {
-    let noon = Picture::default().at(0);
+    let noon = Picture::new(&BEACH).at(0);
 
     assert_eq!(noon[usize::from(STARS_FIRST)], noon[usize::from(SKY_FIRST)]);
 }
@@ -282,4 +287,26 @@ fn given_drawings_of_two_kinds_when_splitting_them_then_each_kind_has_its_colour
             .iter()
             .all(|colours| (2..=SET).contains(&colours.len()))
     );
+}
+
+#[test]
+fn given_the_two_places_when_painting_the_sky_then_each_has_its_horizon() {
+    let last = |cloth| (0..256).find(|line| sky_step(cloth, 0, *line) == SKY - 1);
+
+    assert!(last(&FOREST) < last(&BEACH));
+    assert_ne!(Picture::new(&FOREST).at(0)[usize::from(SKY_FIRST) + 9], 0);
+}
+
+#[test]
+fn given_any_level_just_read_when_looking_at_its_foods_then_their_number_is_their_place() {
+    // Su MSX il menu del posto si conta da qui (`World::food`).
+    for level in Place::ALL.iter().flat_map(|place| place.levels()) {
+        let level = Level::from_ascii(level).unwrap();
+        let foods = level.foods();
+
+        assert!(foods.len() <= Food::ALL.len());
+        for (place, (_, food)) in foods.iter().enumerate() {
+            assert_eq!(food.index(), place);
+        }
+    }
 }

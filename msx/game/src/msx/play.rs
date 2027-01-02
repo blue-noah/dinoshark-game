@@ -9,7 +9,7 @@ use core::ptr::{addr_of, addr_of_mut};
 
 use dinoshark_core::{Difficulty, Event, Horizontal, Intent, Simulation};
 
-use super::assets::{self, CREATURES, DINOSHARK_SET, HEAVEN, SCENERY, SIGNS};
+use super::assets::{self, CREATURES, DINOSHARK_SET, HEAVEN, SCENERY, SIGNS, World};
 use super::call::{fm_find, sound_play, sound_start, tune_play};
 use super::cast::{self, GHOST};
 use super::controls::{self, Presses};
@@ -33,6 +33,11 @@ const DAY_STEPS: u8 = 32;
 /// Se il suono è spento, per `sound.s`.
 #[unsafe(no_mangle)]
 static mut MUTED: u8 = 0;
+/// Le giornate finite, fino a [`DAYS_ROUND`] e poi da capo. Gli script di openMSX ci scrivono da quale partire.
+#[unsafe(no_mangle)]
+static mut DAYS: u8 = 0;
+/// Ogni quante giornate si rigioca lo stesso livello.
+const DAYS_ROUND: u8 = 2 * assets::LEVELS;
 /// Se c'è l'MSX-MUSIC, lo YM2413.
 static mut MUSIC_CHIP: u8 = 0;
 /// La giornata, lo schermo e gli sprite: ce n'è uno solo, e a un indirizzo fisso costano meno.
@@ -96,8 +101,6 @@ pub fn run() -> ! {
     // SAFETY: il BIOS sta in pagina 0.
     let fifty = unsafe { MSX_ID.read_volatile() } & 0x80 != 0;
     vdp::start(fifty);
-    assets::SHEET.load(assets::SHEET_PAGE);
-    assets::CELLS.load(assets::CELLS_PAGE);
     // SAFETY: il PSG, e gli unici riferimenti a queste variabili, in una funzione che non finisce.
     let (day, scene, show) = unsafe {
         MUSIC_CHIP = fm_find();
@@ -111,14 +114,21 @@ pub fn run() -> ! {
     let day = day.write(None);
     let mut difficulty = Difficulty::Easy;
     let scene = scene.write(Scene::new());
+    // Il primo posto si prepara prima del titolo, così START non fa aspettare.
+    scene.travel(assets::of_day(0, difficulty).0);
     loop {
         difficulty = title::open(difficulty);
         loop {
-            morning(difficulty, day);
+            // SAFETY: un solo filo la usa.
+            let days = unsafe { addr_of!(DAYS).read_volatile() };
+            let (world, level) = assets::of_day(days, difficulty);
+            morning(world, level, difficulty, day);
             let Some(simulation) = day else { break };
-            if !live(simulation, difficulty, scene, show, fifty) {
+            if !live(simulation, (world, level), scene, show, fifty) {
                 break;
             }
+            // SAFETY: come sopra.
+            unsafe { DAYS = if days + 1 == DAYS_ROUND { 0 } else { days + 1 } };
         }
     }
 }
@@ -150,6 +160,7 @@ const POP: u8 = 12;
 
 /// Ciò che serve per disegnare, oltre alla simulazione.
 struct Show {
+    world: &'static World,
     foods: [Served; FOODS],
     /// Il primo cibo che può vedersi.
     first_food: usize,
@@ -173,15 +184,16 @@ struct Show {
 /// Una giornata, dal mattino alla sera: se dopo ne comincia un'altra, e non si torna al titolo.
 fn live(
     simulation: &mut Simulation,
-    difficulty: Difficulty,
+    (world, level): (&'static World, u8),
     scene: &mut Scene,
     show: &mut MaybeUninit<Show>,
     fifty: bool,
 ) -> bool {
-    let show = show.write(Show::new(simulation));
+    let show = show.write(Show::new(simulation, world));
     vdp::screen_off();
+    scene.travel(world);
     #[allow(clippy::cast_sign_loss)]
-    scene.open(difficulty, (show.width / TILE) as u8);
+    scene.open(level, (show.width / TILE) as u8);
     show.look(simulation);
     scene.fill(show.first);
     scene.light(0);
@@ -262,15 +274,11 @@ fn live(
 /// Il testo di un livello, al più: 72 colonne e 9 righe.
 const LEVEL: usize = 672;
 
-/// Legge dalla ROM il livello a questa difficoltà e ne comincia la giornata. Il testo sta sulla pila:
+/// Legge dalla ROM il livello numero `level` di `world` e ne comincia la giornata. Il testo sta sulla pila:
 /// nella memoria del core c'è posto solo per la giornata.
 #[inline(never)]
-fn morning(difficulty: Difficulty, day: &mut Option<Simulation>) {
-    let part = match difficulty {
-        Difficulty::Easy => assets::LEVEL_EASY,
-        Difficulty::Normal => assets::LEVEL_NORMAL,
-        Difficulty::Hard => assets::LEVEL_HARD,
-    };
+fn morning(world: &World, level: u8, difficulty: Difficulty, day: &mut Option<Simulation>) {
+    let part = world.text(level);
     let mut text = [0; LEVEL];
     for (offset, piece) in (0..).step_by(32).zip(text.as_chunks_mut::<32>().0) {
         part.read(offset, piece);
@@ -302,7 +310,7 @@ fn intent(held: u8, asleep: bool) -> Intent {
 }
 
 impl Show {
-    fn new(simulation: &Simulation) -> Self {
+    fn new(simulation: &Simulation, world: &'static World) -> Self {
         let level = simulation.level();
         let corner = |x: i32, y: i32| (x as i16 * TILE, HEIGHT - (y as i16 + 1) * TILE);
         // In ordine da sinistra: a ogni quadro si guardano solo i vicini. Dopo l'ultimo, uno fuori dal mondo.
@@ -314,7 +322,7 @@ impl Show {
         }; FOODS];
         for (index, (tile, food)) in (0..).zip(level.foods()).take(FOODS - 1) {
             let (x, y) = corner(tile.x, tile.y);
-            let frame = assets::FOOD_PLACES[food.index()] * assets::FOOD_FRAMES;
+            let frame = world.food(*food);
             let after = foods.iter().position(|other| other.x > x).unwrap_or(0);
             foods.copy_within(after..FOODS - 1, after + 1);
             foods[after] = Served { x, y, frame, index };
@@ -325,6 +333,7 @@ impl Show {
         let (start, _) = view::place(level.start());
         let stretch = (bed.0 - start) / i16::from(DAY_STEPS);
         Self {
+            world,
             foods,
             first_food: 0,
             bed,
@@ -380,11 +389,10 @@ impl Show {
         let pop = match event {
             Event::Ate(food) => {
                 // Il cibo mangiato più vicino è quello appena sparito.
-                let what = assets::FOOD_PLACES[food.index()] * assets::FOOD_FRAMES;
                 Pop {
                     x: x - TILE / 2,
                     y: feet - TILE,
-                    what,
+                    what: self.world.food(food),
                     left: POP,
                 }
             }
@@ -433,18 +441,16 @@ impl Show {
             Going::Still
         };
         let pose = self.gait.pose(x, going, self.time);
-        if let Some(pieces) = assets::DINOSHARK.get(usize::from(pose)) {
-            // Dopo uno spintone per un po' niente lo tocca: lampeggia, mezzo trasparente.
-            let ghost = self.time & 4 != 0 && dinoshark.shielded(simulation.tuning());
-            let look = DINOSHARK_SET | if ghost { GHOST } else { 0 };
-            cast::put(
-                pieces,
-                (x - 24 - left, feet - 32 - top),
-                48,
-                self.facing_right,
-                look,
-            );
-        }
+        // Dopo uno spintone per un po' niente lo tocca: lampeggia, mezzo trasparente.
+        let ghost = self.time & 4 != 0 && dinoshark.shielded(simulation.tuning());
+        let look = DINOSHARK_SET | if ghost { GHOST } else { 0 };
+        cast::put(
+            assets::DINOSHARK + pose,
+            (x - 24 - left, feet - 32 - top),
+            48,
+            self.facing_right,
+            look,
+        );
         scene.pump(self.first);
 
         for pop in &mut self.pops {
@@ -455,10 +461,11 @@ impl Show {
             let at = (pop.x - left, pop.y - top);
             if pop.what == HEART {
                 pop.y -= 2;
-                cast::put(assets::HEART[0], (at.0 + 1, at.1 - 8), 48, true, SIGNS);
-            } else if let Some(pieces) = assets::FOODS.get(usize::from(pop.what)) {
+                cast::put(assets::HEART, (at.0 + 1, at.1 - 8), 48, true, SIGNS);
+            } else {
                 pop.y -= 1;
-                cast::shrunk(pieces, at, (POP - pop.left) >> 2, food_look(pop.what));
+                let look = self.world.food_look(pop.what);
+                cast::shrunk(pop.what, at, (POP - pop.left) >> 2, look);
             }
         }
 
@@ -478,12 +485,10 @@ impl Show {
             } else {
                 (-x >> 2) as u8
             };
-            let kind = assets::SPECIES[critter.species.index()] * 2 + u8::from(critter.demonic);
-            let frame = kind * assets::CRITTER_FRAMES + road % assets::CRITTER_FRAMES;
-            if let Some(pieces) = assets::CRITTERS.get(usize::from(frame)) {
-                let look = if critter.demonic { HEAVEN } else { CREATURES };
-                cast::put(pieces, (at, feet - 40 - top), 48, right, look);
-            }
+            let first = self.world.critter(critter.species, critter.demonic);
+            let frame = first + road % assets::CRITTER_FRAMES;
+            let look = if critter.demonic { HEAVEN } else { CREATURES };
+            cast::put(frame, (at, feet - 40 - top), 48, right, look);
             scene.pump(self.first);
         }
 
@@ -513,15 +518,14 @@ impl Show {
             }
             // I vicini non si muovono insieme.
             let frame = food.frame + (shake ^ (food.index & 1));
-            if let Some(pieces) = assets::FOODS.get(usize::from(frame)) {
-                cast::put(pieces, (at, food.y - top), 32, true, food_look(frame));
-            }
+            let look = self.world.food_look(frame);
+            cast::put(frame, (at, food.y - top), 32, true, look);
         }
         scene.pump(self.first);
 
         let (x, y) = self.bed;
         cast::put(
-            assets::BED[usize::from(self.time >> 5 & 1)],
+            assets::BED + (self.time >> 5 & 1),
             (x - 8 - left, y - 16 - top),
             48,
             true,
@@ -537,7 +541,7 @@ impl Show {
         if night > NIGHT / 2 {
             // Respira: ogni quadro dura poco più di un secondo.
             cast::put(
-                assets::MOON[usize::from(self.time >> 6 & 1)],
+                assets::MOON + (self.time >> 6 & 1),
                 (188, 18),
                 26,
                 true,
@@ -550,13 +554,7 @@ impl Show {
             // I raggi girano, e ogni tanto fa l'occhiolino: l'ultimo quadro.
             let beat = self.time >> 4;
             let face = if beat < 3 { 4 } else { beat & 3 };
-            cast::put(
-                assets::SUN[usize::from(face)],
-                (x, 8 + low),
-                32,
-                true,
-                HEAVEN,
-            );
+            cast::put(assets::SUN + face, (x, 8 + low), 32, true, HEAVEN);
         }
     }
 }
@@ -568,9 +566,9 @@ fn count(simulation: &Simulation) {
         .iter()
         .filter(|critter| !critter.demonic)
         .count();
-    cast::put(assets::BASKET[0], (62, 61), 24, true, SIGNS);
+    cast::put(assets::BASKET, (62, 61), 24, true, SIGNS);
     number(simulation.meal().len() as u8, (94, 68));
-    cast::put(assets::HEART[0], (134, 57), 48, true, SIGNS);
+    cast::put(assets::HEART, (134, 57), 48, true, SIGNS);
     number(good as u8, (184, 68));
 }
 
@@ -578,27 +576,8 @@ fn count(simulation: &Simulation) {
 fn number(value: u8, (mut x, y): (i16, i16)) {
     let tens = value / 10;
     if tens > 0 {
-        cast::put(
-            assets::DIGITS[usize::from(tens % 10)],
-            (x, y),
-            16,
-            true,
-            SIGNS,
-        );
+        cast::put(assets::DIGITS + tens % 10, (x, y), 16, true, SIGNS);
         x += 11;
     }
-    cast::put(
-        assets::DIGITS[usize::from(value % 10)],
-        (x, y),
-        16,
-        true,
-        SIGNS,
-    );
-}
-
-/// Il gruppo di colori del quadro `frame` di un cibo.
-fn food_look(frame: u8) -> u8 {
-    *assets::FOOD_LOOKS
-        .get(usize::from(frame))
-        .unwrap_or(&SCENERY)
+    cast::put(assets::DIGITS + value % 10, (x, y), 16, true, SIGNS);
 }

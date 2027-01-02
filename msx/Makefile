@@ -1,6 +1,6 @@
 # Dinoshark per MSX2++ con il V9968 (ADR 0076).
 #
-#   make          disegni e gioco: build/dinoshark.rom, 512 KB, mapper ASCII16
+#   make          disegni e gioco: build/dinoshark.rom, 1 MB, mapper ASCII16
 #   make play     lo apre in openMSX
 #   make game-check   ci gioca una giornata intera a 60 e a 50 Hz, a ogni difficoltà e con il V9968 su una
 #                     cartuccia; su un V9958 la ROM deve fermarsi. Risultati in build/*.txt e build/shots
@@ -86,13 +86,13 @@ assets:
 	@mkdir -p $(BUILD)/assets
 	cargo run -q --release --locked --offline --manifest-path artgen/Cargo.toml -- $(BUILD)/assets
 
-# 512 KB: i quattro banchi del codice e poi i dati.
+# 1 MB: i quattro banchi del codice e poi i dati.
 ROM := $(BUILD)/dinoshark.rom
 game: assets
 	$(call RUST_ROM,game,,start game cast sound,0xD800,start.load)
 	@cat $(BUILD)/dinoshark-game.rom $(BUILD)/assets/data.bin > $(BUILD)/all.bin
-	@size=$$(($$(wc -c < $(BUILD)/all.bin))); [ $$size -le 524288 ] || { echo "la ROM è di $$size byte" >&2; exit 1; }; \
-	  { cat $(BUILD)/all.bin; head -c $$((524288 - size)) /dev/zero | LC_ALL=C tr '\0' '\377'; } > $(ROM)
+	@size=$$(($$(wc -c < $(BUILD)/all.bin))); [ $$size -le 1048576 ] || { echo "la ROM è di $$size byte" >&2; exit 1; }; \
+	  { cat $(BUILD)/all.bin; head -c $$((1048576 - size)) /dev/zero | LC_ALL=C tr '\0' '\377'; } > $(ROM)
 	@echo "$(ROM) è pronta"
 
 play: game

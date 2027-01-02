@@ -4,12 +4,13 @@
 use std::collections::BTreeMap;
 
 use dinoshark_amiga_artgen::Image;
-use dinoshark_amiga_beach::art::BEACH;
+use dinoshark_amiga_beach::art::Backcloth;
 use dinoshark_amiga_beach::light::mix;
 
 use crate::shade::{along, blend, tone};
 
-/// I piani dello sfondo, dal più lontano, nell'ordine delle fasce dell'Amiga.
+/// I piani dello sfondo, dal più lontano, nell'ordine delle fasce dell'Amiga. Nel bosco sono le nuvole, le colline,
+/// gli alberi e il prato.
 const CLOUDS: usize = 0;
 const ISLANDS: usize = 1;
 const SEA: usize = 2;
@@ -25,11 +26,8 @@ const CLOUD_SHADE: u32 = 0xA4_B2D4;
 /// A quanti punti dal bordo la nuvola è del tutto in ombra.
 const CLOUD_DEPTH: usize = 64;
 
-/// Le colline si perdono nella foschia verso l'acqua: quanto prendono del colore dell'orizzonte in
-/// cima e in fondo, e tra quali righe.
+/// Le colline si perdono nella foschia verso il basso.
 const ISLAND_TONES: usize = 2;
-const ISLAND_HAZE: [u32; 2] = [64, 112];
-const ISLAND_LINES: [usize; 2] = [112, 155];
 
 /// Il mare: dalla foschia dell'orizzonte al verde profondo, e più chiaro dove tocca la sabbia.
 const SEA_TONES: usize = 12;
@@ -42,16 +40,51 @@ const SEA_STOPS: [(usize, u32); 4] = [
 ];
 const SEA_HAZE: [u32; 2] = [96, 8];
 
-/// Le dune: chiare sulla cresta, più calde sotto.
+/// Le dune: chiare sulla cresta, più calde sotto. Il prato è più fresco sotto.
 const DUNE_TONES: usize = 5;
-const DUNE_LIGHT: u32 = 0xFF_E9B4;
-const DUNE_SHADE: u32 = 0xD8_9A5C;
 const DUNE_DEPTH: usize = 20;
 
-/// Lo sfondo che si ripete ogni `width` punti, dal punto `start` dei disegni.
+/// Ciò che cambia da un posto all'altro.
+struct Look {
+    /// Il punto da cui comincia il motivo in ogni piano: lì la fine e l'inizio si somigliano e la giunta non si vede.
+    /// Sulla spiaggia ci restano il faro e la nuvola grande, nel bosco il mulino, la casetta e il laghetto.
+    starts: [usize; 4],
+    /// Di quanto si gira il motivo delle colline: nel bosco il mulino non finisce sotto la nuvola.
+    turn: usize,
+    /// Di quante righe scendono le nuvole: nel bosco così occupano una fila di caselle in meno, e si vedono meglio.
+    down: usize,
+    /// Quanto le colline prendono del colore dell'orizzonte in cima e in fondo, e tra quali righe.
+    haze: [u32; 2],
+    lines: [usize; 2],
+    /// La luce e l'ombra del piano più vicino.
+    light: u32,
+    shade: u32,
+}
+
+const BEACH: Look = Look {
+    starts: [491; 4],
+    turn: 0,
+    down: 0,
+    haze: [64, 112],
+    lines: [112, 155],
+    light: 0xFF_E9B4,
+    shade: 0xD8_9A5C,
+};
+const FOREST: Look = Look {
+    starts: [491, 128, 128, 504],
+    turn: 110,
+    down: 18,
+    haze: [40, 88],
+    lines: [85, 121],
+    light: 0xE8_EC94,
+    shade: 0x4E_8A58,
+};
+
+/// Lo sfondo che si ripete ogni `width` punti.
 pub struct Painter {
     planes: [Image; 4],
-    start: usize,
+    cloth: &'static Backcloth,
+    look: Look,
     width: usize,
     /// Quanti punti copre ogni colore di ogni piano.
     areas: [BTreeMap<u32, usize>; 4],
@@ -61,10 +94,11 @@ pub struct Painter {
 
 impl Painter {
     #[must_use]
-    pub fn new(planes: [Image; 4], start: usize, width: usize) -> Self {
+    pub fn new(planes: [Image; 4], cloth: &'static Backcloth, width: usize) -> Self {
         let mut painter = Self {
             planes,
-            start,
+            cloth,
+            look: if cloth.sea { BEACH } else { FOREST },
             width,
             areas: [const { BTreeMap::new() }; 4],
             water: BTreeMap::new(),
@@ -79,7 +113,7 @@ impl Painter {
                     *painter.areas[plane].entry(*colour).or_default() += points;
                 }
                 let most = row.into_iter().max_by_key(|(_, points)| *points);
-                if let Some((colour, _)) = most.filter(|_| plane == SEA) {
+                if let Some((colour, _)) = most.filter(|_| plane == SEA && cloth.sea) {
                     painter.water.insert(y, colour);
                 }
             }
@@ -89,8 +123,18 @@ impl Painter {
 
     /// Il colore del disegno `plane`, se lì c'è.
     fn colour(&self, plane: usize, x: usize, y: usize) -> Option<u32> {
+        let y = if plane == CLOUDS {
+            y.checked_sub(self.look.down)?
+        } else {
+            y
+        };
+        let x = if plane == ISLANDS {
+            x + self.look.turn
+        } else {
+            x
+        };
         let image = &self.planes[plane];
-        let across = (self.start + x % self.width) % image.width;
+        let across = (self.look.starts[plane] + x % self.width) % image.width;
         let [red, green, blue, alpha] = image.pixels[y * image.width + across];
         (alpha >= 128).then(|| u32::from(red) << 16 | u32::from(green) << 8 | u32::from(blue))
     }
@@ -101,7 +145,7 @@ impl Painter {
         let (plane, colour) = (0..self.planes.len())
             .rev()
             .find_map(|plane| Some((plane, self.colour(plane, x, y)?)))?;
-        let haze = BEACH.bands[plane].haze;
+        let haze = self.cloth.bands[plane].haze;
         if plane >= SEA && self.is_water(y, colour) {
             let [first, last] = SEA_LINES;
             let tone = tone(y.saturating_sub(first), last - first, SEA_TONES, (x, y));
@@ -126,16 +170,16 @@ impl Painter {
                 (blend(light, shade, tone, CLOUD_TONES), haze)
             }
             ISLANDS => {
-                let [first, last] = ISLAND_LINES;
+                let [first, last] = self.look.lines;
                 let tone = tone(y.saturating_sub(first), last - first, ISLAND_TONES, (x, y));
-                let [top, bottom] = ISLAND_HAZE;
+                let [top, bottom] = self.look.haze;
                 (colour, blend(top, bottom, tone, ISLAND_TONES))
             }
             DUNES => {
                 let depth = self.depth(plane, x, y, DUNE_DEPTH);
                 let tone = tone(depth, DUNE_DEPTH, DUNE_TONES, (x, y));
-                let light = mix(colour, DUNE_LIGHT, 128);
-                let shade = mix(colour, DUNE_SHADE, 110);
+                let light = mix(colour, self.look.light, 128);
+                let shade = mix(colour, self.look.shade, 110);
                 (blend(light, shade, tone, DUNE_TONES), haze)
             }
             _ => (colour, haze),
