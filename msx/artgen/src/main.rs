@@ -7,10 +7,10 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use dinoshark_amiga_artgen::{Image, parse_pam};
-use dinoshark_amiga_beach::LEVEL;
 use dinoshark_amiga_beach::art::{
     BED, FOODS, MOMENTS, Pose, SCENERY_COLORS, SPRITE_COLORS, board, critter, heaven, symbol,
 };
+use dinoshark_amiga_beach::place::Place;
 use dinoshark_core::{Difficulty, Food, Level, Species, Tile};
 use dinoshark_msx_artgen::cells::{Backdrop, Cells, map};
 use dinoshark_msx_artgen::music;
@@ -20,9 +20,27 @@ use dinoshark_msx_artgen::tones;
 
 const PIXELLAB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../amiga/art/pixellab");
 const TITLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../art");
-/// I quattro piani della spiaggia, dal più lontano, nell'ordine delle fasce dell'Amiga. Le isole sono composte
+/// I quattro piani di ogni posto, dal più lontano, nell'ordine delle fasce dell'Amiga. Le isole sono composte
 /// apposta per uno sfondo largo la metà (ADR 0091).
-const PLANES: [&str; 4] = ["clouds", "islands-msx", "sea", "dunes"];
+const PLANES: [[&str; 4]; 2] = [
+    [
+        "beach/clouds",
+        "beach/islands-msx",
+        "beach/sea",
+        "beach/dunes",
+    ],
+    [
+        "forest/clouds",
+        "forest/hills",
+        "forest/woods",
+        "forest/meadow",
+    ],
+];
+/// Un livello in una difficoltà: il testo, lungo [`TEXT`], e dopo [`MAP`] byte la mappa. Tutti ne occupano
+/// [`LEVEL`], così nessuno è a cavallo di due banchi.
+const LEVEL: usize = 2048;
+const TEXT: usize = 656;
+const MAP: usize = 768;
 /// Il primo banco dei dati nella ROM, e la misura di un banco.
 const FIRST_BANK: usize = 4;
 const BANK: usize = 0x4000;
@@ -85,50 +103,24 @@ fn generate(folder: &Path) -> Result<(), String> {
         source: "// Generato da `make assets` (msx/artgen): non modificare.\n\n".into(),
         ..Rom::default()
     };
-    let mut picture = Picture::default();
-    let level = Level::from_ascii(LEVEL).map_err(|error| format!("{error:?}"))?;
-
-    let [clouds, islands, sea, dunes] =
-        PLANES.map(|name| read_png(&format!("{PIXELLAB}/beach/{name}.png")));
-    let backdrop = Backdrop::new([clouds?, islands?, sea?, dunes?], &mut picture)?;
-    let mut cells = Cells::default();
-    for difficulty in Difficulty::ALL {
-        let level = difficulty.level(level.clone());
-        let map = map(&level, &backdrop, &mut picture, &mut cells)?;
-        let text = text(&level);
-        rom.add(
-            &format!("LEVEL_{}", difficulty.name().to_uppercase()),
-            "Il livello a questa difficoltà, in caratteri.",
-            text.as_bytes(),
-        );
-        rom.add(
-            &format!("MAP_{}", difficulty.name().to_uppercase()),
-            "Le caselle del livello, colonna per colonna.",
-            &map,
-        );
+    let mut worlds = Vec::new();
+    for (place, planes) in Place::ALL.into_iter().zip(PLANES) {
+        worlds.push(world(place, planes, &mut rom)?);
     }
-    eprintln!(
-        "caselle: {}, colori dello sfondo: {}",
-        cells.len(),
-        picture.len()
+    let _ = writeln!(
+        rom.source,
+        "/// I posti, nell'ordine dell'Amiga.\npub static WORLDS: [World; {}] = [\n{}];\n\
+         pub const LEVELS: u8 = {};\npub const LEVEL_BLOCKS: u8 = {};\npub const MAP_BLOCKS: u8 = {};\npub const TEXT: u16 = {TEXT};\n\
+         pub const MOMENTS: u8 = {};\npub const CRITTER_FRAMES: u8 = {};\npub const FOOD_FRAMES: u8 = {};",
+        worlds.len(),
+        worlds.concat(),
+        dinoshark_amiga_beach::place::LEVELS,
+        LEVEL / 256,
+        MAP / 256,
+        MOMENTS.len(),
+        8 / CRITTER_STEP,
+        8 / FOOD_STEP,
     );
-    let [page, below] = cells.pages()?;
-    sprites(&level, &below, &mut picture, &mut rom)?;
-    rom.add(
-        "CELLS",
-        "Le caselle: una pagina intera, e la lunghezza 0 vale 65536.",
-        &page,
-    );
-    let palettes: Vec<u8> = (0..MOMENTS.len())
-        .flat_map(|index| palette::bytes(&picture.at(index)))
-        .collect();
-    // Ogni tavolozza sta in tre blocchi, così nessuna è a cavallo di un blocco.
-    rom.add(
-        "PALETTES",
-        "Le tavolozze dei momenti, 768 byte l'una.",
-        &palettes,
-    );
-    let _ = writeln!(rom.source, "pub const MOMENTS: u8 = {};", MOMENTS.len());
     title(&mut rom)?;
     for (name, comment, list) in [
         (
@@ -158,10 +150,78 @@ fn generate(folder: &Path) -> Result<(), String> {
     write("assets.rs", rom.source.as_bytes())
 }
 
-/// Il testo del livello `level`, che viene da [`LEVEL`] con i ponti della sua difficoltà.
-fn text(level: &Level) -> String {
+/// I dati di `place`, e il suo `World` per `assets.rs`.
+fn world(place: Place, planes: [&str; 4], rom: &mut Rom) -> Result<String, String> {
+    let name = format!("{place:?}").to_uppercase();
+    let mut picture = Picture::new(place.backcloth());
+    let [far, hills, near, ground] =
+        planes.map(|plane| read_png(&format!("{PIXELLAB}/{plane}.png")));
+    let backdrop = Backdrop::new([far?, hills?, near?, ground?], &mut picture)?;
+    let mut cells = Cells::default();
+    let mut levels = Vec::new();
+    let mut species = Vec::new();
+    for ascii in place.levels() {
+        let level = Level::from_ascii(ascii).map_err(|error| format!("{error:?}"))?;
+        species.extend(level.critters().iter().map(|(_, species)| *species));
+        for difficulty in Difficulty::ALL {
+            let level = difficulty.level(level.clone());
+            let start = levels.len();
+            levels.extend(text(&level, ascii).bytes());
+            if levels.len() != start + TEXT {
+                return Err(format!("il testo di un livello non è di {TEXT} byte"));
+            }
+            levels.resize(start + MAP, 0);
+            levels.extend(map(&level, &backdrop, &mut picture, &mut cells)?);
+            if levels.len() > start + LEVEL {
+                return Err("un livello è troppo largo".into());
+            }
+            levels.resize(start + LEVEL, 0);
+        }
+    }
+    species.sort_by_key(|species| species.index());
+    species.dedup();
+    let menu = place.menu();
+    eprintln!(
+        "{name}: {} caselle, {} colori dello sfondo, {} specie, {} cibi",
+        cells.len(),
+        picture.len(),
+        species.len(),
+        menu.len()
+    );
+    rom.data.resize(rom.data.len().next_multiple_of(BANK), 0);
+    rom.add(
+        &format!("{name}_LEVELS"),
+        "I livelli: uno dopo l'altro, ognuno alle tre difficoltà.",
+        &levels,
+    );
+    let [page, below] = cells.pages()?;
+    let looks = sprites(&name, &species, &menu, &below, &mut picture, rom)?;
+    rom.add(
+        &format!("{name}_CELLS"),
+        "Le caselle: una pagina intera, e la lunghezza 0 vale 65536.",
+        &page,
+    );
+    let palettes: Vec<u8> = (0..MOMENTS.len())
+        .flat_map(|index| palette::bytes(&picture.at(index)))
+        .collect();
+    // Ogni tavolozza sta in tre blocchi, così nessuna è a cavallo di un blocco.
+    rom.add(
+        &format!("{name}_PALETTES"),
+        "Le tavolozze dei momenti, 768 byte l'una.",
+        &palettes,
+    );
+    let kinds = Species::ALL.map(|one| species.iter().position(|kind| *kind == one).unwrap_or(0));
+    Ok(format!(
+        "    World {{ levels: {name}_LEVELS, frames: {name}_FRAMES, sheet: {name}_SHEET, cells: {name}_CELLS, \
+         palettes: {name}_PALETTES, species: {kinds:?}, menu: {}, food_looks: &{looks:?} }},\n",
+        menu.len()
+    ))
+}
+
+/// Il testo del livello `level`, che viene da `ascii` con i ponti della sua difficoltà.
+fn text(level: &Level, ascii: &str) -> String {
     let mut lines = Vec::new();
-    for (y, row) in (0..level.height()).rev().zip(LEVEL.lines()) {
+    for (y, row) in (0..level.height()).rev().zip(ascii.lines()) {
         let tile = |(x, symbol)| match level.tile(x, y) {
             Tile::Bridge => '=',
             Tile::Empty if symbol == '=' => '.',
@@ -205,17 +265,20 @@ fn codes<'a>(rows: impl IntoIterator<Item = &'a &'static str>) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// Il foglio degli sprite e le tabelle dei loro pezzi.
+/// Il foglio degli sprite del posto `name` e le tabelle dei loro pezzi: restituisce il gruppo di colori di ogni
+/// quadro dei cibi.
 #[allow(
     clippy::too_many_lines,
     reason = "un elenco, un gruppo di disegni dopo l'altro"
 )]
 fn sprites(
-    level: &Level,
+    name: &str,
+    species: &[Species],
+    menu: &[Food],
     below: &[u8],
     picture: &mut Picture,
     rom: &mut Rom,
-) -> Result<(), String> {
+) -> Result<Vec<u8>, String> {
     let mut sheet = Sheet::default();
     let mut groups: Vec<(&str, &str, Vec<Vec<Cut>>)> = Vec::new();
 
@@ -229,15 +292,8 @@ fn sprites(
     picture.sprites(palette::DINOSHARK, 1, colours);
     groups.push(("DINOSHARK", "Le pose del dinoshark.", poses));
 
-    let mut species: Vec<Species> = level
-        .critters()
-        .iter()
-        .map(|(_, species)| *species)
-        .collect();
-    species.sort_by_key(|species| species.index());
-    species.dedup();
     let mut critters = Vec::new();
-    for kind in &species {
+    for kind in species {
         for demonic in [false, true] {
             let drawings = critter(*kind, demonic);
             let frames = drawings.iter().step_by(CRITTER_STEP);
@@ -265,16 +321,7 @@ fn sprites(
         })
         .map(|codes| sheet.cut(&codes))
         .collect();
-    groups.push((
-        "CRITTERS",
-        "I quadri degli animaletti: specie per specie, prima i normali e poi i demoniaci.",
-        critters,
-    ));
-
-    let mut foods: Vec<Food> = level.foods().iter().map(|(_, food)| *food).collect();
-    foods.sort_by_key(|food| food.index());
-    foods.dedup();
-    let meals: Vec<_> = foods
+    let meals: Vec<_> = menu
         .iter()
         .map(|food| {
             let frames = FOODS[food.index()].iter().step_by(FOOD_STEP);
@@ -283,16 +330,10 @@ fn sprites(
         })
         .collect();
     let (colours, places) = tones::split(&meals);
-    let looks: Vec<String> = places
+    let looks = places
         .iter()
-        .flat_map(|place| vec![palette::FOODS[*place].to_string(); 8 / FOOD_STEP])
+        .flat_map(|place| [palette::FOODS[*place]; 8 / FOOD_STEP])
         .collect();
-    let _ = writeln!(
-        rom.source,
-        "/// Il gruppo di colori di ogni quadro dei cibi.\npub static FOOD_LOOKS: [u8; {}] = [{}];",
-        looks.len(),
-        looks.join(", ")
-    );
     let meals = meals
         .iter()
         .zip(&places)
@@ -305,7 +346,6 @@ fn sprites(
     for (set, colours) in palette::FOODS.into_iter().zip(colours) {
         picture.sprites(set, 1, colours);
     }
-    groups.push(("FOODS", "I quadri dei cibi del livello.", meals));
     let beds = BED
         .iter()
         .step_by(BED_STEP)
@@ -343,69 +383,66 @@ fn sprites(
         "Il cesto, accanto ai cibi.",
         vec![sheet.cut(&codes(&board::BASKET))],
     ));
+    // In ogni posto i quadri hanno gli stessi numeri: ciò che può cambiare di quantità va per ultimo.
+    groups.push((
+        "CRITTERS",
+        "I quadri degli animaletti: specie per specie, prima i normali e poi i demoniaci.",
+        critters,
+    ));
+    groups.push(("FOODS", "I quadri dei cibi, nell'ordine del menu.", meals));
     eprintln!("righe del foglio degli sprite: {}", sheet.rows());
 
-    for (name, comment, frames) in groups {
-        let _ = writeln!(
-            rom.source,
-            "/// {comment}\npub static {name}: [&[Piece]; {}] = [",
-            frames.len()
-        );
-        for cuts in &frames {
-            let pieces: Vec<String> = cuts
-                .iter()
-                .map(|cut| {
-                    let piece = sheet.piece(*cut);
-                    format!(
-                        "Piece {{ left: {}, top: {}, size: 0x{:02X}, sheet: 0x{:02X}, tile: 0x{:02X} }}",
-                        piece.left,
-                        piece.top,
-                        u8::from(piece.tall) << 6,
-                        (piece.row / 16) << 4,
-                        (piece.row % 16) << 4 | piece.column
-                    )
-                })
-                .collect();
-            let _ = writeln!(rom.source, "    &[{}],", pieces.join(", "));
+    let mut frames = Vec::new();
+    for (group, comment, cuts) in groups {
+        let first = format!("pub const {group}: u8 = {};\n", frames.len());
+        if !rom.source.contains(&first) {
+            if rom.source.contains(&format!("pub const {group}:")) {
+                return Err(format!(
+                    "{group} non comincia dallo stesso quadro in tutti i posti"
+                ));
+            }
+            let _ = write!(rom.source, "/// {comment}\n{first}");
         }
-        let _ = writeln!(rom.source, "];");
+        frames.extend(cuts);
     }
-    let places = |chosen: &[usize], all: usize| -> Vec<String> {
-        let place = |index| {
-            chosen
-                .iter()
-                .position(|one| *one == index)
-                .unwrap_or(0)
-                .to_string()
-        };
-        (0..all).map(place).collect()
-    };
-    let of_species = places(
-        &species.iter().map(|one| one.index()).collect::<Vec<_>>(),
-        Species::ALL.len(),
-    );
-    let of_foods = places(
-        &foods.iter().map(|one| one.index()).collect::<Vec<_>>(),
-        Food::ALL.len(),
-    );
-    let _ = writeln!(
-        rom.source,
-        "/// Il posto di ogni specie e di ogni cibo tra quelli del livello.\n\
-         pub static SPECIES: [u8; {}] = [{}];\npub static FOOD_PLACES: [u8; {}] = [{}];\n\
-         pub const CRITTER_FRAMES: u8 = {};\npub const FOOD_FRAMES: u8 = {};",
-        of_species.len(),
-        of_species.join(", "),
-        of_foods.len(),
-        of_foods.join(", "),
-        8 / CRITTER_STEP,
-        8 / FOOD_STEP,
+    rom.data.resize(rom.data.len().next_multiple_of(BANK), 0);
+    rom.add(
+        &format!("{name}_FRAMES"),
+        "I quadri degli sprite: per ognuno dove sono i suoi pezzi e quanti, e poi i pezzi (`cast.rs`).",
+        &table(&sheet, &frames)?,
     );
     rom.add(
-        "SHEET",
+        &format!("{name}_SHEET"),
         "I disegni degli sprite: 64 KB, e la lunghezza 0 vale 65536.",
         &sheet.bytes(below)?,
     );
-    Ok(())
+    Ok(looks)
+}
+
+/// I quadri come li legge `cast.s`, dall'inizio di un banco in pagina 2.
+fn table(sheet: &Sheet, frames: &[Vec<Cut>]) -> Result<Vec<u8>, String> {
+    let mut places = Vec::new();
+    let mut pieces = Vec::new();
+    for cuts in frames {
+        let at = 0x8000 + frames.len() * 4 + pieces.len();
+        places.extend(u16::try_from(at).unwrap_or(0).to_le_bytes());
+        places.extend([u8::try_from(cuts.len()).unwrap_or(0), 0]);
+        for cut in cuts {
+            let piece = sheet.piece(*cut);
+            pieces.extend([
+                piece.left,
+                piece.top,
+                u8::from(piece.tall) << 6,
+                (piece.row / 16) << 4,
+                (piece.row % 16) << 4 | piece.column,
+            ]);
+        }
+    }
+    places.extend(pieces);
+    if frames.len() > 256 || places.len() > BANK {
+        return Err("troppi quadri di sprite".into());
+    }
+    Ok(places)
 }
 
 fn read_png(path: &str) -> Result<Image, String> {

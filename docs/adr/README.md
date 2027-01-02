@@ -100,3 +100,4 @@
 | [0096](0096-posti-su-amiga.md) | Spiaggia e bosco su Amiga: il posto cambia di notte, dal dischetto |
 | [0097](0097-due-animaletti-per-sprite.md) | Su Amiga due animaletti con gli stessi sprite, uno più in alto e uno più in basso |
 | [0098](0098-dati-compressi-su-amiga.md) | Su Amiga i dati sul dischetto sono compressi, e si scompattano al loro posto |
+| [0099](0099-bosco-su-msx.md) | Il bosco su MSX: ogni posto ha la sua VRAM, e la ROM è di 1 MB |

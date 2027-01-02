@@ -1,7 +1,8 @@
 # Lo script di openMSX di `make game-check`: gioca una giornata intera e scrive che cosa ha visto.
 #
 # Nell'ambiente, RUN è il nome della prova e HARDER quante volte premere → nel titolo per alzare la
-# difficoltà. Con RUN=refused la macchina non ha il V9968, e la ROM deve fermarsi con un messaggio.
+# difficoltà. DAY, se c'è, è la giornata da cui partire, da 0: le pari sono in spiaggia, le altre nel bosco.
+# Con RUN=refused la macchina non ha il V9968, e la ROM deve fermarsi con un messaggio.
 #
 # Il gioco chiama mark(what) (game/src/start.s) a ogni momento importante, e pressed(held)
 # (game/src/game.s) a ogni lettura dei comandi: un punto di arresto lì gli dà i tasti della prova.
@@ -13,6 +14,8 @@ set vsync off
 set throttle off
 set run $::env(RUN)
 set harder [expr {[info exists ::env(HARDER)] ? $::env(HARDER) : 0}]
+
+set first [expr {[info exists ::env(DAY)] ? $::env(DAY) : 0}]
 
 set map [open build/game.map]
 set symbols [read $map]
@@ -113,6 +116,7 @@ proc day {} {
     tap $::MUTE
     for {set n 0} {$n < $::harder} {incr n} { tap $::RIGHT }
     shot level
+    debug write memory [symbol _DAYS] $::first
     tap $::JUMP
     wait_for {$::seen(1) == 1} 20
     set started [machine_info time]
@@ -153,6 +157,7 @@ proc day {} {
     tap $::JUMP
     wait_for {$::seen(1) == 2} 20
     say "domani: [melody 4]"
+    shot tomorrow
     pause 1
     tap $::BACK
     wait_for {$::seen(5) == 2} 20

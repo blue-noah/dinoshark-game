@@ -1,22 +1,23 @@
 //! Gli sprite di un quadro: quelli di modo 3 sono larghi 16 punti, e un disegno ne usa più d'uno.
 
-use core::ptr::addr_of_mut;
+use core::ptr::{addr_of, addr_of_mut};
 
 use super::call::cast_put;
-use super::vdp::END;
+use super::vdp::{END, Part};
 use crate::view::{HIGH, WIDE};
 
 /// Un pezzo di un disegno, come lo taglia `msx/artgen/src/sheet.rs`.
+#[derive(Clone, Copy)]
 #[repr(C)]
-pub struct Piece {
+struct Piece {
     /// Dall'angolo in alto a sinistra del disegno.
-    pub left: u8,
-    pub top: u8,
+    left: u8,
+    top: u8,
     /// 40h se è alto 32 punti, 0 se è alto 16.
-    pub size: u8,
+    size: u8,
     /// Il foglio, nei bit 4-6, e la casella nel foglio.
-    pub sheet: u8,
-    pub tile: u8,
+    sheet: u8,
+    tile: u8,
 }
 
 /// Gli sprite del V9968.
@@ -39,6 +40,23 @@ static mut CAST_Y: i16 = 0;
 static mut CAST_TURN: u8 = 0;
 #[unsafe(no_mangle)]
 static mut CAST_LOOK: u8 = 0;
+#[unsafe(no_mangle)]
+static mut CAST_BANK: u8 = 0;
+/// I quadri di questo posto: in cima a un banco, 4 byte per quadro, e poi i pezzi.
+static mut FRAMES: Part = Part {
+    bank: 0,
+    address: 0,
+    length: 0,
+};
+
+/// Da qui in poi i quadri sono `frames`.
+pub fn open(frames: Part) {
+    // SAFETY: un solo filo li usa.
+    unsafe {
+        CAST_BANK = frames.bank;
+        FRAMES = frames;
+    }
+}
 
 /// Ricomincia la lista.
 pub fn clear() {
@@ -49,11 +67,11 @@ pub fn clear() {
     }
 }
 
-/// Aggiunge un disegno, largo `width` punti, con l'angolo in alto a sinistra in `(x, y)` dello schermo: il
+/// Aggiunge il quadro `frame`, largo `width` punti, con l'angolo in alto a sinistra in `(x, y)` dello schermo: il
 /// primo aggiunto sta davanti. `look` sono il gruppo di colori e [`GHOST`]. Chi guarda a sinistra si gira.
 #[inline(never)]
-pub fn put(pieces: &[Piece], (x, y): (i16, i16), width: u8, right: bool, look: u8) {
-    if x <= -i16::from(width) || x >= WIDE || pieces.is_empty() {
+pub fn put(frame: u8, (x, y): (i16, i16), width: u8, right: bool, look: u8) {
+    if x <= -i16::from(width) || x >= WIDE {
         return;
     }
     // SAFETY: come in `clear`; la routine scrive al più `CAST_LEFT` sprite.
@@ -63,16 +81,29 @@ pub fn put(pieces: &[Piece], (x, y): (i16, i16), width: u8, right: bool, look: u
         CAST_Y = y - 1;
         CAST_TURN = if right { 255 } else { width - 16 };
         CAST_LOOK = if right { look } else { look | MIRRORED };
-        cast_put(pieces.as_ptr(), pieces.len() as u16);
+        cast_put(frame);
     }
 }
 
 /// Come [`put`], con il disegno ridotto di `halvings` metà: il modo 3 li scala da sé. Il disegno è largo e
 /// alto 32 punti, e il centro resta dov'è.
-pub fn shrunk(pieces: &[Piece], (x, y): (i16, i16), halvings: u8, look: u8) {
+pub fn shrunk(frame: u8, (x, y): (i16, i16), halvings: u8, look: u8) {
     let halvings = halvings & 3;
     let inset = 16 - (16 >> halvings);
-    for piece in pieces {
+    // SAFETY: lo scrive solo `open`.
+    let frames = unsafe { addr_of!(FRAMES).read() };
+    let mut bytes = [0; 32];
+    frames.read(u16::from(frame) * 4, &mut bytes);
+    let [low, high, count, ..] = bytes;
+    frames.read(u16::from_le_bytes([low, high]) - frames.address, &mut bytes);
+    for &[left, top, size, sheet, tile] in bytes.as_chunks().0.iter().take(usize::from(count)) {
+        let piece = Piece {
+            left,
+            top,
+            size,
+            sheet,
+            tile,
+        };
         let (x, y) = (
             x + inset + i16::from(piece.left >> halvings),
             y + inset + i16::from(piece.top >> halvings),

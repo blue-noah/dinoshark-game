@@ -114,8 +114,8 @@ mod game {
         sprites_out = "_sprites_out" (attributes: *const u8 => hl, length: u16 => de)
     }
     routine! {
-        /// Aggiunge alla lista degli sprite i pezzi che si vedono, con i dati di `cast.rs`.
-        cast_put = "_cast_put" (pieces: *const crate::msx::cast::Piece => hl, count: u16 => de)
+        /// Aggiunge alla lista degli sprite i pezzi del quadro che si vedono, con i dati di `cast.rs`.
+        cast_put = "_cast_put" (frame: u8 => a)
     }
     routine! {
         /// Una riga della tastiera: un bit a 0 per ogni tasto premuto.

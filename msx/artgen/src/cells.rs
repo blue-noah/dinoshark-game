@@ -79,13 +79,14 @@ impl Cells {
 /// lontano, ognuno con la sua foschia.
 pub struct Backdrop {
     points: Vec<u8>,
+    /// Ogni quante colonne si ripete dietro la terra, dove si intravede appena tra i ciuffi d'erba.
+    hidden: usize,
 }
 
-/// Il motivo si ripete ogni 8 caselle, uno schermo: il doppio non starebbe in una pagina. Comincia dal
-/// punto [`START`] del disegno, dove la fine e l'inizio si somigliano e la giunta non si vede, e ci restano
-/// il faro e la nuvola grande.
+/// Il motivo si ripete ogni 8 caselle, uno schermo: il doppio non starebbe in una pagina.
 pub const COLUMNS: usize = 8;
-const START: usize = 491;
+/// La prima fila, dall'alto, che la terra copre quasi dappertutto.
+const GROUND: usize = 6;
 const WIDTH: usize = COLUMNS * SIDE;
 const HEIGHT: usize = ROWS * SIDE;
 
@@ -94,21 +95,27 @@ impl Backdrop {
     ///
     /// Se i colori sono troppi.
     pub fn new(planes: [Image; 4], picture: &mut Picture) -> Result<Self, String> {
-        let painter = Painter::new(planes, START, WIDTH);
+        let painter = Painter::new(planes, picture.cloth, WIDTH);
         let mut points = Vec::with_capacity(WIDTH * HEIGHT);
         for y in 0..HEIGHT {
             for x in 0..WIDTH {
                 points.push(Self::point(&painter, picture, x, y)?);
             }
         }
-        Ok(Self { points })
+        // Il prato del bosco è tutto uguale, e le caselle sono contate.
+        let hidden = if picture.cloth.sea {
+            COLUMNS
+        } else {
+            COLUMNS / 2
+        };
+        Ok(Self { points, hidden })
     }
 
     fn point(painter: &Painter, picture: &mut Picture, x: usize, y: usize) -> Result<u8, String> {
         if let Some((colour, haze)) = painter.point(x, y) {
             return picture.place(colour, haze);
         }
-        let step = sky_step(x, y);
+        let step = sky_step(picture.cloth, x, y);
         // Le stelle stanno nelle prime tre righe di caselle, sempre negli stessi punti di ogni casella.
         let star = y < 3 * SIDE && is_star(x % SIDE, y) && step / 2 < STARS;
         Ok(if star {
@@ -120,9 +127,10 @@ impl Backdrop {
 
     /// La casella `(column, row)`, dall'alto.
     fn cell(&self, column: usize, row: usize) -> Cell {
+        let every = if row < GROUND { COLUMNS } else { self.hidden };
         (0..SIDE)
             .flat_map(|y| {
-                let at = (row * SIDE + y) * WIDTH + column % COLUMNS * SIDE;
+                let at = (row * SIDE + y) * WIDTH + column % every * SIDE;
                 self.points[at..at + SIDE].iter().copied()
             })
             .collect()
@@ -192,7 +200,7 @@ pub fn map(
             // Sotto una casella con l'erba la terra continua a scurirsi da dove era arrivata.
             let depth = (level.tile(x, y) == Tile::Solid)
                 .then(|| usize::from(open_sides(level, x, y) & OPEN_TOP == 0) * SIDE);
-            let mut front = tile_stamp(level, x, y, true)
+            let mut front = tile_stamp(level, x, y, picture.cloth.sea)
                 .map(|stamp| stamped(&stamp, depth, picture))
                 .transpose()?;
             let wet = pits
