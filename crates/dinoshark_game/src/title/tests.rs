@@ -101,7 +101,7 @@ fn given_the_title_when_jumping_or_tapping_anywhere_else_then_the_game_starts_wi
     let mut title = open();
     title.difficulty = Difficulty::Hard;
     assert!(title.steer(&Presses::default(), &SCREEN, JUMP));
-    assert_eq!(title.phase, Phase::Leaving(0.0));
+    assert_eq!(title.phase, Phase::Waiting(0.0));
     assert_eq!(title.difficulty, Difficulty::Hard);
 
     for point in [Vec2::new(5.0, 5.0), SCREEN.size / 2.0, SCREEN.map_button()] {
@@ -149,7 +149,13 @@ fn given_the_title_when_time_passes_then_the_veil_uncovers_it_and_then_covers_it
     assert!(title.veil().abs() < 1e-6);
     assert!(title.has_music());
 
-    title.phase = Phase::Leaving(0.0);
+    title.phase = Phase::Waiting(0.0);
+    title.advance(5.0, false);
+    assert_eq!(title.phase, Phase::Waiting(5.0), "aspetta la giornata");
+    assert!(title.veil().abs() < 1e-6);
+    assert!(title.shows_scene() && title.has_music());
+    title.advance(0.1, true);
+    assert_eq!(title.phase, Phase::Leaving(0.0));
     assert!(title.veil().abs() < 1e-6);
     assert!(title.shows_scene() && !title.has_music());
     title.advance(VEIL_SECONDS, true);

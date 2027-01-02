@@ -8,6 +8,7 @@ use crate::art::{Art, FOOD_FRAMES};
 use crate::day::{Day, Journey, tomorrow};
 use crate::drawing::{self, SvgSettings};
 use crate::level_asset::{LevelSource, Levels};
+use crate::ready::settled;
 use crate::view::{FoodSprite, build_scenery};
 
 /// Quanto dura il giro dei fotogrammi di un cibo.
@@ -62,7 +63,7 @@ pub fn wanted(today: &Level, tomorrow: Option<&Level>) -> Vec<Food> {
 }
 
 /// Carica i disegni dei cibi del livello, e di notte quelli del livello di domani.
-fn load_foods(
+pub(crate) fn load_foods(
     day: Res<Day>,
     journey: Option<Res<Journey>>,
     levels: Option<Res<Levels>>,
@@ -90,6 +91,7 @@ fn animate_foods(
     day: Res<Day>,
     art: Res<Art>,
     time: Res<Time>,
+    assets: Option<Res<AssetServer>>,
     mut sprites: Query<(&FoodSprite, &mut Sprite)>,
 ) {
     let foods = day.simulation.level().foods();
@@ -98,7 +100,8 @@ fn animate_foods(
         // Un cibo che il livello nuovo non ha più tiene il suo disegno.
         if let Some((_, kind)) = foods.get(food.0) {
             let image = art.food(*kind, food_frame(seconds, food.0));
-            if sprite.image != image {
+            // Come per gli animaletti: un fotogramma non ancora arrivato non si vedrebbe.
+            if sprite.image != image && assets.as_ref().is_none_or(|all| settled(all, &image)) {
                 sprite.image = image;
             }
         }

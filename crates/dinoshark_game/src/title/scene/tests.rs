@@ -222,6 +222,16 @@ fn given_the_game_starting_when_drawing_start_then_it_grows() {
         look(Piece::Start, &title, 0.0, PLAIN).size.x
     };
 
+    let waiting = |since: f32| {
+        let title = TitleScreen {
+            phase: Phase::Waiting(since),
+            ..TitleScreen::default()
+        };
+        look(Piece::Start, &title, 0.0, PLAIN).size.x
+    };
+
+    assert!(waiting(0.3) > waiting(0.0), "mentre si aspetta saltella");
+    assert!((waiting(0.0) - leaving(0.0)).abs() < 1e-5);
     assert!(leaving(0.3) > leaving(0.0));
     assert!(leaving(0.0) >= at(Piece::Start, 0.0).size.x);
 }

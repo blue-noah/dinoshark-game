@@ -1,11 +1,11 @@
 //! I disegni della schermata iniziale: si caricano solo se c'è, prima di tutti gli altri, e si
 //! lasciano andare quando si comincia a giocare.
 
-use bevy::asset::LoadState;
 use bevy::prelude::*;
 use dinoshark_core::Difficulty;
 
 use crate::drawing::{self, SvgSettings};
+use crate::ready::settled;
 
 /// Le lettere di DINOSHARK.
 pub const LETTERS: usize = 9;
@@ -117,12 +117,7 @@ impl TitleArt {
             .flatten()
             .chain(&self.words)
             .chain(one_by_one)
-            .all(|image| {
-                !matches!(
-                    assets.get_load_state(image),
-                    Some(LoadState::NotLoaded | LoadState::Loading)
-                )
-            })
+            .all(|image| settled(assets, image))
     }
 }
 

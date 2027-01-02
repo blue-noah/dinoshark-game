@@ -31,6 +31,7 @@ pub mod palette;
 pub mod parallax;
 pub mod place;
 pub mod quit;
+pub mod ready;
 pub mod recap;
 pub mod save;
 pub mod shadow;
@@ -75,7 +76,7 @@ impl Plugin for GamePlugin {
             anim::AnimPlugin,
             bridge::BridgePlugin,
             critter::CritterPlugin,
-            (food::FoodPlugin, ground::GroundPlugin),
+            (food::FoodPlugin, ground::GroundPlugin, ready::ReadyPlugin),
             shake::ShakePlugin,
             bedtime::BedtimePlugin,
             shadow::ShadowPlugin,

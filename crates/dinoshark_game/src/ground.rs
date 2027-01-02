@@ -39,7 +39,7 @@ pub fn wanted(today: Place, days_completed: u32, night: bool) -> Vec<Place> {
     places
 }
 
-fn load_places(
+pub(crate) fn load_places(
     place: Res<Place>,
     journey: Res<Journey>,
     day: Option<Res<Day>>,
