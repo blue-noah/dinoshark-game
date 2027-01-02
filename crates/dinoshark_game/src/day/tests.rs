@@ -124,6 +124,29 @@ fn given_a_dinoshark_in_bed_when_the_night_is_over_then_a_new_day_starts_at_the_
     assert_eq!(written::<DayStarted>(&app), vec![DayStarted]);
 }
 
+#[test]
+fn given_drawings_still_missing_when_the_day_goes_on_then_it_stands_still_and_a_night_lasts_longer()
+{
+    let mut app = app_with_day(BED_NEXT_DOOR);
+    app.insert_resource(DrawingsReady(false));
+    advance(&mut app, Intent::new(Horizontal::Right, false), 30);
+    assert_eq!(day(&app).simulation.tick(), 0);
+
+    app.insert_resource(DrawingsReady(true));
+    go_to_bed(&mut app);
+    let night = usize::try_from(night_of(&app)).unwrap();
+    app.insert_resource(DrawingsReady(false));
+    advance(&mut app, Intent::default(), night + 200);
+    assert!(
+        day(&app).simulation.day_over(),
+        "mancano i disegni di domani"
+    );
+
+    app.insert_resource(DrawingsReady(true));
+    advance(&mut app, Intent::default(), 1);
+    assert!(!day(&app).simulation.day_over());
+}
+
 /// Un'App che carica i livelli come asset, con il livello corrente scelto dal test.
 fn app_with_level_asset(text: &str) -> (App, Handle<LevelSource>) {
     let mut app = App::new();
