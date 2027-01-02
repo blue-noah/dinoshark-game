@@ -29,9 +29,10 @@ per animaletto a ogni quadro, troppe per l'A1200 di serie.
 
 ## Misure
 
-A1200 di serie in Copperline, dieci giornate del pilota automatico: lavoro medio dal 42 al 45% di un quadro (prima dal
-37 al 40%, con meno animaletti), il più pesante 98%. In dieci giornate si perde un quadro solo, nell'istante in cui
-compare un riepilogo. Con 68030 e Fast RAM nessuno, e il più pesante è sotto il 50%.
+A1200 di serie in Copperline, dieci giornate del pilota automatico, con i dati compressi dell'[ADR
+0098](0098-dati-compressi-su-amiga.md): lavoro medio dal 37 al 39% di un quadro (dal 32 al 36% con meno animaletti), il
+più pesante 86%. Si perde un quadro ogni due giornate, di notte, come senza questa modifica. Con 68030 e Fast RAM
+nessuno, e il più pesante è sotto il 50%.
 
 Da provare su un Amiga vero: l'emulatore segue le regole dell'hardware, ma il riuso degli sprite è una delle cose in
 cui i dettagli contano.
