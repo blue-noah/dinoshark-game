@@ -4,7 +4,7 @@
 //! [`SKY`] colori; lo sfondo e la terra hanno i colori dei disegni, tinti dalla luce come sull'Amiga (ADR
 //! 0034). Cambiare ora del giorno è mandare al VDP un'altra tavolozza: i punti non si toccano.
 
-use dinoshark_amiga_beach::art::{HORIZON_LINE, MOMENTS, Moment, SCENERY_COLORS};
+use dinoshark_amiga_beach::art::{BEACH, MOMENTS, Moment, SCENERY_COLORS};
 use dinoshark_amiga_beach::light::{DAY_STEPS, hazy, mix, sky, tint};
 
 use crate::shade::tone;
@@ -32,13 +32,17 @@ pub const DEMONS_FIRST: u8 = 3;
 /// Il gradino del cielo nel punto `(x, line)` del livello: tra un gradino e l'altro i punti si mescolano.
 #[must_use]
 pub fn sky_step(x: usize, line: usize) -> u8 {
-    let horizon = HORIZON_LINE.unsigned_abs() as usize;
+    let horizon = BEACH.horizon.unsigned_abs() as usize;
     u8::try_from(tone(line, horizon, usize::from(SKY), (x, line))).unwrap_or(SKY - 1)
 }
 
 /// Il colore di un gradino del cielo.
 fn sky_colour(moment: Moment, step: u8) -> u32 {
-    sky(moment, i32::from(step) * HORIZON_LINE / i32::from(SKY - 1))
+    sky(
+        &BEACH,
+        moment,
+        i32::from(step) * BEACH.horizon / i32::from(SKY - 1),
+    )
 }
 
 /// Le tavolozze in costruzione: i colori dello sfondo con la loro foschia, e quelli dei gruppi degli sprite che

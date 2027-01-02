@@ -192,7 +192,7 @@ pub fn map(
             // Sotto una casella con l'erba la terra continua a scurirsi da dove era arrivata.
             let depth = (level.tile(x, y) == Tile::Solid)
                 .then(|| usize::from(open_sides(level, x, y) & OPEN_TOP == 0) * SIDE);
-            let mut front = tile_stamp(level, x, y)
+            let mut front = tile_stamp(level, x, y, true)
                 .map(|stamp| stamped(&stamp, depth, picture))
                 .transpose()?;
             let wet = pits

@@ -2,7 +2,7 @@
 //! il suo livello, i suoi cibi, i suoi piani di sfondo, la sua terra, i suoi alberi e il suo tempo.
 
 use bevy::prelude::*;
-use dinoshark_core::{Food, Progress, Rainbow};
+use dinoshark_core::Orchard;
 
 use crate::living::{Grove, drawn};
 use crate::ornament::{FOREST_ORNAMENTS, Ornament, SNOW_ORNAMENTS};
@@ -68,57 +68,14 @@ impl Place {
         (days_completed / 3) as usize % LEVELS_PER_PLACE
     }
 
-    /// I cibi di un colore che crescono nel posto: la frutta dell'estate al mare, quella del bosco
-    /// e dell'orto nel bosco, agrumi, cavoli e frutti d'inverno sulla neve. Ogni posto ha almeno
-    /// un cibo per colore, e un cibo può crescere in più posti.
+    /// I cibi che ci crescono.
     #[must_use]
-    pub fn foods(self, color: Rainbow) -> &'static [Food] {
-        match (self, color) {
-            (Self::Beach, Rainbow::Red) => &[
-                Food::Watermelon,
-                Food::Cherry,
-                Food::Tomato,
-                Food::RedPepper,
-            ],
-            (Self::Beach, Rainbow::Orange) => &[Food::Apricot, Food::Orange],
-            (Self::Beach, Rainbow::Yellow) => &[Food::Banana, Food::Pineapple],
-            (Self::Beach, Rainbow::Green) => &[Food::Lime, Food::Cucumber],
-            (Self::Beach, Rainbow::Blue) => &[Food::Plum],
-            (Self::Beach, Rainbow::Violet) => &[Food::Fig, Food::Eggplant],
-            (Self::Forest, Rainbow::Red) => &[Food::Strawberry, Food::RedApple, Food::Radish],
-            (Self::Forest, Rainbow::Orange) => &[Food::Carrot, Food::Pumpkin],
-            (Self::Forest, Rainbow::Yellow) => &[Food::Corn, Food::Pear],
-            (Self::Forest, Rainbow::Green) => &[Food::Peas, Food::Broccoli, Food::GreenApple],
-            (Self::Forest, Rainbow::Blue) => &[Food::Blueberry, Food::Plum],
-            (Self::Forest, Rainbow::Violet) => &[Food::Blackberry, Food::Grapes],
-            (Self::Snow, Rainbow::Red) => &[Food::Pomegranate, Food::RedApple],
-            (Self::Snow, Rainbow::Orange) => &[Food::Orange, Food::Mandarin, Food::Pumpkin],
-            (Self::Snow, Rainbow::Yellow) => &[Food::Lemon, Food::Banana],
-            (Self::Snow, Rainbow::Green) => &[Food::Kiwi, Food::Broccoli],
-            (Self::Snow, Rainbow::Blue) => &[Food::Blueberry],
-            (Self::Snow, Rainbow::Violet) => &[Food::PurpleCabbage, Food::Grapes],
+    pub fn orchard(self) -> Orchard {
+        match self {
+            Self::Beach => Orchard::Beach,
+            Self::Forest => Orchard::Forest,
+            Self::Snow => Orchard::Snow,
         }
-    }
-
-    /// I cibi da mettere nel livello del posto nel mondo `world`: solo quelli del colore del mondo,
-    /// e nel mondo arcobaleno tutti, un colore dopo l'altro.
-    #[must_use]
-    pub fn menu(self, world: u32) -> Vec<Food> {
-        if let Some(color) = Progress::color_of(world) {
-            return self.foods(color).to_vec();
-        }
-        let rounds = Rainbow::ALL
-            .into_iter()
-            .map(|color| self.foods(color).len())
-            .max()
-            .unwrap_or(0);
-        (0..rounds)
-            .flat_map(|round| {
-                Rainbow::ALL
-                    .into_iter()
-                    .filter_map(move |color| self.foods(color).get(round).copied())
-            })
-            .collect()
     }
 
     /// I piani dello sfondo, dal più lontano al primo piano.

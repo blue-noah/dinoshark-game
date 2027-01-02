@@ -230,6 +230,18 @@ impl Level {
         &self.critters
     }
 
+    /// Lo stesso livello senza gli animaletti di posto `away` in [`Level::critters`]: dove lo schermo non ne può
+    /// mostrare tanti insieme.
+    #[must_use]
+    pub fn without_critters(mut self, away: &[usize]) -> Self {
+        let mut index = 0;
+        self.critters.retain(|_| {
+            index += 1;
+            !away.contains(&(index - 1))
+        });
+        self
+    }
+
     /// La piattaforma di cui fa parte la casella solida `tile`: tutte le caselle solide collegate a
     /// lei di lato, sopra o sotto. Vuota se `tile` non è solida o è fuori dal livello.
     #[must_use]
@@ -447,6 +459,18 @@ mod tests {
         .unwrap();
 
         assert_eq!(level.foods().last().unwrap().1, Food::ALL[0]);
+    }
+
+    #[test]
+    fn given_some_critters_to_leave_out_when_changing_a_level_then_the_others_stay_where_they_were()
+    {
+        let level = Level::from_ascii("GLD\nS..\n###").unwrap();
+        let all = level.critters().to_vec();
+
+        let fewer = level.clone().without_critters(&[0, 2]);
+
+        assert_eq!(fewer.critters(), [all[1]]);
+        assert_eq!(level.without_critters(&[]).critters(), all);
     }
 
     #[test]

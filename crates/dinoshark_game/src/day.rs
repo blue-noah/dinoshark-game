@@ -167,7 +167,7 @@ fn start_day_from_level(
 
 /// Il livello apparecchiato con i cibi del posto nel mondo in corso.
 fn serve(level: Level, place: Place, progress: &Progress) -> Level {
-    level.serve(&place.menu(progress.world()))
+    level.serve(&place.orchard().menu(progress.world()))
 }
 
 /// Una giornata nuova sul livello `level`, apparecchiato e alla difficoltà scelta.

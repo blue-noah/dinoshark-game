@@ -14,8 +14,8 @@ pub mod title;
 mod water;
 
 pub use drawings::{
-    BACKGROUND_COLORS, BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, BED, FOODS, HORIZON_LINE,
-    MIDDLE_LINE, MOMENTS, MOST_LIFT, SCENERY_COLORS, SPRITE_COLORS,
+    BACKGROUND_ROWS, BACKGROUND_WIDTH, BEACH, BED, FOODS, FOREST, MOMENTS, MOST_LIFT,
+    SCENERY_COLORS, SPRITE_COLORS,
 };
 
 /// Una fascia dello sfondo, dalla riga `line` dello schermo in giù e dalla riga `row` dei bitplane.
@@ -31,6 +31,23 @@ pub struct Band {
     pub drift: i32,
     pub haze: u32,
 }
+
+/// Le fasce dello sfondo di ogni posto.
+pub const BANDS: usize = 4;
+
+/// Lo sfondo di un posto (ADR 0096): le fasce dall'alto, i loro 15 colori, la riga dell'orizzonte e
+/// quella di metà cielo, e se la terza fascia è il mare, dove si specchia il sole.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Backcloth {
+    pub bands: [Band; BANDS],
+    pub colors: [[u32; 15]; BANDS],
+    pub horizon: i32,
+    pub middle: i32,
+    pub sea: bool,
+}
+
+/// Gli sfondi, nell'ordine di [`crate::place::Place::ALL`].
+pub static BACKCLOTHS: [&Backcloth; 2] = [&BEACH, &FOREST];
 
 /// Un momento della giornata del gioco (ADR 0034): il cielo in cima, a metà e all'orizzonte, e la
 /// luce che illumina le cose.
@@ -228,21 +245,25 @@ const FINDS: [Option<usize>; 13] = [
     None,
 ];
 
-/// Il disegno in [`drawings::GROUNDS`] della casella di terra `(x, y)`.
-fn ground_index(level: &Level, x: i32, y: i32) -> usize {
+/// Il posto della conchiglia tra le cose sepolte: c'è solo vicino al mare.
+const SHELL: usize = 0;
+
+/// Il disegno in [`drawings::GROUNDS`] della casella di terra `(x, y)`, vicino al mare se `sea`.
+fn ground_index(level: &Level, x: i32, y: i32, sea: bool) -> usize {
     let open = usize::from(open_sides(level, x, y));
     let column = x.wrapping_mul(5).wrapping_add(y).rem_euclid(13);
-    let find = FINDS[column.unsigned_abs() as usize].filter(|_| open == 0);
+    let find =
+        FINDS[column.unsigned_abs() as usize].filter(|find| open == 0 && (sea || *find != SHELL));
     find.map_or_else(|| 16 * ground_variant(x, y) + open, |find| BURIED + find)
 }
 
-/// Il disegno della casella `(x, y)` del livello, se c'è. I cibi e il letto sono
+/// Il disegno della casella `(x, y)` del livello, vicino al mare se `sea`, se c'è. I cibi e il letto sono
 /// animati e si disegnano a parte: vedi [`crate::pantry`] e [`crate::bed`].
 #[must_use]
-pub fn tile_stamp(level: &Level, x: i32, y: i32) -> Option<Stamp> {
+pub fn tile_stamp(level: &Level, x: i32, y: i32, sea: bool) -> Option<Stamp> {
     match level.tile(x, y) {
         Tile::Solid => {
-            let index = ground_index(level, x, y);
+            let index = ground_index(level, x, y, sea);
             // I ciuffi d'erba salgono nella casella sopra.
             Some(Stamp::new(
                 drawings::GROUNDS[index],

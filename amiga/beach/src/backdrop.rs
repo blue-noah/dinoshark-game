@@ -1,11 +1,13 @@
-//! Lo sfondo a fasce, il secondo playfield: nuvole, isole, mare e dune dei piani del gioco, ognuna
+//! Lo sfondo a fasce, il secondo playfield: al mare nuvole, isole, mare e dune dei piani del gioco, ognuna
 //! con la sua velocità (ADR 0033).
 //!
 //! I suoi quattro bitplane sono larghi un margine di 64 punti, lo sfondo, che si ripete, e altri
 //! 384 punti, la sua copia, perché lo schermo e l'ultimo blocco letto non escano mai dalla riga.
 
 use crate::SCREEN_WIDTH;
-use crate::art::{BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, Band, MOST_LIFT};
+use crate::art::{BACKGROUND_ROWS, BACKGROUND_WIDTH, BANDS, Backcloth, Band, MOST_LIFT};
+#[cfg(not(target_arch = "m68k"))]
+use crate::place::Place;
 use crate::view::{BLOCK, FINE, Fetch};
 
 /// I bitplane dello sfondo.
@@ -27,9 +29,15 @@ pub const SOURCE_AT: usize = BYTES - SOURCE_BYTES;
 const _: () = assert!(SOURCE_AT + SOURCE_ROW_BYTES >= ROW_BYTES);
 const _: () = assert!(SOURCE_ROW_BYTES <= ROW_BYTES);
 
-/// Lo sfondo, per il file dei dati.
+/// Lo sfondo di `place`, per il file dei dati.
 #[cfg(not(target_arch = "m68k"))]
-pub static SOURCE: &[u8] = include_bytes!("art/background.bin");
+#[must_use]
+pub fn source(place: Place) -> &'static [u8] {
+    match place {
+        Place::Beach => include_bytes!("art/background-beach.bin"),
+        Place::Forest => include_bytes!("art/background-forest.bin"),
+    }
+}
 
 /// Le righe che si scrivono insieme, e in quanti pezzi si scrive lo sfondo.
 const PART_ROWS: usize = 8;
@@ -81,11 +89,13 @@ pub const fn drop(band: Band, lift: i32) -> usize {
     ((lift * band.rise) >> 8).unsigned_abs() as usize
 }
 
-/// Come leggere ogni fascia, dall'alto, con il terreno scorso di `ground` quarti di punto dopo `frames`
+/// Come leggere ogni fascia di `cloth`, dall'alto, con il terreno scorso di `ground` quarti di punto dopo `frames`
 /// quadri.
 #[must_use]
-pub fn fetches(ground: i32, frames: u32) -> [Fetch; BANDS.len()] {
-    BANDS.map(|band| Fetch::new(scroll(band, ground, frames)))
+pub fn fetches(cloth: &Backcloth, ground: i32, frames: u32) -> [Fetch; BANDS] {
+    cloth
+        .bands
+        .map(|band| Fetch::new(scroll(band, ground, frames)))
 }
 
 #[cfg(test)]

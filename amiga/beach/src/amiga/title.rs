@@ -9,8 +9,8 @@ use super::paula::Paula;
 use super::records::Records;
 use super::stage::{Stage, Work};
 use super::{
-    BELOW_SCREEN, CIA_A_SDR, DMA_NEEDED, DMA_SET, DMACON, FIELD_LINES, Memory, Sprites, beam_line,
-    options, read_cia, read_stick, start_copper, wait_watching, write_custom,
+    CIA_A_SDR, DMA_NEEDED, DMA_SET, DMACON, Memory, Sprites, lines, options, read_cia, read_stick,
+    start_copper, wait_watching, write_custom,
 };
 use crate::art::title::BOAT;
 use crate::art::{CRITTER_ROWS, critter_frame};
@@ -62,11 +62,6 @@ pub struct Screen {
     machine: Machine,
     exec: u32,
     preparing: u32,
-}
-
-/// Il quadro in cui siamo, contato dalla riga sotto lo schermo.
-fn lines() -> u32 {
-    (beam_line() + FIELD_LINES - BELOW_SCREEN) % FIELD_LINES
 }
 
 impl Screen {

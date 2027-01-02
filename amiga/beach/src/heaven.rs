@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use dinoshark_core::Fixed;
 
 use crate::art::heaven::{MOON, SUN};
-use crate::art::{BACKGROUND_WIDTH, BANDS as BACK, HORIZON_LINE};
+use crate::art::{BACKGROUND_WIDTH, BANDS as ALL_BANDS, Backcloth, Band};
 use crate::backdrop::{self, PLANE_BYTES, PLANES, ROW_BYTES};
 use crate::light::{DAWN_STEPS, SUNRISE};
 use crate::view::{BLOCK, Fetch};
@@ -34,11 +34,10 @@ const ROW_LONGS: usize = ROW_BYTES / 4;
 /// Le parole di tutti i bitplane dello sfondo.
 pub const LONGS: usize = PLANE_LONGS * PLANES;
 
-/// La strada del sole, in punti: il centro va da sinistra a destra e sale al più [`ARC`] righe
+/// La strada del sole, in punti: il centro va da sinistra a destra e sale al più [`arc`] righe
 /// sull'orizzonte, dove arriva alla fine della giornata.
 const FROM: i32 = 56;
 const TO: i32 = 250;
-const ARC: i32 = 112;
 /// Di quante righe il sole, già a metà sull'orizzonte, scende ancora all'inizio della notte: una a quadro.
 const SET: u32 = 20;
 /// L'angolo in alto a sinistra della luna sullo schermo.
@@ -126,11 +125,17 @@ fn height(progress: i32) -> i32 {
     4096 * bend / (327_680 - 4 * bend)
 }
 
+/// Di quante righe al più il sole sale sull'orizzonte di `cloth`: 112 al mare, e di meno dove l'orizzonte è più su,
+/// perché non esca dallo schermo.
+const fn arc(cloth: &Backcloth) -> i32 {
+    cloth.horizon * 185 / 256
+}
+
 impl Sky {
     /// Il cielo della giornata arrivata a `progress`, da 0 a 1, `night` quadri dopo la fine; `dark` se
     /// i colori sono già quelli della luna.
     #[must_use]
-    pub fn of_day(progress: Fixed, night: u32, dark: bool, frames: u32) -> Self {
+    pub fn of_day(cloth: &Backcloth, progress: Fixed, night: u32, dark: bool, frames: u32) -> Self {
         if dark {
             return Self::twinkling(frames);
         }
@@ -138,18 +143,18 @@ impl Sky {
         let sunk = i32::try_from(night.min(SET)).unwrap_or(0);
         Self::Sun(
             FROM + (TO - FROM) * progress / 256,
-            HORIZON_LINE - ARC * height(progress) / 256 + sunk,
+            cloth.horizon - arc(cloth) * height(progress) / 256 + sunk,
         )
     }
 
     /// Il cielo al passo `step` dell'alba.
     #[must_use]
-    pub fn of_dawn(step: u32, frames: u32) -> Self {
+    pub fn of_dawn(cloth: &Backcloth, step: u32, frames: u32) -> Self {
         debug_assert!(step <= DAWN_STEPS);
         if step <= SUNRISE {
             Self::twinkling(frames)
         } else {
-            Self::of_day(Fixed::ZERO, 0, false, frames)
+            Self::of_day(cloth, Fixed::ZERO, 0, false, frames)
         }
     }
 
@@ -213,20 +218,23 @@ fn dots() -> Vec<Dot> {
 struct Place {
     left: [i32; BANDS],
     drops: [i32; BANDS + 1],
+    back: &'static [Band; ALL_BANDS],
 }
 
 impl Place {
-    fn new(back: &[Fetch], lift: i32) -> Self {
-        let drop = |band: usize| i32::try_from(backdrop::drop(BACK[band], lift)).unwrap_or(0);
+    fn new(bands: &'static [Band; ALL_BANDS], back: &[Fetch], lift: i32) -> Self {
+        let drop = |band: usize| i32::try_from(backdrop::drop(bands[band], lift)).unwrap_or(0);
         Self {
             left: [back[0].edge(), back[1].edge()],
             drops: [drop(0), drop(1), drop(2)],
+            back: bands,
         }
     }
 
     /// Le righe dello schermo in cui si vede la fascia `band`.
     fn lines(&self, band: usize) -> (i32, i32) {
-        let start = |band: usize| i32::try_from(BACK[band].line).unwrap_or(0) + self.drops[band];
+        let start =
+            |band: usize| i32::try_from(self.back[band].line).unwrap_or(0) + self.drops[band];
         let first = if band == 0 { 0 } else { start(band) };
         (first, start(band + 1))
     }
@@ -234,13 +242,14 @@ impl Place {
     /// Quanto sommare a una riga dello schermo nella fascia `band` per avere quella dei bitplane.
     fn row(&self, band: usize) -> i32 {
         let first = |at: usize| i32::try_from(at).unwrap_or(0);
-        first(BACK[band].row) - first(BACK[band].line) - self.drops[band]
+        first(self.back[band].row) - first(self.back[band].line) - self.drops[band]
     }
 }
 
 /// Il cielo disegnato nello sfondo.
 #[derive(Debug)]
 pub struct Heaven {
+    cloth: &'static Backcloth,
     suns: Vec<Vec<Row>>,
     moons: Vec<Vec<Row>>,
     dots: Vec<Dot>,
@@ -249,19 +258,19 @@ pub struct Heaven {
     shown: Option<(Sky, usize, Place)>,
 }
 
-/// Le parole di una riga di `clear`, e le sue righe: quelle delle prime due fasce.
+/// Le parole di una riga di `clear`; le sue righe sono quelle delle prime due fasce.
 const CLEAR_LONGS: usize = BACKGROUND_WIDTH / 32;
-const CLEAR_ROWS: usize = BACK[BANDS].row;
 /// Le parole del margine prima dello sfondo.
 const MARGIN: usize = BLOCK.unsigned_abs() as usize / 32;
 const _: () = assert!(CLEAR_LONGS.is_power_of_two());
 
 impl Heaven {
-    /// Guarda dove si vede il cielo nello sfondo `planes`, lungo [`LONGS`], prima di disegnarci.
+    /// Guarda dove si vede il cielo nello sfondo `planes` di `cloth`, lungo [`LONGS`], prima di disegnarci.
     #[must_use]
-    pub fn new(planes: &[u32]) -> Self {
-        let mut clear = Vec::with_capacity(CLEAR_ROWS * CLEAR_LONGS);
-        for row in 0..CLEAR_ROWS {
+    pub fn new(cloth: &'static Backcloth, planes: &[u32]) -> Self {
+        let rows = cloth.bands[BANDS].row;
+        let mut clear = Vec::with_capacity(rows * CLEAR_LONGS);
+        for row in 0..rows {
             for column in 0..CLEAR_LONGS {
                 let at = row * ROW_LONGS + MARGIN + column;
                 clear.push(
@@ -270,12 +279,19 @@ impl Heaven {
             }
         }
         Self {
+            cloth,
             suns: SUN.iter().map(|sun| shape(sun)).collect(),
             moons: MOON.iter().map(|moon| shape(moon)).collect(),
             dots: dots(),
             clear,
             shown: None,
         }
+    }
+
+    /// Lo sfondo in cui si disegna.
+    #[must_use]
+    pub fn cloth(&self) -> &'static Backcloth {
+        self.cloth
     }
 
     /// Disegna `sky`, nel quadro `face` di [`face`], nei bitplane `planes` dello sfondo, con le fasce lette come dice `back` e lo
@@ -287,7 +303,7 @@ impl Heaven {
         back: &[Fetch],
         lift: i32,
     ) -> bool {
-        let place = Place::new(back, lift);
+        let place = Place::new(&self.cloth.bands, back, lift);
         let before = self.shown.replace((sky, face, place));
         let empty =
             |shown: Option<(Sky, usize, Place)>| matches!(shown, None | Some((Sky::Empty, ..)));

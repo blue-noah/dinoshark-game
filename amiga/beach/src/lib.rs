@@ -43,6 +43,7 @@ pub mod motion;
 pub mod options;
 pub mod pantry;
 pub mod pilot;
+pub mod place;
 pub mod planes;
 pub mod pool;
 pub mod save;
@@ -55,8 +56,8 @@ pub mod view;
 #[cfg(target_arch = "m68k")]
 mod amiga;
 
-/// Il livello mostrato: il primo della spiaggia.
-pub const LEVEL: &str = include_str!("../../../assets/levels/spiaggia-1.txt");
+/// Il livello della prima giornata: il primo della spiaggia.
+pub const LEVEL: &str = place::Place::Beach.levels()[0];
 
 /// Larghezza e altezza dello schermo, in punti: la bassa risoluzione PAL.
 pub const SCREEN_WIDTH: i32 = 320;

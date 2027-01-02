@@ -40,7 +40,7 @@ fn given_the_beach_when_stamping_its_earth_then_every_outer_corner_is_round() {
         if level.tile(x, y) != Tile::Solid {
             continue;
         }
-        let stamp = tile_stamp(&level, x, y).unwrap();
+        let stamp = tile_stamp(&level, x, y, true).unwrap();
         let open = open_sides(&level, x, y);
         for (sides, left, top) in [
             (OPEN_TOP | OPEN_LEFT, 0, 0),
@@ -65,7 +65,7 @@ fn given_the_beach_when_stamping_its_earth_then_every_find_is_there_and_only_in_
     let finds = &drawings::GROUNDS[BURIED..];
     let mut seen = vec![0; finds.len()];
     for (x, y) in (0..level.width()).flat_map(|x| (0..level.height()).map(move |y| (x, y))) {
-        let Some(stamp) = tile_stamp(&level, x, y) else {
+        let Some(stamp) = tile_stamp(&level, x, y, true) else {
             continue;
         };
         if let Some(find) = finds.iter().position(|find| find[..] == *stamp.rows) {
@@ -74,6 +74,23 @@ fn given_the_beach_when_stamping_its_earth_then_every_find_is_there_and_only_in_
         }
     }
     assert!(seen.iter().all(|times| *times > 0), "{seen:?}");
+}
+
+#[test]
+fn given_earth_far_from_the_sea_when_stamping_it_then_only_the_shells_are_missing() {
+    let level = beach();
+    let shell = &drawings::GROUNDS[BURIED + SHELL][..];
+    for (x, y) in (0..level.width()).flat_map(|x| (0..level.height()).map(move |y| (x, y))) {
+        let [near, far] = [true, false].map(|sea| tile_stamp(&level, x, y, sea));
+        let Some((near, far)) = near.zip(far) else {
+            continue;
+        };
+        assert_ne!(far.rows[..], *shell, "({x}, {y})");
+        assert!(
+            near.rows == far.rows || near.rows[..] == *shell,
+            "({x}, {y})"
+        );
+    }
 }
 
 #[test]
@@ -179,24 +196,24 @@ fn given_a_level_when_stamping_its_tiles_then_each_gets_its_drawing_and_place() 
     let [bridge, bridge_end, ..]: [&[&str]; 4] = drawings::BRIDGES.map(|tile| &tile[..]);
 
     assert_eq!(
-        placed(tile_stamp(&level, 0, 0)),
+        placed(tile_stamp(&level, 0, 0, true)),
         Some((&drawings::GROUNDS[ground][..], 0, 0, false))
     );
     assert_eq!(
-        placed(tile_stamp(&level, 0, 1)),
+        placed(tile_stamp(&level, 0, 1, true)),
         Some((bridge_end, 0, 0, false))
     );
     assert_eq!(
-        placed(tile_stamp(&level, 1, 1)),
+        placed(tile_stamp(&level, 1, 1, true)),
         Some((bridge, 0, 0, false))
     );
     assert_eq!(
-        placed(tile_stamp(&level, 2, 1)),
+        placed(tile_stamp(&level, 2, 1, true)),
         Some((bridge_end, 0, 0, true))
     );
     // Il letto si disegna a parte.
-    assert_eq!(tile_stamp(&level, 3, 1), None);
-    assert_eq!(tile_stamp(&level, 4, 1), None);
+    assert_eq!(tile_stamp(&level, 3, 1, true), None);
+    assert_eq!(tile_stamp(&level, 4, 1, true), None);
 }
 
 #[test]
@@ -204,7 +221,7 @@ fn given_every_stamp_when_reading_its_words_then_they_are_its_drawing_made_ready
     let level = Level::from_ascii("S....\n===B.\n#####").unwrap();
     let stamps = (0..5)
         .flat_map(|x| (0..2).map(move |y| (x, y)))
-        .filter_map(|(x, y)| tile_stamp(&level, x, y));
+        .filter_map(|(x, y)| tile_stamp(&level, x, y, true));
     for stamp in stamps {
         for (parity, words) in stamp.words.into_iter().enumerate() {
             // Nei bitplane le caselle cominciano all'inizio di una parola, pari o dispari.

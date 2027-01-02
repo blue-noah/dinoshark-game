@@ -19,7 +19,7 @@ fn beach() -> Level {
 
 /// Una lista con l'acqua del momento `moment` e lo schermo salito di `lift`.
 fn shown(moment: usize, lift: i32) -> (Vec<u16>, Layout) {
-    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, moment);
     pool.show(&mut words, &layout, (lift, true), Some(0));
@@ -35,7 +35,7 @@ fn soil(words: &[u16], layout: &Layout) -> Vec<u32> {
 
 #[test]
 fn given_the_ground_when_going_down_then_it_starts_as_the_platforms_and_gets_darker() {
-    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, 16);
     for _ in 0..2 {
@@ -154,7 +154,7 @@ fn given_a_new_light_when_changing_a_bit_at_a_time_then_it_ends_as_if_done_at_on
 
 #[test]
 fn given_a_few_frames_when_the_water_moves_then_every_line_is_renewed_and_the_glints_take_turns() {
-    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, 16);
     let mut brightest = [0; 3];
@@ -214,7 +214,7 @@ fn given_the_water_out_of_sight_when_showing_it_then_the_list_waits_until_it_is_
 
 #[test]
 fn given_still_waves_when_the_screen_or_the_light_change_then_the_list_ends_as_written_at_once() {
-    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, 0);
     for (moment, lift) in [(0, 0), (0, 9), (16, 9), (16, 0)] {
@@ -235,7 +235,7 @@ fn given_still_waves_when_the_screen_or_the_light_change_then_the_list_ends_as_w
 #[test]
 fn given_a_bridge_over_a_pit_when_drawing_it_then_each_band_has_its_colour() {
     for lift in [0, 32] {
-        let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+        let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
         let mut pool = Pool::new(&beach());
         pool.light(&MOMENTS, 0);
         pool.show_earth(&mut words, &layout, lift);
@@ -261,7 +261,7 @@ fn given_a_bridge_over_a_pit_when_drawing_it_then_each_band_has_its_colour() {
 
 #[test]
 fn given_a_screen_going_up_and_down_when_drawing_a_bridge_then_its_bands_move_with_it_at_once() {
-    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let (mut words, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
     let mut pool = Pool::new(&beach());
     pool.light(&MOMENTS, 0);
     pool.show_earth(&mut words, &layout, 0);
@@ -287,7 +287,7 @@ fn given_no_bridge_over_the_pits_when_lighting_then_the_colour_of_the_bands_neve
 
 #[test]
 fn given_any_start_and_step_when_running_down_the_water_then_every_line_is_where_it_should_be() {
-    let (_, layout) = build(Geometry::new(72, 9), [0; 8]);
+    let (_, layout) = build(Geometry::new(72, 9), [0; 8], &crate::art::BEACH);
     for step in 2..=3 {
         for first in 0..step {
             let mut seen = Vec::new();

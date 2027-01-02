@@ -7,7 +7,7 @@
 use dinoshark_core::Fixed;
 
 use crate::SCREEN_HEIGHT;
-use crate::art::{HORIZON_LINE, MIDDLE_LINE, MOMENTS, Moment};
+use crate::art::{Backcloth, MOMENTS, Moment};
 
 /// I passi della strada verso il letto: i primi `DAY_STEPS + 1` momenti, poi la notte.
 pub const DAY_STEPS: usize = 32;
@@ -43,11 +43,12 @@ pub fn tint(colour: u32, light: u32) -> u32 {
 
 /// I tre tratti del cielo: da quello in cima a quello di metà, poi fino all'orizzonte, e sotto
 /// resta quello dell'orizzonte. Ognuno è la riga dove comincia, dove finisce e i due colori.
-fn stretches(moment: Moment) -> [(i32, i32, u32, u32); 3] {
+fn stretches(cloth: &Backcloth, moment: Moment) -> [(i32, i32, u32, u32); 3] {
+    let (middle, horizon) = (cloth.middle, cloth.horizon);
     [
-        (0, MIDDLE_LINE, moment.zenith, moment.middle),
-        (MIDDLE_LINE, HORIZON_LINE, moment.middle, moment.horizon),
-        (HORIZON_LINE, SCREEN_HEIGHT, moment.horizon, moment.horizon),
+        (0, middle, moment.zenith, moment.middle),
+        (middle, horizon, moment.middle, moment.horizon),
+        (horizon, SCREEN_HEIGHT, moment.horizon, moment.horizon),
     ]
 }
 
@@ -68,13 +69,13 @@ fn colour(channels: [(i32, i32); 3]) -> u32 {
     })
 }
 
-/// Il cielo nella riga `line` dello schermo, da 0 in cima.
+/// Il cielo di `cloth` nella riga `line` dello schermo, da 0 in cima.
 #[must_use]
-pub fn sky(moment: Moment, line: i32) -> u32 {
-    let (from, to, start, end) = stretches(moment)
+pub fn sky(cloth: &Backcloth, moment: Moment, line: i32) -> u32 {
+    let (from, to, start, end) = stretches(cloth, moment)
         .into_iter()
         .find(|(_, to, _, _)| line < *to)
-        .unwrap_or((HORIZON_LINE, SCREEN_HEIGHT, moment.horizon, moment.horizon));
+        .unwrap_or((cloth.horizon, SCREEN_HEIGHT, moment.horizon, moment.horizon));
     let channels =
         steps(start, end, to - from).map(|(value, step)| (value + (line - from) * step, step));
     colour(channels)
@@ -84,8 +85,13 @@ pub fn sky(moment: Moment, line: i32) -> u32 {
 /// due metà da 12 bit dei registri. Dopo la prima riga di ogni tratto fa solo somme: le righe sono tante, e
 /// scritto così il 68020 lo fa molto più in fretta che con una catena di iteratori.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-pub fn sky_lines(moment: Moment, lines: core::ops::Range<i32>, mut put: impl FnMut(u16, u16)) {
-    for (from, to, start, end) in stretches(moment) {
+pub fn sky_lines(
+    cloth: &Backcloth,
+    moment: Moment,
+    lines: core::ops::Range<i32>,
+    mut put: impl FnMut(u16, u16),
+) {
+    for (from, to, start, end) in stretches(cloth, moment) {
         let first = from.max(lines.start);
         let last = to.min(lines.end);
         if first >= last {

@@ -202,8 +202,8 @@ pub enum Launch {
     Title,
     /// `gioca`: si gioca subito, senza schermata né pilota automatico.
     Play(Difficulty),
-    /// `prova`: una giornata del pilota automatico, per le misure.
-    Pilot(Difficulty),
+    /// `prova`: una giornata del pilota automatico, per le misure, o quante ne dice il numero che segue.
+    Pilot(Difficulty, u32),
     /// `schermata`: la schermata iniziale da sola per un po', per le misure.
     Watch,
 }
@@ -214,7 +214,7 @@ impl Launch {
     pub fn difficulty(self) -> Difficulty {
         match self {
             Self::Title | Self::Watch => Difficulty::default(),
-            Self::Play(difficulty) | Self::Pilot(difficulty) => difficulty,
+            Self::Play(difficulty) | Self::Pilot(difficulty, _) => difficulty,
         }
     }
 
@@ -231,13 +231,20 @@ impl Launch {
         if has_word(arguments, b"gioca") {
             Self::Play(difficulty)
         } else if has_word(arguments, b"prova") {
-            Self::Pilot(difficulty)
+            Self::Pilot(difficulty, number(arguments).unwrap_or(1))
         } else if has_word(arguments, b"schermata") {
             Self::Watch
         } else {
             Self::Title
         }
     }
+}
+
+/// Il primo numero tra le parole.
+fn number(arguments: &[u8]) -> Option<u32> {
+    arguments
+        .split(u8::is_ascii_whitespace)
+        .find_map(|word| core::str::from_utf8(word).ok()?.parse().ok())
 }
 
 fn has_word(arguments: &[u8], wanted: &[u8]) -> bool {
