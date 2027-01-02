@@ -14,6 +14,7 @@ use crate::input::read_player_intent;
 use crate::keys::pressed;
 use crate::map::{MapInput, Presses, WorldMap, hold_world, use_map};
 use crate::quit::{Question, asking};
+use crate::ready::DrawingsReady;
 use crate::sound::{Chime, Cue};
 use crate::touch::Screen;
 use crate::view::spawn_camera;
@@ -39,7 +40,9 @@ pub enum Phase {
     Loading,
     /// Si vede; da quanti secondi.
     Open(f32),
-    /// Si è scelto di cominciare; da quanti secondi.
+    /// Si è scelto di cominciare, ma mancano ancora dei disegni della giornata; da quanti secondi.
+    Waiting(f32),
+    /// Si comincia; da quanti secondi.
     Leaving(f32),
 }
 
@@ -73,7 +76,7 @@ impl TitleScreen {
     pub fn has_music(&self) -> bool {
         matches!(
             self.phase,
-            Phase::Returning(_) | Phase::Loading | Phase::Open(_)
+            Phase::Returning(_) | Phase::Loading | Phase::Open(_) | Phase::Waiting(_)
         )
     }
 
@@ -81,7 +84,7 @@ impl TitleScreen {
     #[must_use]
     pub fn veil(&self) -> f32 {
         match self.phase {
-            Phase::Gone => 0.0,
+            Phase::Gone | Phase::Waiting(_) => 0.0,
             Phase::Returning(since) => (since / VEIL_SECONDS).min(1.0),
             Phase::Loading => 1.0,
             Phase::Open(since) => (1.0 - since / VEIL_SECONDS).max(0.0),
@@ -94,12 +97,13 @@ impl TitleScreen {
     pub fn shows_scene(&self) -> bool {
         match self.phase {
             Phase::Gone | Phase::Returning(_) => false,
-            Phase::Loading | Phase::Open(_) => true,
+            Phase::Loading | Phase::Open(_) | Phase::Waiting(_) => true,
             Phase::Leaving(since) => since < VEIL_SECONDS,
         }
     }
 
-    /// Passano `seconds` secondi; `ready` dice se i disegni sono arrivati.
+    /// Passano `seconds` secondi; `ready` dice se sono arrivati i disegni che si aspettano: quelli del
+    /// titolo per scoprirlo, quelli della giornata per cominciare.
     pub fn advance(&mut self, seconds: f32, ready: bool) {
         self.phase = match self.phase {
             Phase::Returning(since) if since + seconds < VEIL_SECONDS => {
@@ -108,6 +112,8 @@ impl TitleScreen {
             Phase::Returning(_) => Phase::Loading,
             Phase::Loading if ready => Phase::Open(0.0),
             Phase::Open(since) => Phase::Open(since + seconds),
+            Phase::Waiting(_) if ready => Phase::Leaving(0.0),
+            Phase::Waiting(since) => Phase::Waiting(since + seconds),
             Phase::Leaving(since) if since + seconds < 2.0 * VEIL_SECONDS => {
                 Phase::Leaving(since + seconds)
             }
@@ -139,7 +145,7 @@ impl TitleScreen {
             }
         }
         if start {
-            self.phase = Phase::Leaving(0.0);
+            self.phase = Phase::Waiting(0.0);
         }
         start
     }
@@ -161,6 +167,7 @@ impl Plugin for TitlePlugin {
             .init_resource::<TitleArt>()
             .init_resource::<WorldMap>()
             .init_resource::<Question>()
+            .init_resource::<DrawingsReady>()
             .init_resource::<ButtonInput<KeyCode>>()
             // Prima dei disegni del gioco: sono i primi che servono.
             .add_systems(PreStartup, art::load_title_art.run_if(up).before(load_art))
@@ -244,10 +251,15 @@ pub(crate) fn use_title(
 fn pass_time(
     time: Res<Time>,
     assets: Res<AssetServer>,
+    day: Res<DrawingsReady>,
     mut art: ResMut<TitleArt>,
     mut title: ResMut<TitleScreen>,
 ) {
-    let ready = title.phase != Phase::Loading || art.settled(&assets);
+    let ready = match title.phase {
+        Phase::Loading => art.settled(&assets),
+        Phase::Waiting(_) => day.0,
+        _ => true,
+    };
     title.advance(time.delta_secs(), ready);
     if !title.is_up() {
         // Non serve più: si libera la memoria grafica.

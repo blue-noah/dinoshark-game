@@ -7,6 +7,7 @@ use dinoshark_core::{
 
 use crate::level_asset::{LevelSource, Levels};
 use crate::place::Place;
+use crate::ready::DrawingsReady;
 use crate::recap::Show;
 
 /// Passi di notte prima che il dinoshark si svegli per una nuova giornata: almeno 7 secondi, di più
@@ -108,6 +109,7 @@ impl Plugin for DayPlugin {
             .init_resource::<Totals>()
             .init_resource::<Challenge>()
             .init_resource::<Paused>()
+            .init_resource::<DrawingsReady>()
             .add_message::<DayEvent>()
             .add_message::<WorldChosen>()
             .add_message::<PlateLit>()
@@ -250,7 +252,9 @@ fn start_chosen_world(
     }
 }
 
-/// Un passo della giornata; di notte conta il tempo fino al risveglio, che completa la giornata.
+/// Un passo della giornata; di notte conta il tempo fino al risveglio, che completa la giornata. Di
+/// giorno sta ferma finché mancano i suoi disegni, e di notte si dorme finché mancano quelli di
+/// domani (ADR 0100).
 #[allow(
     clippy::too_many_arguments,
     reason = "la notte porta al livello del posto dopo"
@@ -262,6 +266,7 @@ fn advance_day(
     sources: Option<Res<Assets<LevelSource>>>,
     intent: Res<PlayerIntent>,
     challenge: Res<Challenge>,
+    ready: Res<DrawingsReady>,
     mut journey: ResMut<Journey>,
     mut totals: ResMut<Totals>,
     mut events: MessageWriter<DayEvent>,
@@ -271,7 +276,7 @@ fn advance_day(
     if day.simulation.day_over() {
         day.night_ticks += 1;
         let today = Tally::of_day(&day.simulation);
-        if day.night_ticks >= Show::new(&today).night() {
+        if ready.0 && day.night_ticks >= Show::new(&today).night() {
             totals.0 = totals.0.plus(&today);
             if let Some(color) = journey.0.complete_day() {
                 plates.write(PlateLit(color));
@@ -290,6 +295,9 @@ fn advance_day(
             }
             started.write(DayStarted);
         }
+        return;
+    }
+    if !ready.0 {
         return;
     }
     day.previous_position = day.simulation.dinoshark().position.to_vec2();

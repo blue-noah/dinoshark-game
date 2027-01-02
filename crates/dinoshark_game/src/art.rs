@@ -292,6 +292,23 @@ impl Art {
         }
     }
 
+    /// I disegni della giornata: il dinoshark, il posto, i cibi e gli animaletti caricati adesso.
+    pub fn of_the_day(&self) -> impl Iterator<Item = &Handle<Image>> {
+        let places = [&self.grounds, &self.layers, &self.ornaments, &self.groves];
+        places
+            .into_iter()
+            .flatten()
+            .flatten()
+            .chain(&self.frames)
+            .chain(&self.beds)
+            .chain(self.foods.iter().flat_map(|art| &art.frames))
+            .chain(
+                self.critters
+                    .iter()
+                    .flat_map(|art| art.calm.iter().chain(&art.demonic)),
+            )
+    }
+
     /// Il piano `index` dello sfondo del posto.
     #[must_use]
     pub fn layer(&self, place: Place, index: usize) -> Handle<Image> {

@@ -501,6 +501,8 @@ pub fn look(piece: Piece, title: &TitleScreen, seconds: f32, stage: Stage) -> Lo
         // START pulsa piano; quando si comincia fa un salto verso chi guarda.
         Piece::Start => {
             let pulse = match title.phase {
+                // Mentre si aspettano i disegni saltella: ha sentito, sta arrivando.
+                super::Phase::Waiting(since) => 1.05 + 0.1 * (PI * 1.6 * since).sin().abs(),
                 super::Phase::Leaving(since) => 1.05 + 0.6 * since,
                 _ => 1.0 + 0.055 * wave(seconds, 1.15, 0.0),
             };

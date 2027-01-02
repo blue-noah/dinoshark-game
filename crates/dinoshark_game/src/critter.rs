@@ -11,6 +11,7 @@ use crate::day::{Day, DayEvent, Journey, tomorrow};
 use crate::drawing::{self, SvgSettings};
 use crate::feedback::{STRETCH, Wobble, spawn_rainbow_sparkles};
 use crate::level_asset::{LevelSource, Levels};
+use crate::ready::settled;
 use crate::view::TILES_PER_UNIT;
 
 /// Grandezza del disegno di un animaletto, in caselle: 192 × 160 unità, nelle stesse proporzioni
@@ -124,7 +125,7 @@ pub fn wanted(today: &Level, tomorrow: Option<&Level>) -> Vec<Species> {
 }
 
 /// Carica i disegni delle specie del livello, e di notte quelli del livello di domani.
-fn load_critters(
+pub(crate) fn load_critters(
     day: Res<Day>,
     journey: Option<Res<Journey>>,
     levels: Option<Res<Levels>>,
@@ -168,6 +169,7 @@ fn place_critters(
     art: Res<Art>,
     time: Res<Time>,
     fixed: Res<Time<Fixed>>,
+    assets: Option<Res<AssetServer>>,
     mut sprites: Query<(&CritterSprite, &mut Sprite, &mut Transform)>,
 ) {
     let critters = day.simulation.critters();
@@ -195,7 +197,8 @@ fn place_critters(
         sprite.flip_x = critter.direction < 0;
         let frame = frame(critter.species, drawn.x, !sprite.flip_x, seconds, phase);
         let image = art.critter(critter.species, critter.demonic, frame);
-        if sprite.image != image {
+        // Un fotogramma non ancora arrivato non si vedrebbe: si tiene quello di prima.
+        if sprite.image != image && assets.as_ref().is_none_or(|all| settled(all, &image)) {
             sprite.image = image;
         }
     }
