@@ -14,7 +14,7 @@
 use alloc::vec::Vec;
 
 use crate::art::{
-    BACKGROUND_COLORS, BANDS, MOST_LIFT, Moment, SCENERY_COLORS, SPRITE_COLORS, halves,
+    BANDS, BEACH, Backcloth, MOST_LIFT, Moment, SCENERY_COLORS, SPRITE_COLORS, halves,
 };
 use crate::backdrop;
 use crate::heaven::{self, DISC, RIM, STAR};
@@ -70,6 +70,8 @@ const BAND_COLOURS: usize = 15;
 /// Dove stanno, nella lista, le parole che cambiano a ogni quadro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
+    /// Lo sfondo per cui è fatta la lista.
+    pub cloth: &'static Backcloth,
     /// Il valore di `BPLCON1`.
     scroll: usize,
     /// Il valore di `SPR0PTH`; gli altri puntatori degli sprite seguono, come quelli dei bitplane.
@@ -82,14 +84,14 @@ pub struct Layout {
     /// Per ogni fascia dello sfondo dopo la prima, il primo posto della sua finestra, nella riga
     /// prima di quella in cui comincia quando è più in alto; le altre righe seguono ogni
     /// [`window_step`] parole.
-    windows: [usize; BANDS.len()],
+    windows: [usize; BANDS],
     /// Di quante righe è scesa adesso ogni fascia.
-    drops: [usize; BANDS.len()],
+    drops: [usize; BANDS],
     /// Le metà alte dei colori che cambiano con la luce: il cielo di ogni riga, lo scenario, ogni
     /// fascia dello sfondo e gli sprite. La metà bassa è sempre quattro parole dopo.
     sky: [u16; SKY_LINES],
     scenery: [u16; SCENERY_COLORS.len()],
-    background: [[u16; BAND_COLOURS]; BANDS.len()],
+    background: [[u16; BAND_COLOURS]; BANDS],
     sprites: [u16; SPRITE_COLORS.len()],
     /// Dove comincia ogni striscia del riflesso sul mare: la sua prima attesa.
     glints: [u16; GLINTS],
@@ -206,10 +208,10 @@ pub fn clock(x: i32) -> u16 {
 /// quelle libere sotto. In mezzo il copper carica la tavolozza delle dune e non fa in tempo; più giù
 /// ci sono le dune.
 const SEA: usize = 2;
-const GLINT_WINDOW: usize = window_rows(SEA);
-const GLINT_FIRST: usize = BANDS[SEA].line - 1;
+const GLINT_WINDOW: usize = window_rows(&BEACH, SEA);
+const GLINT_FIRST: usize = BEACH.bands[SEA].line - 1;
 const GLINT_BELOW: core::ops::Range<usize> =
-    GLINT_FIRST + GLINT_WINDOW + 2..BANDS[SEA + 1].line - 1;
+    GLINT_FIRST + GLINT_WINDOW + 2..BEACH.bands[SEA + 1].line - 1;
 pub const GLINTS: usize = GLINT_WINDOW + GLINT_BELOW.end - GLINT_BELOW.start;
 /// Le parole di una striscia: quattro attese, ognuna con la sua `MOVE`, e le altre tre `MOVE` dell'acqua.
 const GLINT_WORDS: usize = 4 * 4 + 3 * 2;
@@ -238,9 +240,9 @@ pub const fn glint_at(line: usize) -> Option<usize> {
     }
 }
 
-/// Quante righe ha la finestra della fascia `band`: vedi [`window`].
-const fn window_rows(band: usize) -> usize {
-    backdrop::drop(BANDS[band], MOST_LIFT) + 2
+/// Quante righe ha la finestra della fascia `band` di `cloth`: vedi [`window`].
+const fn window_rows(cloth: &Backcloth, band: usize) -> usize {
+    backdrop::drop(cloth.bands[band], MOST_LIFT) + 2
 }
 
 /// La prima parola di un'attesa del punto `x` nella riga `line`, che sta prima della 255 del pennello. Il
@@ -291,21 +293,29 @@ const DDFSTOP: u16 = 0x00B8;
 const START: u16 = 18;
 const _: () = assert!(START < 25);
 
-/// La lista per i bitplane di `geometry`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
+/// Le parole della lista più lunga, quella del mare: una lista nuova sta nella memoria di quella di prima.
+pub const MOST_WORDS: usize = 5500;
+
+/// La lista per i bitplane di `geometry` davanti allo sfondo `cloth`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
 /// scorrimento e i bitplane si puntano poi con [`aim`], i colori con [`light`].
 #[must_use]
-pub fn build(geometry: Geometry, sprites: [u32; 8]) -> (Vec<u16>, Layout) {
-    let mut list = List(Vec::new(), BPLCON3);
+pub fn build(
+    geometry: Geometry,
+    sprites: [u32; 8],
+    cloth: &'static Backcloth,
+) -> (Vec<u16>, Layout) {
+    let mut list = List(Vec::with_capacity(MOST_WORDS), BPLCON3);
     let mut layout = Layout {
+        cloth,
         scroll: 0,
         sprites_at: 0,
         planes: 0,
         modulo: 0,
-        windows: [0; BANDS.len()],
-        drops: [0; BANDS.len()],
+        windows: [0; BANDS],
+        drops: [0; BANDS],
         sky: [0; SKY_LINES],
         scenery: [0; SCENERY_COLORS.len()],
-        background: [[0; BAND_COLOURS]; BANDS.len()],
+        background: [[0; BAND_COLOURS]; BANDS],
         sprites: [0; SPRITE_COLORS.len()],
         glints: [0; GLINTS],
         pool: 0,
@@ -365,7 +375,7 @@ fn put(words: &mut [u16], at: usize, colour: u32) {
 
 /// Le parti in cui si dà la luce a una lista, una per quadro: quattro quarti di cielo preparati da parte, il cielo
 /// tutto insieme, lo scenario con gli sprite, poi una fascia dello sfondo alla volta.
-pub const LIGHT_PARTS: usize = FRONT_PART + 1 + BANDS.len();
+pub const LIGHT_PARTS: usize = FRONT_PART + 1 + BANDS;
 const SKY_PARTS: usize = 4;
 /// La parte dello scenario e degli sprite.
 pub const FRONT_PART: usize = SKY_PARTS + 1;
@@ -402,7 +412,7 @@ pub fn light_part(
         let first = part * quarter;
         let lines = i32::try_from(first).unwrap_or(0)..i32::try_from(first + quarter).unwrap_or(0);
         let mut places = shades.0[first..first + quarter].iter_mut();
-        sky_lines(moment, lines, |high, low| {
+        sky_lines(layout.cloth, moment, lines, |high, low| {
             if let Some(place) = places.next() {
                 *place = (high, low);
             }
@@ -421,10 +431,10 @@ pub fn light_part(
         for (colour, at) in SPRITE_COLORS.into_iter().zip(layout.sprites) {
             put(words, usize::from(at), tint(colour, moment.light));
         }
-    } else if let Some(band) = BANDS.get(part - FRONT_PART - 1) {
+    } else if let Some(band) = layout.cloth.bands.get(part - FRONT_PART - 1) {
         let index = part - FRONT_PART - 1;
         let light = hazy(moment, band.haze);
-        for (colour, at) in BACKGROUND_COLORS[index]
+        for (colour, at) in layout.cloth.colors[index]
             .into_iter()
             .zip(layout.background[index])
         {
@@ -460,9 +470,9 @@ const BACK_MODULO: u16 = (backdrop::ROW_BYTES - FETCH_BYTES) as u16;
 /// Le parole di una riga di una finestra: l'attesa, i due posti e le quattro `MOVE` del cielo.
 const WINDOW_STEP: usize = 2 + 2 * 2 + 4 * 2;
 
-/// Le parole di una riga della finestra della fascia `band`: in quella del mare c'è anche il riflesso.
-const fn window_step(band: usize) -> usize {
-    if band == SEA {
+/// Le parole di una riga della finestra della fascia `band` di `cloth`: in quella del mare c'è anche il riflesso.
+const fn window_step(cloth: &Backcloth, band: usize) -> usize {
+    if cloth.sea && band == SEA {
         WINDOW_STEP + GLINT_WORDS
     } else {
         WINDOW_STEP
@@ -473,21 +483,27 @@ const WINDOW_CONTROLS: [usize; 2] = [4 + 3, 4 + 7];
 /// E a quelli della striscia del riflesso, che viene dopo.
 const GLINT_CONTROLS: [usize; 2] = [4 + 8 + 17, 4 + 8 + 21];
 
-/// La fascia la cui finestra comprende la riga `line`, e se la riga ne è l'ultima.
-fn window(line: usize) -> Option<(usize, bool)> {
-    (1..BANDS.len()).find_map(|band| {
-        let first = BANDS[band].line - 1;
-        let last = BANDS[band].line + backdrop::drop(BANDS[band], MOST_LIFT);
+/// La fascia di `cloth` la cui finestra comprende la riga `line`, e se la riga ne è l'ultima.
+fn window(cloth: &Backcloth, line: usize) -> Option<(usize, bool)> {
+    (1..BANDS).find_map(|band| {
+        let first = cloth.bands[band].line - 1;
+        let last = first + window_rows(cloth, band) - 1;
         (first..=last)
             .contains(&line)
             .then_some((band, line == last))
     })
 }
 
-/// Fa cominciare la fascia `band` `drop` righe sotto la sua prima riga, invece che `old` righe sotto:
+/// Fa cominciare la fascia `band` di `cloth` `drop` righe sotto la sua prima riga, invece che `old` righe sotto:
 /// riscrive i registri dei posti e la tavolozza delle righe in mezzo.
-fn slide(words: &mut [u16], start: usize, band: usize, old: usize, drop: usize) {
-    let at = |row: usize| start + window_step(band) * row;
+fn slide(
+    words: &mut [u16],
+    cloth: &Backcloth,
+    (start, band): (usize, usize),
+    old: usize,
+    drop: usize,
+) {
+    let at = |row: usize| start + window_step(cloth, band) * row;
     words[at(old)] = register::NO_OP;
     words[at(old + 1)] = register::NO_OP;
     words[at(old + 1) + 2] = register::NO_OP;
@@ -504,7 +520,7 @@ fn slide(words: &mut [u16], start: usize, band: usize, old: usize, drop: usize) 
         let [first, second] = WINDOW_CONTROLS.map(|control| at(row) + control);
         words[first] = SLOT_BASES[slot] | LOCT;
         words[second] = SLOT_BASES[slot];
-        if band == SEA {
+        if cloth.sea && band == SEA {
             let [first, second] = GLINT_CONTROLS.map(|control| at(row) + control);
             words[first] = SLOT_BASES[slot] | LOCT;
             words[second] = SLOT_BASES[slot];
@@ -522,7 +538,7 @@ pub struct Aim {
     pub lift: i32,
     /// I bitplane dello sfondo, in Chip, e come leggere ogni sua fascia.
     pub background: u32,
-    pub back: [Fetch; BANDS.len()],
+    pub back: [Fetch; BANDS],
     /// Se davanti c'è il livello, con l'acqua e la terra: se no i suoi colori non si toccano.
     pub ground: bool,
     /// Se si vede una buca: l'acqua fuori dallo schermo non si anima.
@@ -547,9 +563,10 @@ pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim)
     let first_line = (geometry.room() - aim.lift).clamp(0, geometry.room());
     let first_line = usize::try_from(first_line).unwrap_or(0);
     let front = u32::try_from(first_line * geometry.row_bytes + aim.front.offset).unwrap_or(0);
-    let drops = BANDS.map(|band| backdrop::drop(band, aim.lift));
+    let bands = &layout.cloth.bands;
+    let drops = bands.map(|band| backdrop::drop(band, aim.lift));
     // La prima fascia scende mostrando le righe che ha sopra.
-    let top = (BANDS[0].row - drops[0]) * backdrop::ROW_BYTES;
+    let top = (bands[0].row - drops[0]) * backdrop::ROW_BYTES;
     let back = u32::try_from(top + aim.back[0].offset).unwrap_or(0);
     let back_bytes = u32::try_from(backdrop::PLANE_BYTES).unwrap_or(0);
     for plane in 0..PLANES {
@@ -557,19 +574,19 @@ pub fn aim(words: &mut [u16], layout: &mut Layout, geometry: Geometry, aim: Aim)
         point(2 * plane, aim.planes + index * plane_bytes + front);
         point(2 * plane + 1, aim.background + index * back_bytes + back);
     }
-    for band in 1..BANDS.len() {
+    for band in 1..BANDS {
         let (start, drop) = (layout.windows[band], drops[band]);
         if drop != layout.drops[band] {
-            slide(words, start, band, layout.drops[band], drop);
+            slide(words, layout.cloth, (start, band), layout.drops[band], drop);
         }
         // La fascia prima è scesa di meno: ha mostrato qualche riga in più, e poi si salta a questa.
-        let above = &BANDS[band - 1];
-        let shown = above.row + BANDS[band].line + drop - above.line - drops[band - 1];
-        let rows = BANDS[band].row.cast_signed() - shown.cast_signed();
+        let above = &bands[band - 1];
+        let shown = above.row + bands[band].line + drop - above.line - drops[band - 1];
+        let rows = bands[band].row.cast_signed() - shown.cast_signed();
         let jump = rows * backdrop::ROW_BYTES.cast_signed() + aim.back[band].offset.cast_signed()
             - aim.back[band - 1].offset.cast_signed();
         let value = i32::from(BACK_MODULO) + i32::try_from(jump).unwrap_or(0);
-        let step = window_step(band);
+        let step = window_step(layout.cloth, band);
         let at = start + step * drop;
         words[at + 1] = u16::try_from(value.rem_euclid(0x1_0000)).unwrap_or(0);
         words[at + step + 1] = aim.front.front() | aim.back[band].back();
@@ -643,14 +660,15 @@ impl List {
     /// Le righe dello schermo: il colore di fondo di ognuna, che fa il cielo, e nella finestra di
     /// ogni fascia dello sfondo i posti per il suo cambio, con la fascia più in alto che può. Scrive in `layout` dove stanno.
     fn lines(&mut self, layout: &mut Layout) {
+        let cloth = layout.cloth;
         layout.sky[0] = place(self.colour(0, 0));
         for at in 1..SKY_LINES {
             self.wait(at);
             // Prima i due posti, che devono arrivare prima dei punti della riga; la tavolozza cambia
             // con il `BPLCON3` del cielo.
-            let window = window(at);
+            let window = window(cloth, at);
             if let Some((band, _)) = window {
-                let row = at + 1 - BANDS[band].line;
+                let row = at + 1 - cloth.bands[band].line;
                 let (first, second) = match row {
                     0 => (register::BPL2MOD, register::NO_OP),
                     1 => (register::BPLCON1, register::BPL2MOD),
@@ -665,14 +683,14 @@ impl List {
                 }
             }
             layout.sky[at] = place(self.colour(0, 0));
-            if let Some(index) = glint_at(at) {
+            if let Some(index) = glint_at(at).filter(|_| cloth.sea) {
                 layout.glints[index] = place(self.glint(at));
             }
             // Finita la finestra, la fascia di prima non si vede più: la sua tavolozza prende i
             // colori della fascia dopo. In una riga ce ne sta metà: tutti insieme farebbero cambiare il
             // cielo della riga dopo a metà schermo.
             for (half, line) in [at, at - 1].into_iter().enumerate() {
-                if let Some((band, true)) = self::window(line)
+                if let Some((band, true)) = self::window(cloth, line)
                     && let Some(colours) = layout.background.get_mut(band + 1)
                 {
                     let (first, size) = (SLOT_COLOURS[(band + 1) % 2], BAND_COLOURS.div_ceil(2));

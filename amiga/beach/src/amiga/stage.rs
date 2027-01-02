@@ -10,6 +10,7 @@ use crate::bank::{self, Bank};
 use crate::copper;
 use crate::data;
 use crate::pantry::{self, Pantry};
+use crate::place::{self, Place};
 use crate::planes::{Geometry, first_food, level_parts, paint_part};
 use crate::scoreboard;
 
@@ -31,12 +32,27 @@ pub enum Work {
 pub struct Larder {
     still: Option<Memory>,
     moving: Option<Memory>,
+    /// I cibi che hanno già gli altri quadri, letti o chiesti.
+    here: [bool; Food::ALL.len()],
 }
 
 impl Larder {
     /// Se i cibi si animano.
     pub fn moving(&self) -> bool {
         self.moving.is_some()
+    }
+
+    /// Chiede gli altri quadri di `foods` che ancora mancano, se i cibi si animano.
+    pub fn ask(&mut self, foods: impl IntoIterator<Item = Food>, loader: &mut Loader) {
+        let Some(moving) = &self.moving else {
+            return;
+        };
+        for food in foods {
+            if !core::mem::replace(&mut self.here[food.index()], true) {
+                let offset = u32::try_from(food.index() * pantry::FOOD_BYTES).unwrap_or(0);
+                loader.ask(Part::Moving, data::moving(food), moving.address + offset);
+            }
+        }
     }
 
     /// La dà a chi gioca, e qui non resta niente.
@@ -52,7 +68,29 @@ impl Larder {
     }
 }
 
+/// La memoria per preparare di notte il posto dopo mentre si vede quello di oggi (ADR 0096): i bitplane di un altro
+/// sfondo e un'altra lista del copper.
+pub struct Spare {
+    _memory: Memory,
+    /// L'indirizzo dello sfondo che adesso non si vede.
+    pub background: u32,
+    pub copper: Memory,
+}
+
+impl Spare {
+    fn new(exec: u32) -> Option<Self> {
+        let memory = Memory::chip(exec, backdrop::BYTES)?;
+        Some(Self {
+            background: memory.address,
+            _memory: memory,
+            copper: Memory::chip(exec, 2 * copper::MOST_WORDS)?,
+        })
+    }
+}
+
 pub struct Stage {
+    /// La giornata che si gioca, contata dalla prima.
+    pub days: u32,
     /// Il livello alla difficoltà scelta, e alle altre. Si preparano subito: fatti dopo, resterebbero
     /// nell'arena sopra la schermata iniziale, che non potrebbe restituire la sua memoria.
     levels: [Level; Difficulty::ALL.len()],
@@ -65,6 +103,8 @@ pub struct Stage {
     pub background: Memory,
     pub copper: Memory,
     pub layout: copper::Layout,
+    /// Senza memoria si resta nello stesso posto.
+    pub spare: Option<Spare>,
     /// Senza memoria per il riepilogo si gioca lo stesso, e la notte passa senza.
     pub board_planes: Option<Memory>,
     pub larder: Larder,
@@ -81,11 +121,12 @@ pub struct Stage {
 }
 
 impl Stage {
-    /// Prende la memoria per `drawn`; `None` se non basta.
-    pub fn new(exec: u32, drawn: Level, difficulty: Difficulty) -> Option<Self> {
-        let geometry = Geometry::of(&drawn);
+    /// Prende la memoria per la giornata dopo `days` giornate; `None` se non basta.
+    pub fn new(exec: u32, days: u32, difficulty: Difficulty) -> Option<Self> {
+        let drawn = place::level_of_day(days).ok()?;
+        let geometry = place::geometry();
         let planes = Memory::chip(exec, geometry.bytes())?;
-        let bank = Bank::new(drawn.critters().iter().map(|(_, species)| *species)).with_effects();
+        let bank = Bank::new(place::RESIDENTS).with_effects();
         let chip = Memory::chip(exec, 2 * bank.words())?;
         let sprites = Sprites {
             bank,
@@ -94,10 +135,13 @@ impl Stage {
             covered: [None; 8],
         };
         let background = Memory::chip(exec, backdrop::BYTES)?;
-        let (list, layout) = copper::build(geometry, sprites.pointers());
-        let mut copper = Memory::chip(exec, 2 * list.len())?;
-        copper.words().copy_from_slice(&list);
+        let cloth = Place::of_day(days).backcloth();
+        let (list, layout) = copper::build(geometry, sprites.pointers(), cloth);
+        let mut copper = Memory::chip(exec, 2 * copper::MOST_WORDS)?;
+        copper.words()[..list.len()].copy_from_slice(&list);
+        drop(list);
         Some(Self {
+            days,
             pits: drawn.pits(),
             levels: Difficulty::ALL.map(|difficulty| difficulty.level(drawn.clone())),
             difficulty,
@@ -107,11 +151,12 @@ impl Stage {
             background,
             copper,
             layout,
-            board_planes: Memory::chip(exec, scoreboard::geometry().bytes()),
             larder: Larder {
                 still: Some(Memory::any(exec, pantry::STILL_BYTES)?),
-                moving: None,
+                ..Larder::default()
             },
+            board_planes: Memory::chip(exec, scoreboard::geometry().bytes()),
+            spare: Spare::new(exec),
             starved: false,
             fixed: 0,
             loaded: 0,
@@ -147,7 +192,8 @@ impl Stage {
             loader.ask(Part::Foods, data::FOODS, still.address);
         }
         let to = self.background.address + offset(backdrop::SOURCE_AT);
-        loader.ask(Part::Background, data::BACKGROUND, to);
+        let place = Place::of_day(self.days);
+        loader.ask(Part::Background, data::background(place), to);
         for (index, species) in self.sprites.bank.species().iter().enumerate() {
             let to = self.sprites.chip.address + offset(2 * Bank::raw(index).start);
             loader.ask(Part::Critters(*species), data::critters(*species), to);
@@ -164,13 +210,10 @@ impl Stage {
             return;
         };
         self.starved = false;
-        for food in Food::ALL {
-            if self.level().foods().iter().any(|(_, other)| *other == food) {
-                let offset = u32::try_from(food.index() * pantry::FOOD_BYTES).unwrap_or(0);
-                loader.ask(Part::Moving, data::moving(food), moving.address + offset);
-            }
-        }
         self.larder.moving = Some(moving);
+        let level = &self.levels[self.difficulty.index()];
+        self.larder
+            .ask(level.foods().iter().map(|(_, food)| *food), loader);
     }
 
     /// Mette a posto il prossimo pezzo di quello che `loader` ha già letto, se ce n'è uno.
@@ -214,7 +257,8 @@ impl Stage {
             self.wiped = end;
             return Work::Done;
         }
-        let level = (&self.levels[self.difficulty.index()], &self.pits[..]);
+        let sea = self.layout.cloth.sea;
+        let level = (&self.levels[self.difficulty.index()], &self.pits[..], sea);
         let painted = self.painted == level_parts(level.0, level.1);
         let can_paint = self.painted < first_food(level.0, level.1) || loader.has(Part::Foods);
         if !painted && can_paint {

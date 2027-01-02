@@ -128,7 +128,7 @@ fn given_the_last_day_of_a_world_when_night_falls_then_the_foods_of_the_next_wor
 
     let art = app.world().resource::<Art>();
     let mut expected = vec![Food::Radish];
-    expected.extend(Place::of_day(5).foods(Rainbow::Orange));
+    expected.extend(Place::of_day(5).orchard().foods(Rainbow::Orange));
     assert!(art.has_foods(&expected), "{:?}", art.foods);
     // Quelli che servono ancora non si ricaricano.
     assert_eq!(art.food(Food::Radish, 3), radish);

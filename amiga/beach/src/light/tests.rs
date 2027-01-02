@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use super::*;
+use crate::art::BEACH;
 
 #[test]
 fn given_two_colours_when_mixing_then_the_amount_goes_from_one_to_the_other() {
@@ -21,12 +22,12 @@ fn given_a_light_when_tinting_then_white_keeps_the_colour_and_black_darkens_it()
 #[test]
 fn given_a_moment_when_going_down_the_sky_then_it_passes_middle_and_stops_at_the_horizon() {
     let moment = MOMENTS[0];
-    assert_eq!(sky(moment, 0), moment.zenith);
-    assert_eq!(sky(moment, MIDDLE_LINE), moment.middle);
-    assert_eq!(sky(moment, HORIZON_LINE), moment.horizon);
-    assert_eq!(sky(moment, 255), moment.horizon);
+    assert_eq!(sky(&BEACH, moment, 0), moment.zenith);
+    assert_eq!(sky(&BEACH, moment, BEACH.middle), moment.middle);
+    assert_eq!(sky(&BEACH, moment, BEACH.horizon), moment.horizon);
+    assert_eq!(sky(&BEACH, moment, 255), moment.horizon);
     // A metà del primo tratto, a metà fra i due colori.
-    let half = sky(moment, MIDDLE_LINE / 2);
+    let half = sky(&BEACH, moment, BEACH.middle / 2);
     let wanted = mix(moment.zenith, moment.middle, 128);
     for shift in [16, 8, 0] {
         let (a, b) = (
@@ -43,13 +44,21 @@ fn given_every_moment_when_drawing_the_sky_line_by_line_then_the_sums_give_the_s
         let lines = lines_of(moment, 0..256);
         assert_eq!(lines.len(), 256);
         for (line, colour) in (0..).zip(lines) {
-            assert_eq!(colour, crate::art::halves(sky(moment, line)), "riga {line}");
+            assert_eq!(
+                colour,
+                crate::art::halves(sky(&BEACH, moment, line)),
+                "riga {line}"
+            );
         }
         // Anche da metà strada.
         let part = lines_of(moment, 64..128);
         assert_eq!(part.len(), 64);
         for (line, colour) in (64..).zip(part) {
-            assert_eq!(colour, crate::art::halves(sky(moment, line)), "riga {line}");
+            assert_eq!(
+                colour,
+                crate::art::halves(sky(&BEACH, moment, line)),
+                "riga {line}"
+            );
         }
     }
 }
@@ -120,6 +129,6 @@ fn given_any_channel_when_mixing_and_tinting_then_each_one_is_worked_out_on_its_
 /// I colori di [`sky_lines`], rimessi insieme dalle loro due metà.
 fn lines_of(moment: Moment, lines: core::ops::Range<i32>) -> Vec<(u16, u16)> {
     let mut colours = Vec::new();
-    sky_lines(moment, lines, |high, low| colours.push((high, low)));
+    sky_lines(&BEACH, moment, lines, |high, low| colours.push((high, low)));
     colours
 }

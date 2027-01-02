@@ -3,7 +3,7 @@
 //! Un carattere per punto: `.` è trasparente, `1`, `2`, ... il colore in quella posizione
 //! della tavolozza del disegno.
 
-use super::{Band, Moment};
+use super::{Backcloth, Band, Moment};
 
 /// I colori di tutti gli sprite, agganciati a coppie: dinoshark e animaletti.
 pub const SPRITE_COLORS: [u32; 15] = [
@@ -15172,77 +15172,138 @@ pub const FOODS: [[&[&str; 32]; 8]; 31] = [
     ],
 ];
 
-/// La larghezza dello sfondo, in punti: si ripete.
+/// La larghezza di uno sfondo, in punti: si ripete.
 pub const BACKGROUND_WIDTH: usize = 512;
 
-/// Le righe di `background.bin`: più dello schermo, perché le fasce scendono (ADR 0054).
+/// Le righe dei bitplane di uno sfondo: più dello schermo, perché le fasce scendono (ADR 0054).
 pub const BACKGROUND_ROWS: usize = 272;
 
 /// Di quante righe al più sale lo schermo.
 pub const MOST_LIFT: i32 = 32;
 
-/// Le fasce dello sfondo, dall'alto: la prima riga dello schermo e quella dei bitplane,
+/// Lo sfondo `beach`. Per ogni fascia, dall'alto: la prima riga dello schermo e quella dei bitplane,
 /// quanto scende in 256esimi delle righe di cui lo schermo sale, quanto scorre in 256esimi del terreno,
 /// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in
-/// 256esimi.
-pub const BANDS: [Band; 4] = [
-    Band {
-        line: 0,
-        row: 4,
-        rise: 32,
-        speed: 10,
-        drift: 20,
-        haze: 77,
-    }, // clouds
-    Band {
-        line: 87,
-        row: 95,
-        rise: 64,
-        speed: 26,
-        drift: 0,
-        haze: 90,
-    }, // islands
-    Band {
-        line: 155,
-        row: 163,
-        rise: 64,
-        speed: 56,
-        drift: 0,
-        haze: 38,
-    }, // sea
-    Band {
-        line: 179,
-        row: 195,
-        rise: 128,
-        speed: 128,
-        drift: 0,
-        haze: 13,
-    }, // dunes
-];
+/// 256esimi. I colori sono quelli del disegno: la luce li tinge sull'Amiga.
+pub const BEACH: Backcloth = Backcloth {
+    bands: [
+        Band {
+            line: 0,
+            row: 4,
+            rise: 32,
+            speed: 10,
+            drift: 20,
+            haze: 77,
+        }, // clouds
+        Band {
+            line: 87,
+            row: 95,
+            rise: 64,
+            speed: 26,
+            drift: 0,
+            haze: 90,
+        }, // islands
+        Band {
+            line: 155,
+            row: 163,
+            rise: 64,
+            speed: 56,
+            drift: 0,
+            haze: 38,
+        }, // sea
+        Band {
+            line: 179,
+            row: 195,
+            rise: 128,
+            speed: 128,
+            drift: 0,
+            haze: 13,
+        }, // dunes
+    ],
+    colors: [
+        [
+            0xCD_BDC7, 0xD3_CCD6, 0xE4_D9D2, 0x00_0000, 0xED_E3D6, 0xF7_EED9, 0xFF_FFF6, 0x00_0000,
+            0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        ],
+        [
+            0x45_7256, 0x6A_965B, 0x84_6650, 0x91_B469, 0xC0_D77B, 0xD0_7C7E, 0xD3_CCD6, 0x00_0000,
+            0xE4_A2A2, 0xE4_D9D2, 0xE9_C98F, 0x00_0000, 0xED_E3D6, 0xF7_EED9, 0xFF_FFF6,
+        ],
+        [
+            0x5A_B7C1, 0x67_C0C6, 0x79_C9C9, 0x8C_D1CD, 0x9B_B5B6, 0x9B_D7D0, 0xAA_DDD3, 0xB9_E3D6,
+            0xCD_EBDA, 0xEC_F6E1, 0xF7_EED9, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        ],
+        [
+            0x5A_B7C1, 0x5E_9166, 0x67_C0C6, 0x74_C4C8, 0x80_AA5E, 0x97_D2CD, 0xA9_C666, 0xBE_8865,
+            0xC4_E2D3, 0xDF_7677, 0xE9_E8D2, 0xED_BF73, 0xF1_C87F, 0xF2_E0B4, 0xF5_D99A,
+        ],
+    ],
+    horizon: 155,
+    middle: 93,
+    sea: true,
+};
 
-/// I colori di ogni fascia dello sfondo, come nel disegno: la luce li tinge sull'Amiga.
-pub const BACKGROUND_COLORS: [[u32; 15]; 4] = [
-    [
-        0xCD_BDC7, 0xD3_CCD6, 0xE4_D9D2, 0x00_0000, 0xED_E3D6, 0xF7_EED9, 0xFF_FFF6, 0x00_0000,
-        0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+/// Lo sfondo `forest`. Per ogni fascia, dall'alto: la prima riga dello schermo e quella dei bitplane,
+/// quanto scende in 256esimi delle righe di cui lo schermo sale, quanto scorre in 256esimi del terreno,
+/// quanto va da sola, in punti ogni 256 quadri, e quanto prende il colore dell'orizzonte, in
+/// 256esimi. I colori sono quelli del disegno: la luce li tinge sull'Amiga.
+pub const FOREST: Backcloth = Backcloth {
+    bands: [
+        Band {
+            line: 0,
+            row: 4,
+            rise: 32,
+            speed: 10,
+            drift: 20,
+            haze: 77,
+        }, // clouds
+        Band {
+            line: 85,
+            row: 93,
+            rise: 64,
+            speed: 26,
+            drift: 0,
+            haze: 77,
+        }, // hills
+        Band {
+            line: 113,
+            row: 121,
+            rise: 64,
+            speed: 56,
+            drift: 0,
+            haze: 26,
+        }, // woods
+        Band {
+            line: 177,
+            row: 193,
+            rise: 128,
+            speed: 128,
+            drift: 0,
+            haze: 13,
+        }, // meadow
     ],
-    [
-        0x45_7256, 0x6A_965B, 0x84_6650, 0x91_B469, 0xC0_D77B, 0xD0_7C7E, 0xD3_CCD6, 0x00_0000,
-        0xE4_A2A2, 0xE4_D9D2, 0xE9_C98F, 0x00_0000, 0xED_E3D6, 0xF7_EED9, 0xFF_FFF6,
+    colors: [
+        [
+            0xCD_BDC7, 0xD3_CCD6, 0xE4_D9D2, 0x00_0000, 0xED_E3D6, 0xF7_EED9, 0xFF_FFF6, 0x00_0000,
+            0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        ],
+        [
+            0x81_AA9F, 0x85_B2B5, 0x8D_B49A, 0x8F_BDB7, 0xA9_CDC9, 0xAD_A894, 0x00_0000, 0x00_0000,
+            0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        ],
+        [
+            0x45_6659, 0x5E_845B, 0x6E_6B5D, 0x70_9A6A, 0x77_9C52, 0x82_6352, 0x87_AF9C, 0x8F_BDB7,
+            0x98_B65A, 0xA4_BA70, 0xA5_745B, 0xA9_CECA, 0xAD_A894, 0xB9_946A, 0xBC_C861,
+        ],
+        [
+            0x77_9C52, 0x8D_AE60, 0x9D_B957, 0xA4_BA70, 0xA5_745B, 0xB9_946A, 0xBC_C861, 0xDC_7796,
+            0xF7_EED9, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
+        ],
     ],
-    [
-        0x5A_B7C1, 0x67_C0C6, 0x79_C9C9, 0x8C_D1CD, 0x9B_B5B6, 0x9B_D7D0, 0xAA_DDD3, 0xB9_E3D6,
-        0xCD_EBDA, 0xEC_F6E1, 0xF7_EED9, 0x00_0000, 0x00_0000, 0x00_0000, 0x00_0000,
-    ],
-    [
-        0x5A_B7C1, 0x5E_9166, 0x67_C0C6, 0x74_C4C8, 0x80_AA5E, 0x97_D2CD, 0xA9_C666, 0xBE_8865,
-        0xC4_E2D3, 0xDF_7677, 0xE9_E8D2, 0xED_BF73, 0xF1_C87F, 0xF2_E0B4, 0xF5_D99A,
-    ],
-];
-
-/// La riga dell'orizzonte e quella di metà cielo.
-pub const HORIZON_LINE: i32 = 155;
-pub const MIDDLE_LINE: i32 = 93;
+    horizon: 110,
+    middle: 66,
+    sea: false,
+};
 
 /// La luce della giornata del gioco: 33 passi dal mattino al tramonto, poi 8 di notte.
 pub const MOMENTS: [Moment; 41] = [

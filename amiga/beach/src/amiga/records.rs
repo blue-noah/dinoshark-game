@@ -1,13 +1,16 @@
-//! Quello che resta da una partita all'altra: i conti e la scelta del suono.
+//! Quello che resta da una partita all'altra: le giornate, i conti e le scelte.
 
 use dinoshark_core::{Settings, Tally};
 
 use super::disk::Disk;
 use super::paula::Paula;
 use crate::options::Choices;
+use crate::save::Saved;
 
 pub struct Records {
     disk: Option<Disk>,
+    /// Le giornate finite: dicono dove si gioca la prossima (ADR 0096).
+    pub days: u32,
     pub total: Tally,
     pub settings: Settings,
     /// Gli abbellimenti scelti nelle impostazioni (ADR 0074).
@@ -19,12 +22,13 @@ pub struct Records {
 impl Records {
     /// Legge il salvataggio, se c'è.
     pub fn load(disk: Option<Disk>) -> Self {
-        let (total, settings, choices) = disk.as_ref().and_then(Disk::load).unwrap_or_default();
+        let saved = disk.as_ref().and_then(Disk::load).unwrap_or_default();
         Self {
             disk,
-            total,
-            settings,
-            choices,
+            days: saved.days,
+            total: saved.total,
+            settings: saved.settings,
+            choices: saved.choices,
             changed: false,
         }
     }
@@ -51,9 +55,13 @@ impl Records {
     /// Scrive tutto su disco, con gli altri processi accesi; `false` se non ci riesce.
     pub fn save(&mut self) -> bool {
         self.changed = false;
-        self.disk
-            .as_ref()
-            .is_some_and(|disk| disk.save(&self.total, self.settings, self.choices))
+        let saved = Saved {
+            days: self.days,
+            total: self.total,
+            settings: self.settings,
+            choices: self.choices,
+        };
+        self.disk.as_ref().is_some_and(|disk| disk.save(&saved))
     }
 
     /// All'uscita: salva solo se una scelta è cambiata, perché i conti sono già sul disco.

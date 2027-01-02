@@ -125,7 +125,7 @@ pub const fn planar<const ROWS: usize, const WORDS: usize>(
 pub fn paint_level(planes: &mut [u8], geometry: Geometry, level: &Level, pantry: Pantry) {
     let pits = level.pits();
     for part in 0..level_parts(level, &pits) {
-        paint_part(planes, geometry, (level, &pits), pantry, part);
+        paint_part(planes, geometry, (level, &pits, true), pantry, part);
     }
 }
 
@@ -135,16 +135,17 @@ pub fn first_food(level: &Level, pits: &[Pit]) -> usize {
     level_parts(level, pits) - level.foods().len()
 }
 
-/// In quanti pezzi si disegna `level`, con le sue buche `pits`: l'acqua di una colonna, una casella, il
+/// In quanti pezzi si disegna `level`, con le sue buche `pits`: una casella d'acqua, una del livello, il
 /// letto, un cibo.
 #[must_use]
 pub fn level_parts(level: &Level, pits: &[Pit]) -> usize {
-    water_columns(pits) + tiles(level) + 1 + level.foods().len()
+    water_tiles(pits) + tiles(level) + 1 + level.foods().len()
 }
 
-fn water_columns(pits: &[Pit]) -> usize {
+/// Le caselle d'acqua: ogni buca è piena dal fondo fino a `top` compresa.
+fn water_tiles(pits: &[Pit]) -> usize {
     pits.iter()
-        .map(|pit| (pit.right - pit.left).unsigned_abs() as usize)
+        .map(|pit| ((pit.right - pit.left) * (pit.top + 1)).unsigned_abs() as usize)
         .sum()
 }
 
@@ -152,25 +153,24 @@ fn tiles(level: &Level) -> usize {
     (level.width() * level.height()).unsigned_abs() as usize
 }
 
-/// Disegna il pezzo `part` del livello. L'ordine conta: i ponti passano sopra l'acqua, il letto e i
+/// Disegna il pezzo `part` del livello, vicino al mare se `sea`. L'ordine conta: i ponti passano sopra l'acqua, il letto e i
 /// cibi sopra tutto.
 pub fn paint_part(
     planes: &mut [u8],
     geometry: Geometry,
-    (level, pits): (&Level, &[Pit]),
+    (level, pits, sea): (&Level, &[Pit], bool),
     pantry: Pantry,
     part: usize,
 ) {
-    let water = water_columns(pits);
+    let water = water_tiles(pits);
     let tiles = tiles(level);
     if part < water {
-        let mut columns = pits
-            .iter()
-            .flat_map(|pit| (pit.left..pit.right).map(move |x| (x, pit.top)));
-        if let Some((x, top)) = columns.nth(part) {
-            for y in 0..=top {
-                paint_stamp(planes, geometry, x, y, water_stamp(x, top - y));
-            }
+        let mut water = pits.iter().flat_map(|pit| {
+            let column = move |x| (0..=pit.top).map(move |y| (x, y, pit.top - y));
+            (pit.left..pit.right).flat_map(column)
+        });
+        if let Some((x, y, depth)) = water.nth(part) {
+            paint_stamp(planes, geometry, x, y, water_stamp(x, depth));
         }
     } else if part < water + tiles {
         let at = i32::try_from(part - water).unwrap_or(0);
@@ -179,7 +179,7 @@ pub fn paint_part(
         let stamp = if level.tile(x, y) == Tile::Bridge && pits.iter().any(pit) {
             Some(bridge_stamp(level, x, y, true))
         } else {
-            tile_stamp(level, x, y)
+            tile_stamp(level, x, y, sea)
         };
         if let Some(stamp) = stamp {
             paint_stamp(planes, geometry, x, y, stamp);

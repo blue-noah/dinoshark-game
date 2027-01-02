@@ -4,7 +4,8 @@ use super::*;
 fn given_the_sections_when_laying_them_out_then_they_start_on_a_block_and_do_not_overlap() {
     let mut sections = vec![HEADER, PICTURE, PATCHES, LETTERS];
     sections.extend(Species::ALL.map(critters));
-    sections.extend([BACKGROUND, FOODS]);
+    sections.extend(Place::ALL.map(background));
+    sections.push(FOODS);
     sections.extend(Food::ALL.map(moving));
     for pair in sections.windows(2) {
         assert!(pair[0].at + pair[0].bytes <= pair[1].at, "{pair:?}");
@@ -24,5 +25,5 @@ fn given_the_file_when_packing_it_then_it_starts_with_its_signature_and_fits_a_f
     assert_eq!(&file[..4], b"DINO");
     assert_eq!(file.len(), END);
     // Un dischetto ne tiene 880, e ci deve stare anche il programma.
-    assert!(file.len() < 500 * 1024, "{}", file.len());
+    assert!(file.len() < 560 * 1024, "{}", file.len());
 }
