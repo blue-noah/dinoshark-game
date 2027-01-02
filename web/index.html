@@ -99,7 +99,7 @@
       const NAMES = /* NOMI */ {};
       const browserFetch = window.fetch.bind(window);
       const fetchOnce = (file, ...options) => browserFetch(NAMES[file] ?? file, ...options);
-      window.fetch = async (...request) => {
+      const fetchPatiently = async (...request) => {
         for (const wait of RETRY_AFTER_MS) {
           try {
             const response = await fetchOnce(...request);
@@ -110,6 +110,23 @@
           await new Promise((resolve) => setTimeout(resolve, wait));
         }
         return fetchOnce(...request);
+      };
+      // Prima i disegni della schermata iniziale, poi gli altri (ADR 0100): tutti insieme si dividono la
+      // rete, e su un telefono lo schermo resta vuoto per secondi.
+      const TITLE_ART = /^assets\/art\/(title\/|living\/title_|dinoshark\/|shadow\.)/;
+      const titleArt = new Set();
+      window.fetch = async (...request) => {
+        const [file] = request;
+        if (!TITLE_ART.test(file)) {
+          if (/^assets\/art\//.test(file)) await Promise.allSettled(titleArt);
+          return fetchPatiently(...request);
+        }
+        const answer = fetchPatiently(...request);
+        // Una risposta conta quando è arrivata tutta, non alla prima riga.
+        const whole = answer.then((response) => response.clone().arrayBuffer());
+        titleArt.add(whole);
+        whole.catch(() => {}).then(() => titleArt.delete(whole));
+        return answer;
       };
       // Il browser tiene l'audio spento finché non si tocca la pagina (ADR 0022): si tiene nota
       // dei contesti audio che il gioco apre e li si riaccende a ogni tocco o tasto, anche dopo che
