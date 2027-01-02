@@ -412,6 +412,12 @@ impl Default for Evening {
 }
 
 impl Evening {
+    /// Se questo è il quadro in cui compare.
+    #[must_use]
+    pub fn first(&self) -> bool {
+        self.clock <= 1
+    }
+
     /// Un quadro del riepilogo `board`, con il fuoco premuto o no: che cosa disegnare.
     pub fn step(&mut self, board: &Board, fire: bool) -> Task {
         self.clock += 1;

@@ -215,6 +215,7 @@ impl Screen {
                 }
             }
             busiest = busiest.max(lines());
+            while lines() < LAST_PIECE && loader.work() {}
             while ready.is_none() && lines() < LAST_PIECE {
                 if self.crab < bank::SPECIES_PARTS && loader.has(Part::TitleCrab) {
                     Bank::spread(self.sprites.chip.words(), 0, self.crab);

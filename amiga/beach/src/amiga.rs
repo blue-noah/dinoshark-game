@@ -832,7 +832,7 @@ struct Travel {
 /// I byte dei bitplane del livello che si puliscono insieme.
 const WIPE_BYTES: usize = 4096;
 /// Dopo questa riga, contata da sotto lo schermo, non si prepara un altro pezzo del posto di domani.
-const LAST_PIECE: u32 = 150;
+const LAST_PIECE: u32 = 130;
 
 /// La giornata in corso, ciò che si è già disegnato di lei, e i conti di tutte.
 struct Day {
@@ -1183,6 +1183,11 @@ impl Day {
         let Some(spare) = &self.spare else {
             return true;
         };
+        if self.evening.as_ref().is_some_and(Evening::first) {
+            // Far comparire il riepilogo prende già tutto il quadro.
+            return false;
+        }
+        while lines() < LAST_PIECE && self.loader.work() {}
         if !(self.loader.has(Part::Background) && self.loader.has(Part::Moving)) {
             return false;
         }

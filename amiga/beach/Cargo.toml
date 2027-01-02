@@ -34,5 +34,7 @@ debug = false
 
 [profile.dev]
 panic = "abort"
+# Le prove comprimono tutto il file dei dati e giocano ogni livello: senza ottimizzare ci mettono dieci volte tanto.
+opt-level = 1
 
 [workspace]

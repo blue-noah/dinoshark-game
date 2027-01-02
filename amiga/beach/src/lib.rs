@@ -38,6 +38,7 @@ pub mod heaven;
 pub mod ink;
 pub mod joystick;
 pub mod light;
+pub mod lz;
 pub mod machine;
 pub mod motion;
 pub mod options;

@@ -256,6 +256,16 @@ fn given_a_new_piece_when_it_appears_then_it_hops_and_settles() {
 }
 
 #[test]
+fn given_the_evening_when_it_appears_then_only_its_first_frame_is_the_first() {
+    let board = Board::new(&Tally::default(), &Tally::default());
+    let mut evening = Evening::default();
+    for first in [true, false, false] {
+        evening.step(&board, false);
+        assert_eq!(evening.first(), first);
+    }
+}
+
+#[test]
 fn given_the_drawings_when_reading_them_then_they_use_the_scenery_colours_and_are_even() {
     let digits = DIGITS.iter().map(|rows| &rows[..]);
     let others = [&SUN[..], &HEART, &BASKET, &STAR, &DAY_PANEL, &TOTAL_PANEL];
