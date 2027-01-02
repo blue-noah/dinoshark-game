@@ -24,8 +24,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
-      LLC_TAG: 23.1.7-r1
-      LLC_SHA256: f0085d4c87a75974010d451e63c78522212688476dd89f5cfddc80fec84aa4c4
+      LLC_TAG: 23.1.7-r2
+      LLC_SHA256: d5c4acb57fbbd53063e1128f830add5f53d346625a7590a83ae160d14b8a10d1
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -20,7 +20,7 @@ TARGET := m68k-unknown-none-elf
 CPU := M68020
 
 LLVM_M68K ?= $(HOME)/.cache/hirahira/llvm-m68k
-LLC ?= $(LLVM_M68K)/build/bin/llc
+LLC ?= $(LLVM_M68K)/bin/llc
 LLC_FLAGS := -O3 -mcpu=$(CPU) -code-model=large -filetype=obj -relocation-model=static \
 	-function-sections -data-sections -trap-unreachable -no-trap-after-noreturn
 
