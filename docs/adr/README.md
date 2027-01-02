@@ -98,3 +98,4 @@
 | [0094](0094-acqua-e-bolla-vettoriali.md) | L'acqua nelle buche e una bolla viva, su computer e web |
 | [0095](0095-sfondo-vivo-a-pezzi.md) | Alberi, erba e fumo a pezzi: nello sfondo si muovono rami e foglie, e il vento passa |
 | [0096](0096-posti-su-amiga.md) | Spiaggia e bosco su Amiga: il posto cambia di notte, dal dischetto |
+| [0098](0098-dati-compressi-su-amiga.md) | Su Amiga i dati sul dischetto sono compressi, e si scompattano al loro posto |
