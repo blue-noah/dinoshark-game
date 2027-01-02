@@ -99,19 +99,29 @@ pub fn place(buffer: &mut [u16], data: &[u16], x: i32, y: i32, attach: bool) {
     move_to(buffer, data.len() / ROW_WORDS, FINE * x, y, attach);
 }
 
-/// Sposta lo sprite in `buffer`, alto `height` righe e con i dati già scritti, nel punto `(x, y)`,
-/// `x` in quarti di punto: riscrive solo le parole di controllo.
-pub fn move_to(buffer: &mut [u16], height: usize, x: i32, y: i32, attach: bool) {
+/// Le due parole di controllo di uno sprite alto `height` righe nel punto `(x, y)`, `x` in quarti di punto,
+/// agganciato o no al pari prima di lui; a zero, cioè spento, se è fuori dallo schermo.
+#[must_use]
+pub fn controls(height: usize, (x, y): (i32, i32), attach: bool) -> [u16; 2] {
     let rows = i32::try_from(height).unwrap_or(0);
     let wide = i32::try_from(WIDTH).unwrap_or(0);
     let visible = (FINE * (1 - wide)..FINE * crate::SCREEN_WIDTH).contains(&x)
         && (-ABOVE..crate::SCREEN_HEIGHT).contains(&y);
+    if !visible {
+        return [0, 0];
+    }
     // Sotto lo schermo non si legge più niente: lo sprite finisce lì.
-    let rows = rows.min(crate::SCREEN_HEIGHT - y);
-    let [first, second] = if visible { control(x, y, rows) } else { [0, 0] };
+    let [first, second] = control(x, y, rows.min(crate::SCREEN_HEIGHT - y));
+    [first, second | if attach { ATTACH } else { 0 }]
+}
+
+/// Sposta lo sprite in `buffer`, alto `height` righe e con i dati già scritti, nel punto `(x, y)`,
+/// `x` in quarti di punto: riscrive solo le parole di controllo.
+pub fn move_to(buffer: &mut [u16], height: usize, x: i32, y: i32, attach: bool) {
+    let [first, second] = controls(height, (x, y), attach);
     buffer[..CONTROL_WORDS].fill(0);
     buffer[0] = first;
-    buffer[FETCH_WORDS] = second | if attach && visible { ATTACH } else { 0 };
+    buffer[FETCH_WORDS] = second;
 }
 
 /// Scrive in `buffer` lo sprite del disegno `art`, a tre colori, girato a destra o a sinistra, con

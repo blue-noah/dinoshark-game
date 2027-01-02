@@ -23,20 +23,8 @@ pub const RESIDENTS: [Species; 4] = [
 /// Gli animaletti da lasciare fuori da ogni livello, perché se ne vedono al più quanti sono gli sprite: se no quelli
 /// in più sparirebbero. Li calcola la prova `leave_out`, e un'altra controlla che bastino.
 const AWAY: [[&[usize]; LEVELS]; 2] = [
-    [
-        &[1],
-        &[5, 6, 7, 8],
-        &[0, 1, 3, 5, 6],
-        &[0, 1, 3, 5, 6, 7],
-        &[1, 6, 7, 8],
-    ],
-    [
-        &[1, 2, 5, 8, 9],
-        &[5, 7, 8, 9],
-        &[3, 7, 8],
-        &[2, 5, 7, 8],
-        &[2, 3, 4, 5],
-    ],
+    [&[], &[5, 6, 7], &[3, 4, 5], &[3, 5, 6], &[6, 7]],
+    [&[1, 7], &[3, 4, 5, 6], &[3, 7], &[5, 6], &[2, 3, 4]],
 ];
 
 /// Le misure dei bitplane di un livello: le stesse per tutti, quelle del più alto, così uno prende il posto

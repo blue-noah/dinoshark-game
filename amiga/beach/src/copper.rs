@@ -17,6 +17,7 @@ use crate::art::{
     BANDS, BEACH, Backcloth, MOST_LIFT, Moment, SCENERY_COLORS, SPRITE_COLORS, halves,
 };
 use crate::backdrop;
+use crate::cast::{REUSES, Reuses, SLOTS};
 use crate::heaven::{self, DISC, RIM, STAR};
 use crate::light::{hazy, sky_lines, tint};
 use crate::planes::{Geometry, PLANES};
@@ -38,6 +39,7 @@ pub mod register {
     pub const BPL2MOD: u16 = 0x10A;
     pub const BPLCON4: u16 = 0x10C;
     pub const SPR0PTH: u16 = 0x120;
+    pub const SPR0POS: u16 = 0x140;
     pub const COLOR00: u16 = 0x180;
     pub const FMODE: u16 = 0x1FC;
     /// Non fa niente.
@@ -97,6 +99,10 @@ pub struct Layout {
     glints: [u16; GLINTS],
     /// Dove comincia la parte dell'acqua delle buche: la sua prima attesa.
     pool: usize,
+    /// I posti per far ripartire una coppia di sprite: le righe, dove stanno e quali sono in uso.
+    reuses: Reuses,
+    reuses_at: [u16; REUSES],
+    reused: [Option<usize>; SLOTS],
 }
 
 impl Layout {
@@ -121,6 +127,12 @@ impl Layout {
             (first..POOL_WRAP.max(first), self.pool_line(first)),
             (after..pool::LINES, self.pool_line(after)),
         ]
+    }
+
+    /// Le righe in cui una coppia di sprite può ripartire.
+    #[must_use]
+    pub fn reuses(&self) -> &Reuses {
+        &self.reuses
     }
 
     /// Di quante righe è sceso il mare.
@@ -294,7 +306,7 @@ const START: u16 = 18;
 const _: () = assert!(START < 25);
 
 /// Le parole della lista più lunga, quella del mare: una lista nuova sta nella memoria di quella di prima.
-pub const MOST_WORDS: usize = 5500;
+pub const MOST_WORDS: usize = 6300;
 
 /// La lista per i bitplane di `geometry` davanti allo sfondo `cloth`, con gli otto sprite agli indirizzi di Chip `sprites`. Lo
 /// scorrimento e i bitplane si puntano poi con [`aim`], i colori con [`light`].
@@ -319,6 +331,9 @@ pub fn build(
         sprites: [0; SPRITE_COLORS.len()],
         glints: [0; GLINTS],
         pool: 0,
+        reuses: reuses(cloth),
+        reuses_at: [0; REUSES],
+        reused: [None; SLOTS],
     };
     list.0.extend([START << 8 | 0x07, 0xFFFE]);
     list.mov(register::DIWSTRT, 0x2C81);
@@ -463,6 +478,85 @@ pub fn point_sprites(words: &mut [u16], layout: &Layout, sprites: [u32; 8]) {
     }
 }
 
+/// Le `MOVE` che fanno ripartire una coppia di sprite: per ognuno dei due il puntatore ai dati, la posizione e
+/// l'altezza.
+const REUSE_MOVES: usize = 2 * 4;
+/// Ogni quante righe c'è un posto per farla ripartire.
+const REUSE_PACE: usize = 6;
+
+/// Le righe per lo sfondo `cloth`: una ogni [`REUSE_PACE`], e due prima e due dopo quelle in cui non si può. Dove
+/// può cominciare una fascia le parole di ogni riga sono contate: lì c'è un posto solo nell'ultima, in ogni riga.
+#[must_use]
+pub fn reuses(cloth: &Backcloth) -> Reuses {
+    let busy = |line: usize| {
+        let middle = |line| window(cloth, line).is_some_and(|(band, _)| band + 1 < BANDS);
+        // La tavolozza della fascia dopo si carica fino alla riga dopo la finestra.
+        cloth.sea && glint_at(line).is_some() || middle(line) || middle(line - 1)
+    };
+    let last_band = |line| window(cloth, line).is_some_and(|(band, _)| band + 1 == BANDS);
+    let mut out = Reuses::default();
+    let mut last = 0;
+    for line in 2..SKY_LINES {
+        let edge = (line.saturating_sub(2).max(1)..line + 3).any(busy);
+        let wanted = last_band(line) || !busy(line) && (edge || line >= last + REUSE_PACE);
+        if wanted {
+            out.push(u8::try_from(line).unwrap_or(0));
+            last = line;
+        }
+    }
+    out
+}
+
+/// Una coppia di sprite che riparte più in basso, quando il primo disegno è finito.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Again {
+    /// In quale dei posti di [`Reuses`].
+    pub place: usize,
+    /// Lo sprite pari della coppia.
+    pub first: usize,
+    /// Gli indirizzi di Chip dei dati dei due sprite, dopo le parole di controllo, e quelle parole.
+    pub data: [u32; 2],
+    pub controls: [[u16; 2]; 2],
+}
+
+/// Scrive nella lista `words` le coppie che ripartono in questo quadro, e toglie quelle del quadro prima.
+pub fn reuse(words: &mut [u16], layout: &mut Layout, again: [Option<Again>; SLOTS]) {
+    for place in layout.reused.iter_mut().filter_map(Option::take) {
+        let at = usize::from(layout.reuses_at[place]);
+        for register in words[at..at + 2 * REUSE_MOVES].iter_mut().step_by(2) {
+            *register = register::NO_OP;
+        }
+    }
+    for (used, again) in layout.reused.iter_mut().zip(again) {
+        let Some(again) = again else {
+            continue;
+        };
+        let mut at = usize::from(layout.reuses_at[again.place]);
+        for (piece, (data, [position, control])) in
+            again.data.into_iter().zip(again.controls).enumerate()
+        {
+            let sprite = u16::try_from(again.first + piece).unwrap_or(0);
+            let (pointer, place) = (
+                register::SPR0PTH + 4 * sprite,
+                register::SPR0POS + 8 * sprite,
+            );
+            // Per ultima l'altezza: da lì in poi lo sprite aspetta la sua riga.
+            let moves = [
+                (pointer, high(data)),
+                (pointer + 2, low(data)),
+                (place, position),
+                (place + 2, control),
+            ];
+            for (register, value) in moves {
+                words[at] = register;
+                words[at + 1] = value;
+                at += 2;
+            }
+        }
+        *used = Some(again.place);
+    }
+}
+
 /// Il modulo dei bitplane dello sfondo, fuori dai cambi di fascia.
 #[allow(clippy::cast_possible_truncation)]
 const BACK_MODULO: u16 = (backdrop::ROW_BYTES - FETCH_BYTES) as u16;
@@ -470,10 +564,13 @@ const BACK_MODULO: u16 = (backdrop::ROW_BYTES - FETCH_BYTES) as u16;
 /// Le parole di una riga di una finestra: l'attesa, i due posti e le quattro `MOVE` del cielo.
 const WINDOW_STEP: usize = 2 + 2 * 2 + 4 * 2;
 
-/// Le parole di una riga della finestra della fascia `band` di `cloth`: in quella del mare c'è anche il riflesso.
+/// Le parole di una riga della finestra della fascia `band` di `cloth`: in quella del mare c'è anche il riflesso,
+/// e nell'ultima un posto per far ripartire gli sprite.
 const fn window_step(cloth: &Backcloth, band: usize) -> usize {
     if cloth.sea && band == SEA {
         WINDOW_STEP + GLINT_WORDS
+    } else if band == BANDS - 1 {
+        WINDOW_STEP + 2 * REUSE_MOVES
     } else {
         WINDOW_STEP
     }
@@ -685,6 +782,17 @@ impl List {
             layout.sky[at] = place(self.colour(0, 0));
             if let Some(index) = glint_at(at).filter(|_| cloth.sea) {
                 layout.glints[index] = place(self.glint(at));
+            }
+            if let Some(place) = layout
+                .reuses
+                .lines()
+                .iter()
+                .position(|line| usize::from(*line) == at)
+            {
+                layout.reuses_at[place] = self::place(self.0.len());
+                for _ in 0..REUSE_MOVES {
+                    self.mov(register::NO_OP, 0);
+                }
             }
             // Finita la finestra, la fascia di prima non si vede più: la sua tavolozza prende i
             // colori della fascia dopo. In una riga ce ne sta metà: tutti insieme farebbero cambiare il

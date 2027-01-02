@@ -429,3 +429,60 @@ fn given_a_new_light_when_it_comes_in_parts_then_the_sky_changes_all_at_once() {
         );
     }
 }
+
+#[test]
+fn given_the_backcloths_when_listing_the_reuse_lines_then_they_are_in_order_and_near_enough() {
+    for cloth in BACKCLOTHS {
+        let all = reuses(cloth);
+        let lines = all.lines();
+        assert!(lines.len() < REUSES);
+        assert!(lines.is_sorted_by(|one, next| one < next));
+    }
+}
+
+#[test]
+fn given_a_pair_to_reuse_when_writing_it_then_only_its_line_moves_it_and_the_next_frame_takes_it_away()
+ {
+    for cloth in BACKCLOTHS {
+        let (clean, mut layout) = build(Geometry::new(72, 9), [0; 8], cloth);
+        let mut words = clean.clone();
+        for place in 0..layout.reuses().lines().len() {
+            let again = Again {
+                place,
+                first: 4,
+                data: [0x1_2340, 0x1_5678],
+                controls: [[1, 2], [3, 4]],
+            };
+            reuse(&mut words, &mut layout, [None, Some(again), None]);
+
+            // La riga dello schermo in cui il copper fa ogni cosa, e quello che scrive agli sprite.
+            let mut line = 0;
+            let mut moves = Vec::new();
+            for [first, second] in instructions(&words).into_iter().skip(1) {
+                if first & 1 == 1 {
+                    line = i32::from(first >> 8) - TOP;
+                } else if line > 0 && (register::SPR0PTH..register::COLOR00).contains(&first) {
+                    moves.push((line, first, second));
+                }
+            }
+            let line = i32::from(layout.reuses().lines()[place]);
+            let wanted = [
+                (0x130, 1),
+                (0x132, 0x2340),
+                (0x160, 1),
+                (0x162, 2),
+                (0x134, 1),
+                (0x136, 0x5678),
+                (0x168, 3),
+                (0x16A, 4),
+            ];
+            assert_eq!(
+                moves,
+                wanted.map(|(register, value)| (line, register, value))
+            );
+        }
+        reuse(&mut words, &mut layout, [None; SLOTS]);
+        let registers = |words: &[u16]| words.iter().step_by(2).copied().collect::<Vec<u16>>();
+        assert_eq!(registers(&words), registers(&clean));
+    }
+}
